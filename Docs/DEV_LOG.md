@@ -1,0 +1,107 @@
+# Cardian — 개발 로그 (메인 세션)
+
+## v0.1.0-proto (2026-11-24) — 핵심 시퀀스
+- 조우 → 배치(손패 6장 유지, 칸 3개 드래그/클릭/1·2·3) → 전투 개시(Space) → 내 공격(1→2→3칸) → 적 공격(숨겨진 노림 칸)
+  → [패링 카드가 노린 칸이면 WASD 경합(4~6키, 3초) → 반격] / [피격(막기 적용)] → 반복 → 승리·패배(다시하기, R).
+- 규칙: `Assets/Scripts/Model`(순수 C#, `BattleModel.ComputePlan`이 칸 성격·자리 보너스·강화를 미리 계산). EditMode 테스트 12개.
+- 연출: `BattleDirector` = Docs/FX_LOG.md 1절 타이밍(히트스톱은 캐릭터만 정지, 방향성 흔들림, 경합 단계별 상승).
+- UI: `BattleUi`·`CardWidget`·`HpBar` = Docs/UI_SPEC.md v1 좌표 그대로(960×540 ×2).
+- 아트: UI·FX 세션 그림 연결됨. 캐릭터·적·배경·포트레이트·카드 일러스트는 도트 세션 진행 중 → 지금은 `Placeholder`(코드 생성 임시 도트).
+- 사운드: 사운드 세션 효과음 연결됨(파일 없으면 조용히 넘어감).
+
+## v0.1.1 (2026-11-24) — UI 검수 #1 반영
+- 잘린 스프라이트 1:1 배치(`Ui.PlaceSprite`, `PixelSprite`), 바 채움 Simple, 반 픽셀 방지(`TextSnap`), 딤 알파(Linear), 상세 상자 단계별 문구, 결과 패널 124, SPACE `i`, 합계 0 → `3`, 드래그 임계 8px.
+- 버그: 없는 태그를 루프 태그로 대신하면 "애니 끝 대기"가 2초 늘어지던 문제 → `FighterView.OnceRemaining`.
+- 주인공 아트(핵심 9태그) 연결됨. 캡처 플래그 추가: `-cdHold i:hover|select|slot0~2|invalid`, `-cdClashInterval s`, `-cdClashFailHold`.
+
+## v0.1.5 (2026-11-24)
+- UI 검수 #2~#6 반영(도트 숫자 `ui_digits` + 밀어 올리기 쌓기, 경합 결과 제목, 결과 패널 등) → 검수 #5·#6 "고칠 것 없음".
+- 도트 세션 아트 전부 연결: 주인공 17태그, 이끼 고블린, 숲 배경 5레이어(캔버스 피벗 그대로 원점에), 카드 일러스트 8, 초상. CC0 사운드 36개.
+- Unity-MCP(AI Game Developer) `com.ivanmurzak.unity.mcp` 1.10.0 추가(openupm scoped registry). `.mcp.json`은 사용자가 에디터 플러그인 창에서 생성(.gitignore에 있음).
+- 초상 뒤 배경 `ui_portrait_bg`가 있으면 (10,316)에 깔림(UI_LOG J1 대비).
+
+## v0.1.7 (2026-11-24) — 임포트 버그
+- **함정**: `.aseprite` 그림만 바뀌면(셀 크기·아틀라스 크기는 그대로) Aseprite 임포터가 `.meta`의 옛 스프라이트 사각형을 유지 → 새 그림이 옛 불투명 범위로 잘린다(초상·이펙트 v2가 잘려 보임).
+  해결: `AsepriteImportDefaults.ClearStoredSpriteRects`(임포트 전 저장된 사각형 비움) + `ReimportAllArt`(연결·빌드 때마다 강제 재임포트). 확인: 초상이 원본과 픽셀 일치.
+- 캡처 플래그 `-cdHand a,b,c`(첫 손패 지정).
+
+## v0.1.8 (2026-11-24) — 사슬 찌르기 연출, 하위 세션 중지
+- 사슬 찌르기(사용자 지정): 사슬 발사(140ms) → 걸림(불꽃·떨림, 110ms 대기) → 당기며 날아감(160ms, 최대 5px 뜸, 지나간 링크 삭제) → 도착 찌르기·2연타. `ChainFx`, `FighterView.ShowFrame/FlyTo`. GIF: `Docs/shots/chain_thrust_v018.gif`.
+- FX_LOG 8절 위치 21곳 반영(근접 E.x−24, 반격 E.x−22로 내딛기 등).
+- 사용자 요청으로 하위 세션 4개 진행 중지(세션 부족). 멈춘 시점에 미완료였던 것:
+  - UI: 구역별 패널 색 다르게(`ui_panel_inventory/portrait/deck/slots` 제안) — 목업 단계에서 중지.
+  - FX: FX_LOG 1-4 chain_thrust 줄을 새 연출에 맞게 고치기 요청.
+  - 도트: 사슬 당김 전용 자세 `chain_pull` 제안(선택).
+
+## v0.1.9 (2026-11-24) — 재개, 구역 색
+- 중지 후 점검: 도트 verify 12/12(1px 틈 없음), FX verify 17/17, 사운드 36개, 테스트 12/12, 빌드 성공 → 유실 없음.
+- UI_SPEC v1.6 구역 색(2안 머리띠) 반영: `Ui.ZonePanel` + 9-slice(inventory·deck 6,24,6,6 / portrait·slots 6), 머리띠 위 글자색(손패 수 `8`, 덱 `w`).
+- 하위 세션 재개: UI(v019 검수), 도트(`chain_pull`), FX(FX_LOG 1-4 사슬 줄 + 위치 검수).
+
+## v0.2.0 (2026-11-24) — chain_pull
+- 주인공 18태그: `chain_pull`(3·80 루프)을 사슬 당김 비행 구간에 사용(없으면 chain_thrust 3·4 고정). 손 기준 x+15, 코드 아치 3px. ASSET_SPEC 3-1에 행 추가. GIF `Docs/shots/chain_thrust_v020.gif`.
+- UI 검수 #7 통과(구역 색 v1.6). FX 위치 검수용 캡처 11장 `Docs/shots/build_v019_fx_*.png` 전달.
+
+## v0.3.0 (2026-11-24) — 다듬기 1차: 카드 이동 연출, 마력 베기 전용 연출
+- 드로우: `BattleModel.LastDrawn/LastDrawnBeforeReshuffle/LastReshuffled` → `BattleUi.BeginDeal`(같은 프레임에 새 카드 숨김·덱 숫자 되돌림) + `DealCo`(70ms 간격, 뒷면 비행 180ms, 뒤집기 100ms, 장마다 `sfx_draw`). 덱이 비면 중간에 `ReshuffleCo`(버린 더미 → 덱). 턴 끝 `DiscardCo`(칸 카드 → 버린 더미) 뒤에 `EndTurn`.
+- 마력 베기: `BattleDirector.ArcaneSlash` — 제자리에서 모으기 360ms(배경 45% 어둡게 `WorldView.Dim`) → 방출 프레임에 검기(`fx_arcane_wave` `fly`, 120ms 비행, `WorldView.FxObject/MoveFx`) → 명중(`fx_arcane` + `WorldView.Flash` + 스톱 110 + 흔들림 4/200) → 3번 칸이면 폭발 한 번 더(`fx_arcane_big`). 새 그림·소리가 없으면 기존 것으로 대신(`AudioManager.SfxOr`).
+  - 임시값: 방출 프레임 6, 칼끝 H(+18,+10), 모으는 위치 H(−4,+14) → 도트·FX 세션 값이 오면 `ArcaneReleaseFrame/ArcaneTip/ArcaneChargeAt` 교체.
+- 규칙 추가(GDD 5-1): 기본 베기 외 공격 카드는 카드마다 전용 모션·연출.
+- 새 효과음 이름(사운드 세션 요청): `sfx_arcane_charge`, `sfx_arcane_wave`, `sfx_shuffle`, `sfx_discard`.
+- 문서: 필드 씬 기획 초안 `Docs/GDD_FIELD.md`, 다음 단계 `Docs/ROADMAP.md`. 스토리 세션 시작(`Docs/STORY/`).
+- 캡처 요령: 첫 드로우는 Plan 신호 전에 일어남 → `-cdShotAt Encounter -cdShotAfter 1.35 -cdSeq …`. GIF `Docs/shots/deal_v030.gif`, `arcane_slash_v030.gif`.
+- 새 세션 모델: 메인만 Fable, 새로 여는 세션은 Opus(사용자 지정).
+
+## v0.3.1 (2026-11-24) — 아이소메트릭 필드 시험판
+- `IsoField`(Presentation/Field): 320×180 렌더 텍스처를 화면 전체(×6)로. 전투 월드와 겹치지 않게 x=600 유닛에 둠. 지도는 코드 안 글자 배열(`Rows`).
+- 전환: `GameRoot.EnterField / StartBattleFromField / OnRetry`, `BattleDirector.Halt`, `BattleUi.SetVisible`. F2 = 필드 ↔ 전투.
+- 캡처 플래그: `-cdField`(필드로 시작) `-cdFieldAt gx,gy`(주인공 위치) `-cdFieldWalk x,y`(그 방향으로 계속 걷기).
+- 확인: 걷기·가림·높은 단·다리 캡처, 적과 닿아 전투 진입 캡처. **미확인**: 전투 후 R로 필드 복귀(자동 입력이 없어 캡처 못 함).
+
+## v0.3.2 (2026-11-24) — 마력 베기 확정값, 드로우 다듬기
+- 주인공 19태그: `arcane_charge`(4·90 루프) 추가, `arcane_slash` 9·60으로 다시 그림(방출 4번째, 칼끝 H(+25,+12)). FX 3종(`fx_arcane_charge` play/release, `fx_arcane_wave` fly, `fx_arcane_big`).
+- `ArcaneSlash`를 FX_LOG 1-4b 값으로: 모으기 fx H(−8,+12), 검기 T → E(−10,T.y) 120ms, 번쩍 50%·40ms, 보너스 폭발 E(−2,+13) 스톱 90·4/220, 어둡게 해제는 마지막 폭발부터. 숫자는 하나(모델이 한 번에 피해).
+- 드로우(FX_LOG 1-14): 호 12px, 뒤집힘 단계식(20ms×4), 버림 1→3 순서 160ms 가속.
+- GIF `Docs/shots/arcane_slash_v032.gif`, `deal_v032.gif`.
+
+## v0.3.3 (2026-11-24) — 필드 시험판: 마우스 이동
+- 사용자 의견 "WASD로 이동하니까 불편하고 버벅인다, 마우스 이동은?" → 클릭 이동 추가(`IsoField.SetGoal/FollowPath/PickTile`): 8방향 길찾기(모서리 가로지르기 금지, 높이 반 칸까지), 못 가는 칸을 누르면 가장 가까운 갈 수 있는 칸으로, 누르고 있으면 0.2초마다 다시 찾음, 칸 커서·목표 표시.
+- 끊김 원인: 52px/s + 정규화 이동이라 프레임당 0px·1px이 불규칙하게 섞임 → 가로 60px/s(1px/프레임)·세로 30px/s로 고정(키·마우스 공통), 구간 사이 남은 시간 이월.
+- 캡처 플래그 `-cdFieldClick gx,gy`(그 칸을 클릭한 것처럼). 확인: 다리 건너기·목표 도착·계단으로 돌 단 오르기 캡처. **미확인**: 실제 마우스 좌표로 칸 집기(자동 입력 없음).
+- 사운드 v2(전투 효과음 22개 강화 + 새 4개)가 이 빌드부터 들어감.
+
+## v0.3.4 (2026-11-24) — 스토리 확정 문구
+- 스토리 정본 `Docs/STORY/`(00 설정집 · 01 줄거리 · 02 게임용 요약 · 03 문구 가이드 · novel 12장). 주인공 이름 **리에트**.
+- 03_text_guide 2절 반영: 포트레이트 이름 "용병" → "리에트", 패배 문장 "리에트가 쓰러졌다...".
+- 규칙: 대사·툴팁·적/지역/보상 이름이 필요하면 자리와 글자 수 제한을 붙여 스토리 세션에 요청(설정집에 먼저 적고 회신).
+
+## v0.3.5 (2026-11-24) — 필드 시험판에 실제 그림
+- 도트 세션 아이소메트릭 시험 세트 연결: `Assets/Art/Field/iso_*`(타일 11, 나무·기둥·상자 4), `heroine_field`(idle/walk × se·ne, 왼쪽은 코드 반전), `moss_goblin_field`.
+- 사용자 의견 "맵 타일에 반복되는 패턴이 너무 많아서 눈이 아플 수도" → 칸마다 변형을 섞음(`iso_grass`·`_b`·`_c`, `iso_path`·`_b`, 칸 좌표 해시).
+- 화면 `Docs/shots/iso_field_art_*.png`.
+- 초상: 확정 설정(리에트)에 맞춘 수정 후보 3개 + 절제된 표정을 도트 세션에 요청(사용자가 고르기 전에는 게임 파일 유지). 머리핀은 설정집을 "오른쪽 머리"로 고침.
+
+## v0.3.6 (2026-11-24) — 리에트 초상 C안
+- 초상을 확정 설정에 맞춰 교체(C안: 더 어른스럽고 무표정, 눈은 손으로 다시 그림). 표정 절제(피격 = 한쪽 찡그림·입 다묾, 승리 = 입꼬리 1px), 새 태그 `reveal`(은빛 눈, 아직 코드에서 안 씀).
+- 확인: 테스트 12/12, 빌드, 배치·피격·승리 화면의 초상 캡처(`Docs/shots/build_v036_plan.png`).
+- BGM: 칩튠 후보 4곡을 받아 미리듣기 비교 칸에 넣었으나 사용자가 지금 곡 유지로 정리(사운드 세션).
+- 이 시점에 하위 세션 6개(도트·FX·UI·사운드·스토리) 모두 대기 상태. **커밋은 아직 한 번도 안 함.**
+
+## 실행·빌드
+- 플레이: `Builds\Win64\Cardian.exe` (1920×1080 창, D3D11 고정 — 이 PC에서 D3D12는 장치 제거 크래시).
+- 배치: `Unity.exe -batchmode -quit -projectPath . -executeMethod Cardian.EditorTools.ProjectSetup.BuildBatch` (연결 + 빌드)
+- 아트·사운드만 다시 연결: `...ProjectSetup.WireBatch` / 처음 셋업: `...ProjectSetup.RunBatch`
+- 테스트: `Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults Logs/tests.xml`
+- 캡처(서브 모니터·음소거): GameDevKit `unity/helpers/shots.ps1`, RegKey `HKCU\Software\Cardian\Cardian`,
+  ArgTemplate `-monitor 2 -screen-fullscreen 0 -popupwindow -screen-width 1920 -screen-height 1080 -cdMute -cdShot "{shot}" {extra}`.
+
+## 디버그 플래그(-cd)
+`-cdAuto`(자동 배치·개시·경합) `-cdTarget 1|2|3` `-cdSeed n` `-cdEnemyHp n` `-cdHeroHp n` `-cdPlace a,b,c` `-cdCommitDelay s` `-cdClashFail`
+`-cdShot file -cdShotAt Plan|ParryClash|Counter|Victory|Defeat -cdShotAfter s` `-cdSeq folder -cdSeqCount n -cdSeqInterval s` `-cdMute`
+- 게임 안: F1 = 적이 노린 칸 표시(디버그).
+
+## 남은 것
+- 도트 세션 아트(주인공 외형 사용자 확인 대기) → 오면 `WireBatch` + 빌드 + 캡처.
+- UI 세션 검수 목록(`Docs/UI_LOG.md`) 반영, 버튼 pressed 글자 y+2.
+- 맞은 캐릭터 흰색 번쩍(FX_LOG 0절)은 셰이더가 필요해 지금은 붉은 틴트로 대신.
+- Unity-MCP(AI Game Developer) 패키지는 다운로드라 사용자 허락 후 추가.

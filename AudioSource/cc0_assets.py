@@ -1,0 +1,445 @@
+"""In-game sounds from CC0 sources -> Assets/Audio.
+
+python -I cc0_assets.py        (-I: the downloads under build/cc0 are untrusted data; see cc0_compare.py)
+
+History
+- v1 (2026-11-24, user: "전부 CC0로 바꾸자"): one CC0 file per sound, loudness/timing matched.
+  Backup: build/backup/cc0_v1_2026-11-24/
+- v2 (2026-11-24, user via main session: "전투 효과음들이 좀 밋밋한거같은데 더 강렬하고 더 화려한 사운드들로"):
+  combat sounds are layered anime-action style from the CC0 material already downloaded (no new downloads):
+  sharp swish + heavy low impact (Kenney impactMining) + metal ring (impactMetal / impactBell) + sparkly high tail
+  (Vehicle sword-knife-clash) + short reverb tail + light saturation. Bigger skills are bigger and louder.
+  New: sfx_arcane_charge, sfx_arcane_wave, sfx_shuffle, sfx_discard. sfx_arcane is now the hit explosion.
+
+- SFX: Assets/Audio/SFX/<name>.wav, 44.1 kHz / 16-bit / mono, per-sound loudness target (LUFS-M), TP <= -1 dBTP.
+- Timing: where the code plays a sound at anim start, its loudest point sits on the FX_LOG hit frame
+  (slash 0.17 s, enemy_attack 0.28 s, counter 0.15 s, heal chime 0.27 s). Hit / burst sounds start on their impact.
+- Ear fatigue: non-combat sounds get the lowest-impact low-pass (none / 9 / 8 / 7 kHz) that meets the guideline;
+  combat sounds are allowed to sparkle (12 kHz air filter only) - the brightness is reported as a warning.
+- Loops: Assets/Audio/BGM/{bgm_forest_battle, amb_forest}.ogg, stereo, seamless (seam fixed + checked after decode).
+- Credits/processing for every file -> build/cc0_assets.json (preview page) and Docs/SOUND_LOG.md.
+"""
+import json
+import zlib
+import site
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+for _p in (str(HERE), site.getusersitepackages()):
+    if _p not in sys.path:
+        sys.path.append(_p)
+
+import numpy as np  # noqa: E402
+import soundfile as sf  # noqa: E402
+from scipy import signal  # noqa: E402
+
+from nb.dsp import (SR, N, a2db, db2a, true_peak, limiter, hp, lp, fade, write_wav, mix_into, room, sat,  # noqa: E402
+                    circular_process, maximum_filter1d, uniform_filter1d)
+from nb.measure import momentary_max, integrated_lufs, band_ratios, loop_seam  # noqa: E402
+import cc0_compare as C  # noqa: E402  (SOURCES, paths)
+import encode_ogg as E  # noqa: E402  (encode, rotations)
+import make_sfx  # noqa: E402  (per-sound loudness targets of the original set)
+
+ASSETS = HERE.parent / "Assets" / "Audio"
+
+
+def L(src, rel, at=0.0, db=0.0, rate=1.0, maxdur=None, key=None, rev=False, tail=None, ramp=None, hpf=None,
+      lpf=None, peak_at=None):
+    """one layer of a sound, taken from a CC0 file (`src` = credits id).
+    at      start time (s), or with peak_at: put the layer's loudest 10 ms at that time (lead-in cut if needed)
+    db      gain;  rate: playback-rate pitch change (0.9 = 10 % lower, longer);  ramp=(r0, r1): rate glides
+    rev     reverse (a decay becomes a swell);  tail: keep only the last N s (after rev)
+    maxdur  cap the length with a fade;  hpf / lpf: per-layer filters"""
+    path = C.RAW / rel if (key or src) == "raw" else C.x(key or src, rel)
+    return {"src": src, "path": path, "at": at, "db": db, "rate": rate, "maxdur": maxdur, "rev": rev, "tail": tail,
+            "ramp": ramp, "hpf": hpf, "lpf": lpf, "peak_at": peak_at}
+
+
+SW = "sword.{}.ogg"
+CL = "sword_clash.{}.ogg"
+P = "impactPunch_heavy_00{}.ogg"
+MINE = "impactMining_00{}.ogg"
+MAG = "oga_jaggedstone_magical_{}.ogg"
+SPARK = "sword-knife-clash-0{}.wav"
+
+
+def boom(n=0, db=0.0, rate=1.0, **kw):  # deep low impact (Kenney impactMining, centre ~110 Hz)
+    return L("kenney_impact", MINE.format(n), db=db, rate=rate, **kw)
+
+
+def ring(name, db=0.0, rate=1.0, **kw):  # metal ring / body (Kenney impact)
+    return L("kenney_impact", name, db=db, rate=rate, **kw)
+
+
+def sparkle(n=1, db=-10.0, rate=1.0, **kw):  # bright shimmering steel tail (Vehicle sword-knife-clash, ~8.7 kHz)
+    return L("vehicle", SPARK.format(n), db=db, rate=rate, hpf=2500.0, **kw)
+
+
+def shing(db=-9.0, **kw):  # thin blade 'shing' (Kenney drawKnife1, ~6 kHz)
+    return L("kenney_rpg", "drawKnife1.ogg", db=db, **kw)
+
+
+# name: (layers, options, description)
+#   options: target (LUFS-M), align (anchor s: move the loudest point of `layers` there),
+#            anchor_layers (placed relative to the anchor; their `peak_at` is an offset from it),
+#            verb=(rt60, wet), drive (soft saturation), bright (combat: 12 kHz air filter only), pad, fade_out
+SPEC = {}
+
+
+def add(name, layers, desc, **opt):
+    SPEC[name] = (layers, opt, desc)
+
+
+# ---------------------------------------------------------------- cards / UI (unchanged from v1, except draw)
+add("sfx_card_pick", [L("kenney_casino", "card-slide-1.ogg")], "카드 집기: Kenney 카드 슬라이드", target=-27.0)
+add("sfx_card_place", [L("kenney_casino", "card-place-1.ogg")], "카드 꽂기: Kenney 카드 내려놓기", target=-23.0)
+add("sfx_card_return", [L("kenney_casino", "card-slide-3.ogg")], "카드 되돌리기: Kenney 카드 슬라이드", target=-26.0)
+add("sfx_draw", [L("kenney_casino", "card-slide-2.ogg", rate=1.08, maxdur=0.2)],
+    "카드 뽑기(v2): 짧은 카드 슬라이드를 8% 높이고 0.2초로 잘라 또렷하게. 한 장마다 연속 재생용", target=-27.0, fade_out=0.06)
+add("sfx_shuffle", [L("kenney_casino", "card-shuffle.ogg", maxdur=1.3)],
+    "덱 섞기(신규): Kenney 카드 셔플 1.3초(뒤 0.25초 페이드)", target=-24.0, fade_out=0.25)
+add("sfx_discard", [L("kenney_casino", "card-shove-3.ogg", maxdur=0.5), L("kenney_casino", "card-place-2.ogg", at=0.12,
+                                                                          db=-8.0, maxdur=0.3)],
+    "버린 더미로(신규): Kenney 카드 밀어내기 + 0.12초에 살짝 내려앉는 소리", target=-25.0, fade_out=0.15)
+add("sfx_ui_hover", [L("kenney_ui", "rollover2.ogg")], "UI 호버: Kenney 롤오버", target=-33.0)
+add("sfx_ui_click", [L("kenney_ui", "click3.ogg")],
+    "UI 클릭: Kenney 클릭. 소리 전체가 순간 피크라 피크 상한 −1 dBTP에서 −29 LUFS-M이 최대", target=-29.0)
+add("sfx_commit", [L("artisticdude", "battle/sword-unsheathe.wav")], "전투 개시: 칼 뽑는 소리", target=-17.0)
+
+# ---------------------------------------------------------------- player attacks (v2: layered)
+for _i, (_n, _r) in enumerate([(1, 1.04), (4, 1.0), (3, 1.06)], 1):
+    add(f"sfx_slash_0{_i}",
+        [L("starninjas", SW.format(_n), rate=_r)],
+        f"베기 {_i}(v2): StarNinjas 칼 휘두르기(최고점 0.17초) + 같은 소리를 낮춘 몸통 바람 + 칼날 '스링' + 금속 반짝임 꼬리",
+        target=-20.5, align=0.17, bright=True, verb=(0.45, 0.12),
+        anchor_layers=[L("starninjas", SW.format(_n), rate=_r * 0.6, db=-9.0, peak_at=0.0),
+                       shing(db=-10.0, peak_at=-0.015),
+                       sparkle(2, db=-17.0, peak_at=0.01, maxdur=0.6)])
+add("sfx_chain_throw",
+    [L("rubberduck", "chain_01.ogg")],
+    "사슬 던지기(v2): rubberduck 사슬(최고점 0.12초) + 짧은 바람 + 금속 걸쇠 '착' + 반짝임",
+    target=-20.5, align=0.12, bright=True, verb=(0.35, 0.1),
+    anchor_layers=[L("artisticdude", "battle/swing.wav", rate=1.2, db=-5.0, peak_at=-0.04),
+                   L("kenney_rpg", "metalLatch.ogg", db=-9.0, peak_at=0.0),
+                   sparkle(2, db=-20.0, peak_at=0.0, maxdur=0.4)])
+add("sfx_chain_dash",
+    [L("rubberduck", "chain_03.ogg")],
+    "사슬 대시(v2): rubberduck 사슬 감기 + 몸이 끌려가는 큰 바람(최고점 0.1초) + 0.12초 찌르기 무게(저음)",
+    target=-19.5, bright=True, verb=(0.35, 0.1),
+    anchor_layers=[L("starninjas", SW.format(5), rate=0.85, db=-3.0, peak_at=0.10),
+                   boom(1, db=-11.0, rate=1.4, peak_at=0.12)])
+add("sfx_arcane_charge",
+    [L("jaggedstone", MAG.format(4), key="raw", rev=True, tail=0.5, ramp=(0.8, 1.45)),
+     L("jaggedstone", MAG.format("7_0"), key="raw", rev=True, tail=0.5, ramp=(0.9, 1.6), db=-4.0),
+     L("artisticdude", "inventory/metal-ringing.wav", rev=True, tail=0.45, ramp=(1.0, 1.5), db=-10.0, hpf=2500.0)],
+    "마력 모으기(신규): JaggedStone 마법 2개 + 금속 울림을 거꾸로 재생(점점 커짐)하면서 재생 속도를 올려 음이 올라감. "
+    "약 0.4초, 끝에서 가장 큼", target=-20.0, bright=True, fade_out=0.03, swell=2.0)
+add("sfx_arcane_wave",
+    [L("starninjas", SW.format(5), rate=1.15)],
+    "검기 발사(신규): StarNinjas 휘두르기를 높여 '슈욱'(최고점 0.1초) + 낮춘 몸통 바람 + 주문음 + 칼날 '스링'",
+    target=-18.5, align=0.10, bright=True, verb=(0.7, 0.16),
+    anchor_layers=[L("starninjas", SW.format(5), rate=0.7, db=-7.0, peak_at=0.0),
+                   L("rubberduck", "spell_01.ogg", db=-5.0, peak_at=0.0),
+                   shing(db=-9.0, peak_at=-0.02)])
+add("sfx_arcane",
+    [boom(0), ring("impactGlass_medium_001.ogg", db=-4.0), ring("impactMetal_heavy_000.ogg", db=-7.0),
+     L("jaggedstone", MAG.format(2), key="raw", db=-3.0, peak_at=0.03),
+     L("rubberduck", "spell_fire_05.ogg", db=-7.0, peak_at=0.08),
+     sparkle(1, db=-8.0, at=0.01), L("jaggedstone", MAG.format("7_0"), key="raw", db=-11.0, peak_at=0.25)],
+    "마력 베기 명중 폭발(v2, 역할 바뀜): 첫 순간에 저음 폭발 + 결정 깨짐 + 금속 + 마법 개화 + 불꽃 + 반짝임 꼬리, 긴 잔향. "
+    "**명중 순간에 재생**(파일 시작 = 폭발)", target=-14.5, bright=True, verb=(1.6, 0.24), drive=1.3)
+add("sfx_buff", [L("jaggedstone", MAG.format(5), key="raw")], "강화: JaggedStone 마법음", target=-21.0)
+add("sfx_guard",
+    [ring("impactPlate_heavy_000.ogg"), ring("impactBell_heavy_002.ogg", db=-6.0), boom(1, db=-9.0, rate=1.2),
+     L("jaggedstone", MAG.format("6_0"), key="raw", db=-9.0, peak_at=0.12)],
+    "막기(v2): Kenney 금속판 충격 + 종 울림 + 저음 + 방벽 마법 반짝임", target=-19.0, bright=True, verb=(0.8, 0.18))
+add("sfx_heal", [L("artisticdude", "inventory/bottle.wav"), L("jaggedstone", MAG.format(3), at=0.27, db=-3.0, key="raw")],
+    "응급약: 병 소리(0초) + 마시는 프레임 0.27초에 JaggedStone 마법 차임", target=-21.0)
+
+# ---------------------------------------------------------------- hits (v2)
+for _i, (_p, _cut, _b, _br, _rg) in enumerate([(0, "knifeSlice2.ogg", 0, 1.0, "impactMetal_light_000.ogg"),
+                                               (1, "chop.ogg", 1, 1.1, "impactMetal_light_001.ogg"),
+                                               (3, "knifeSlice2.ogg", 0, 0.95, "impactMetal_light_000.ogg")], 1):
+    add(f"sfx_hit_enemy_0{_i}",
+        [L("kenney_impact", P.format(_p)), L("kenney_rpg", _cut, db=-5.0, rate=1.08 if _i == 3 else 1.0, maxdur=0.12),
+         boom(_b, db=-3.0, rate=_br), ring(_rg, db=-10.0, rate=1.0 + 0.05 * _i), sparkle(2, db=-18.0, at=0.01, maxdur=0.6)],
+        f"적 타격 {_i}(v2): Kenney 묵직한 타격 + 칼 베임 + 깊은 저음 폭발 + 금속 울림 + 반짝임 꼬리",
+        target=-19.0, bright=True, verb=(0.5, 0.12), drive=1.3)
+for _i, _p in enumerate([2, 4], 1):
+    add(f"sfx_hit_player_0{_i}",
+        [L("kenney_impact", P.format(_p), rate=0.9), boom(1, db=-2.0, rate=0.85),
+         ring("impactMetal_medium_000.ogg", db=-10.0, rate=0.8), L("kenney_impact", "impactSoft_heavy_000.ogg", db=-6.0)],
+        f"주인공 피격 {_i}(v2): 낮춘 묵직한 타격 + 더 깊은 저음 + 녹슨 금속 '탱' + 둔탁한 몸통. 반짝임 없이 어둡게(적 타격과 구분)",
+        target=-18.5, bright=True, verb=(0.4, 0.1), drive=1.4)
+add("sfx_enemy_attack",
+    [L("starninjas", SW.format(7), rate=0.9)],
+    "고블린 공격(v2): 낮춘 StarNinjas 휘두르기(최고점 0.28초) + 날카로운 짧은 바람 + 훨씬 낮춘 몸통 바람 + 감는 '착'",
+    target=-20.5, align=0.28, bright=True, verb=(0.35, 0.1),
+    anchor_layers=[L("artisticdude", "battle/swing2.wav", rate=0.8, db=-4.0, peak_at=0.0),
+                   L("starninjas", SW.format(7), rate=0.55, db=-8.0, peak_at=0.0),
+                   L("kenney_rpg", "metalLatch.ogg", rate=0.7, db=-12.0, peak_at=-0.26)])
+
+# ---------------------------------------------------------------- parry / clash (v2)
+add("sfx_parry",
+    [L("starninjas", CL.format(1), key="starninjas_clash"), sparkle(1, db=-6.0), ring("impactMetal_heavy_000.ogg", db=-4.0),
+     boom(0, db=-6.0, rate=1.2)],
+    "패링(v2): StarNinjas 칼 맞부딪힘 + 긴 강철 반짝임 + 무거운 금속 + 저음 쿵, 잔향 꼬리",
+    target=-15.0, bright=True, verb=(0.9, 0.18), drive=1.2)
+for _k in range(1, 7):
+    _r = 2 ** (2 * (_k - 1) / 12)
+    add(f"sfx_clash_key_{_k}",
+        [L("starninjas", CL.format(3), key="starninjas_clash", rate=_r), ring("impactMetal_light_000.ogg", db=-10.0, rate=_r),
+         sparkle(2, db=-14.0 + 1.2 * (_k - 1), rate=_r, maxdur=0.6), boom(1, db=-15.0 + 1.6 * (_k - 1), rate=1.0 + 0.05 * _k)],
+        f"경합 {_k}번째 키(v2): 칼 맞부딪힘·금속 울림·반짝임을 +{2 * (_k - 1)}반음 올림. 번호↑ = 음높이·저음·반짝임·잔향·크기↑",
+        target=-21.0 + 0.6 * (_k - 1), bright=True, verb=(0.3 + 0.1 * _k, 0.08 + 0.02 * _k), drive=1.1 + 0.04 * _k)
+add("sfx_clash_fail", [L("vehicle", "sword-table-leg-scrape-01.wav", maxdur=0.8)],
+    "경합 실패: Vehicle 칼 긁힘(0.8초로 자름)", target=-19.0, fade_out=0.3)
+add("sfx_parry_success",
+    [L("starninjas", CL.format(9), key="starninjas_clash"), ring("impactBell_heavy_001.ogg", db=-4.0),
+     ring("impactMetal_heavy_001.ogg", db=-3.0), boom(0, db=-2.0, rate=0.9), sparkle(1, db=-4.0),
+     L("jaggedstone", MAG.format("7_0"), key="raw", db=-10.0, at=0.02)]
+    + [L("rubberduck", "item_gem_03.ogg", db=-14.0, rate=_r, at=_t) for _t, _r in ((0.08, 1.0), (0.14, 1.26), (0.2, 1.5))],
+    "경합 성공(v2): 앞 0.05초 비움 → 칼 부딪힘 + 종 + 무거운 금속 + 큰 저음 폭발 + 긴 강철 반짝임 + 마법 꼬리 + 올라가는 보석 반짝임 3번, 긴 잔향",
+    target=-13.5, bright=True, verb=(1.4, 0.22), drive=1.2, pad=0.05)
+add("sfx_counter",
+    [L("starninjas", SW.format(10), rate=1.03)],
+    "반격(v2): 큰 휘두르기(최고점 0.15초) + 0.15초에 묵직한 타격·칼 베임·큰 저음 폭발·무거운 금속·반짝임, 직전에 칼날 '스링'",
+    target=-13.5, align=0.15, bright=True, verb=(1.0, 0.18), drive=1.2,
+    anchor_layers=[L("kenney_impact", P.format(0), db=-1.0, peak_at=0.0), L("kenney_rpg", "knifeSlice2.ogg", db=-6.0, peak_at=0.0, maxdur=0.12),
+                   boom(0, db=-1.0, peak_at=0.0), ring("impactMetal_heavy_001.ogg", db=-6.0, peak_at=0.0),
+                   sparkle(1, db=-8.0, peak_at=0.01), shing(db=-8.0, peak_at=-0.03)])
+add("sfx_victory", [L("kenney_jingles", C.JING.format(2))], "승리: Kenney 피치카토 징글(음이 올라감)", target=-16.0)
+add("sfx_defeat", [L("kenney_jingles", C.JING.format(1))], "패배: Kenney 피치카토 징글(음이 내려감)", target=-18.0)
+
+LOOPS = {
+    "bgm_forest_battle": {"src": "heartfelt", "path": C.RAW / "oga_heartfelt_battle_loop.ogg", "target": -18.0,
+                          "fold_ms": 8.0, "desc": "Heartfelt Battle(루프용, 현악·피아노·호른 판타지 전투곡) 153.6초. "
+                                                  "파일 시작의 짧은 페이드인 때문에 생긴 이음새 '틱'을 8 ms 겹침으로 없앰"},
+    "amb_forest": {"src": "tinyworlds", "path": C.RAW / "oga_tinyworlds_forest_ambience.mp3", "target": -24.0,
+                   "fold_ms": 0.0, "desc": "TinyWorlds Forest Ambience(루프용 숲 녹음) 44.7초. 48 kHz → 44.1 kHz는 주기 신호 "
+                                           "FFT 리샘플(이음새 보존)"},
+}
+
+
+# ------------------------------------------------------------------ helpers
+def varispeed(m, r0, r1):
+    """playback rate gliding r0 -> r1 (pitch glides with it)"""
+    n_out = int(len(m) / ((r0 + r1) / 2))
+    pos = np.concatenate([[0.0], np.cumsum(np.linspace(r0, r1, n_out))[:-1]])
+    pos = pos[pos < len(m) - 1]
+    return np.interp(pos, np.arange(len(m)), m)
+
+
+def trim_lead(m, rel_db=-50):
+    env = maximum_filter1d(np.abs(m), size=N(0.005))
+    idx = np.nonzero(env > np.max(env) * db2a(rel_db))[0]
+    return m[max(0, idx[0] - N(0.002)):] if len(idx) else m
+
+
+def load_mono(layer):
+    y, sr = sf.read(str(layer["path"]), always_2d=True)
+    m = y.mean(axis=1).astype(float)
+    if sr != SR:
+        m = signal.resample_poly(m, SR, sr)
+    m = hp(m, 25, 2)
+    m = trim_lead(m - m.mean())
+    if layer["rev"]:
+        m = trim_lead(m[::-1])
+    if layer["tail"]:
+        m = m[-N(layer["tail"]):]
+    if layer["rate"] != 1.0:
+        m = signal.resample(m, int(round(len(m) / layer["rate"])))
+    if layer["ramp"]:
+        m = varispeed(m, *layer["ramp"])
+    if layer["hpf"]:
+        m = hp(m, layer["hpf"], 2)
+    if layer["lpf"]:
+        m = lp(m, layer["lpf"], 2)
+    if layer["maxdur"] and len(m) > N(layer["maxdur"]):
+        m = fade(m[:N(layer["maxdur"])], 0.0, min(0.25, layer["maxdur"] * 0.4))
+    # some sources end abruptly (hiss stops dead) -> every layer gets a short fade-in and a <= 60 ms fade-out
+    return fade(m, 0.002, min(0.06, 0.2 * len(m) / SR)) * db2a(layer["db"])
+
+
+def env_peak(m):
+    e = uniform_filter1d(m ** 2, size=N(0.01))
+    return int(np.argmax(e)), np.sqrt(e)
+
+
+def place_layers(base, layers, origin=0.0):
+    """mix layers into `base` (may be empty); `peak_at`/`at` are relative to `origin` seconds"""
+    out = base.copy()
+    for l in layers:
+        p = load_mono(l)
+        if l["peak_at"] is not None:
+            s = N(origin + l["peak_at"]) - env_peak(p)[0]
+        else:
+            s = N(origin + l["at"])
+        if s < 0:
+            p, s = fade(p[-s:], 0.003, 0.0), 0  # head cut -> short fade-in, no click
+        if s + len(p) > len(out):
+            out = np.concatenate([out, np.zeros(s + len(p) - len(out))])
+        mix_into(out, p, s)
+    return out
+
+
+def align(m, anchor):
+    """move the loudest 10 ms onto `anchor` seconds: pad silence in front, or cut only the quiet lead-in"""
+    pk, e = env_peak(m)
+    shift = N(anchor) - pk
+    if shift >= 0:
+        return np.concatenate([np.zeros(shift), m]), shift / SR
+    loud = np.nonzero(e > e.max() * db2a(-20))[0][0]
+    cut = min(-shift, max(0, loud - N(0.01)))
+    return m[cut:], -cut / SR
+
+
+def tame(m, circular=False):
+    """lowest-impact low-pass that meets the ear-fatigue guideline (>= 7 kHz); returns (signal, cutoff, ok)"""
+    for fc in (None, 9000.0, 8000.0, 7000.0):
+        if fc is None:
+            y = m
+        elif circular:
+            y = circular_process(m, lambda z: lp(z, fc, 4), reps=2)
+        else:
+            y = lp(m, fc, 4)
+        b = band_ratios(y)
+        if b["high5k-10k"] <= -18 and b["air>10k"] <= -32:
+            return y, fc, True
+    return y, fc, False
+
+
+def finish_sfx(m, target, fade_out=0.03):
+    src = m
+    extra = 0.0
+    for _ in range(6):  # peaky sounds: push a little harder into the limiter (max +4 dB) to reach the target
+        m = src * db2a(target - momentary_max(src) + extra)
+        if a2db(true_peak(m)) > -1.0:
+            m = limiter(m, -1.3)
+        miss = target - momentary_max(m)
+        if miss < 0.4 or extra >= 4.0:
+            break
+        extra = min(4.0, extra + miss)
+    m = m - m.mean()
+    tp = a2db(true_peak(m))
+    if tp > -1.05:  # bright metal: inter-sample peaks can survive the sample-domain limiter
+        m = m * db2a(-1.1 - tp)
+    env = maximum_filter1d(np.abs(m), size=N(0.01))
+    idx = np.nonzero(env > db2a(-62))[0]
+    m = m[:min(len(m), idx[-1] + N(0.005))]
+    return fade(m, 0.0008, min(fade_out, 0.25 * len(m) / SR))
+
+
+def credits(srcs):
+    out = []
+    for src, path in srcs:
+        c = C.credit(src, path)
+        if c not in out:
+            out.append(c)
+    return out
+
+
+# ------------------------------------------------------------------ main
+def build_sfx(meta):
+    dst = ASSETS / "SFX"
+    dst.mkdir(parents=True, exist_ok=True)
+    for order, (name, (layers, opt, desc)) in enumerate(SPEC.items()):
+        target = opt.get("target", make_sfx.SFX.get(name, (None, -20.0))[1])
+        m = place_layers(np.zeros(0), layers)
+        shift = None
+        if "align" in opt:
+            m, shift = align(m, opt["align"])
+        if opt.get("anchor_layers"):
+            m = place_layers(m, opt["anchor_layers"], origin=opt.get("align", 0.0))
+        if opt.get("pad"):
+            m = np.concatenate([np.zeros(N(opt["pad"])), m])
+        if opt.get("swell"):  # crescendo to the very end (gathering power)
+            m = m * np.linspace(0.0, 1.0, len(m)) ** opt["swell"]
+        if opt.get("verb"):
+            rt, wet = opt["verb"]
+            m = room(m, rt=rt, wet=wet, seed=50, brightness=7000.0)
+        if opt.get("drive"):
+            pk = np.max(np.abs(m)) + 1e-12
+            m = sat(m / pk, opt["drive"]) * pk
+        if opt.get("bright"):
+            m = lp(m, 12000.0, 2)
+            fc = 12000.0
+            b = band_ratios(m)
+            ok = b["high5k-10k"] <= -18 and b["air>10k"] <= -32
+        else:
+            m, fc, ok = tame(m)
+        m = finish_sfx(m, target, opt.get("fade_out", 0.03))
+        write_wav(dst / f"{name}.wav", m, seed=zlib.crc32(name.encode()) & 0xFFFF)
+        b = band_ratios(m)
+        srcs = [(l["src"], l["path"]) for l in layers + opt.get("anchor_layers", [])]
+        meta[name] = {"desc": desc, "credits": credits(srcs), "lpf": fc, "bright_ok": ok, "order": order,
+                      "shift_s": round(shift, 3) if shift is not None else None,
+                      "peak_s": round(env_peak(m)[0] / SR, 3), "dur": round(len(m) / SR, 3),
+                      "lufs_m": round(momentary_max(m), 1), "tp": round(float(a2db(true_peak(m))), 1),
+                      "hi": round(b["high5k-10k"], 1), "target_lufs_m": target}
+        print(f"{name:20s} {len(m) / SR:5.2f}s  peak {meta[name]['peak_s']:5.3f}s  LPF {fc or '-':>7}  "
+              f"5-10k {b['high5k-10k']:6.1f}{'' if ok else ' (bright)'}  LUFS-M {meta[name]['lufs_m']:6.1f} / {target}")
+
+
+def build_loops(meta):
+    dst = ASSETS / "BGM"
+    for name, o in LOOPS.items():
+        y, sr = sf.read(str(o["path"]), always_2d=True)
+        y = y.T.astype(float)
+        if y.shape[0] == 1:
+            y = np.vstack([y, y])
+        if sr != SR:  # periodic signal -> FFT resample keeps the loop seamless
+            y = signal.resample(y, int(round(y.shape[-1] * SR / sr)), axis=-1)
+        if o["fold_ms"]:
+            n = N(o["fold_ms"] / 1000)
+            k = np.arange(n) / n
+            fin, fout = np.sin(0.5 * np.pi * k), np.cos(0.5 * np.pi * k)
+            head = y[:, :n] * fin + y[:, -n:] * fout
+            y = np.concatenate([head, y[:, n:-n]], axis=-1)
+        y = y - y.mean(axis=-1, keepdims=True)
+        y, fc, ok = tame(y, circular=True)
+        y = y * db2a(o["target"] - integrated_lufs(y))
+        if a2db(true_peak(y)) > -1.5:
+            y = circular_process(y, lambda z: limiter(z, -1.8), reps=2)
+        best = None
+        tmp = HERE / "build" / f"_{name}.ogg"
+        for rot in (E.rotations(y) if name.startswith("amb_") else [0]):
+            yr = np.roll(y, -rot, axis=1) if rot else y
+            for level in (0.4, 0.2):
+                d = E.encode(yr, tmp, level)
+                tp = float(a2db(true_peak(d)))
+                seam = max(s["step_ratio"] for s in loop_seam(d))
+                if d.shape == yr.shape and tp <= -1.0 and seam < E.SEAM_MAX:
+                    best = (rot, level, tp, seam)
+                    break
+            if best:
+                break
+        assert best, f"{name}: no encoding passed"
+        tmp.replace(dst / f"{name}.ogg")
+        b = band_ratios(y)
+        meta[name] = {"desc": o["desc"], "credits": credits([(o["src"], o["path"])]), "lpf": fc, "bright_ok": ok,
+                      "dur": round(y.shape[-1] / SR, 3), "samples": int(y.shape[-1]), "lufs_i": round(integrated_lufs(y), 1),
+                      "tp": round(best[2], 1), "seam": round(best[3], 2), "rot_s": round(best[0] / SR, 3),
+                      "hi": round(b["high5k-10k"], 1)}
+        print(f"{name:20s} {y.shape[-1] / SR:7.2f}s  LPF {fc or '-'}  LUFS-I {meta[name]['lufs_i']}  TP {best[2]:.1f}  "
+              f"seam {best[3]:.2f}  rot {best[0] / SR:.2f}s  level {best[1]}")
+
+
+def main(only=None):
+    meta = {}
+    build_sfx(meta)
+    if only != "sfx":
+        build_loops(meta)
+    else:  # keep the loop entries of the previous run
+        old = HERE / "build" / "cc0_assets.json"
+        if old.exists():
+            for k, v in json.loads(old.read_text(encoding="utf-8")).items():
+                if k not in meta and not k.startswith("sfx_"):
+                    meta[k] = v
+    (HERE / "build" / "cc0_assets.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("build/cc0_assets.json written")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

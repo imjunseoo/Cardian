@@ -1,0 +1,21 @@
+{
+    "name": "Cardian.Editor",
+    "rootNamespace": "Cardian.EditorTools",
+    "references": [
+        "Cardian",
+        "Unity.TextMeshPro",
+        "Unity.2D.Aseprite.Editor",
+        "Unity.2D.Aseprite.Common"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

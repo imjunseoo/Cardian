@@ -1,0 +1,33 @@
+== clash ladder (tuned ring, 30-350 ms) ==
+key_1:   440.0 Hz = A4-0c    target  440.0  LUFS-M  -21.0  OK
+key_2:   494.4 Hz = B4+2c    target  493.9  LUFS-M  -20.4  OK
+key_3:   553.2 Hz = C#5-4c   target  554.4  LUFS-M  -19.8  OK
+key_4:   622.8 Hz = D#5+2c   target  622.3  LUFS-M  -19.2  OK
+key_5:   698.0 Hz = F5-1c    target  698.5  LUFS-M  -18.6  OK
+key_6:   784.1 Hz = G5+0c    target  784.0  LUFS-M  -18.0  OK
+parry_success ring:   880.1 Hz = A5+0c (target A5 880.0)
+== timing anchors (FX_LOG hit frames) ==
+sfx_slash_01                          162 ms  (want 180 +-30)  OK
+sfx_slash_02                          151 ms  (want 180 +-30)  OK
+sfx_slash_03                          170 ms  (want 180 +-30)  OK
+sfx_arcane (bloom onset)              303 ms  (want 300 +-30)  OK
+sfx_counter (impact onset)            150 ms  (want 150 +-30)  OK
+sfx_enemy_attack (whoosh peak)        265 ms  (want 280 +-40)  OK
+sfx_chain_throw (bite onset)          122 ms  (want 120 +-30)  OK
+sfx_chain_dash (stab peak)            107 ms  (want 120 +-40)  OK
+sfx_parry_success (burst onset)        55 ms  (want 50 +-30)  OK
+== in-game set (Assets/Audio/SFX, CC0) ==
+key_1: spectrum + 0.00 semitones (want +0)  LUFS-M  -21.0  OK
+key_2: spectrum + 2.00 semitones (want +2)  LUFS-M  -20.4  OK
+key_3: spectrum + 4.00 semitones (want +4)  LUFS-M  -19.8  OK
+key_4: spectrum + 6.00 semitones (want +6)  LUFS-M  -19.2  OK
+key_5: spectrum + 8.00 semitones (want +8)  LUFS-M  -18.6  OK
+key_6: spectrum +10.00 semitones (want +10)  LUFS-M  -18.0  OK
+sfx_slash_01                              170 ms  (want 170 +-30)  OK
+sfx_slash_02                              158 ms  (want 170 +-30)  OK
+sfx_slash_03                              188 ms  (want 170 +-30)  OK
+sfx_enemy_attack (whoosh peak)            278 ms  (want 280 +-40)  OK
+sfx_counter (impact onset)                133 ms  (want 150 +-30)  OK
+sfx_arcane (explosion at start)             4 ms  (want 0 +-20)  OK
+sfx_parry_success (burst after 0.05 s)     53 ms  (want 50 +-20)  OK
+ALL OK

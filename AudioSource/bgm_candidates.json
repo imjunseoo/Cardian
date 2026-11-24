@@ -1,0 +1,124 @@
+{
+ "note": "칩튠 BGM 후보(전부 CC0). 1·2·4순위는 받아서 위 'CC0 비교'의 bgm_forest_battle 칸(B1~B4)에 넣었음. 사용자 결정(2026-11-24): 들어 본 뒤 게임 BGM은 지금(Heartfelt Battle) 유지 — 칩튠은 비교용으로만 남김.",
+ "candidates": [
+  {
+   "rank": 1,
+   "title": "8-bit - Jester Battle",
+   "author": "HydroGene",
+   "url": "https://opengameart.org/node/159970",
+   "license": "CC0",
+   "file": "11._jester_battle_0.mp3",
+   "size": "3.8 MB",
+   "loop": "받음 · 96.0초 루프(140 BPM 56마디) → 비교 칸 B1",
+   "why": "장난스럽고 멜로디가 또렷한 8비트 전투곡. 같은 작가의 'Jester Theme'과 모티프가 이어짐 → 마을/전투 짝으로 쓰기 좋음",
+   "downloaded": true
+  },
+  {
+   "rank": 2,
+   "title": "8bit Action Boss Battle (+ Climax)",
+   "author": "MintoDog",
+   "url": "https://opengameart.org/node/172914",
+   "license": "CC0",
+   "file": "8bit_action_boss_battle_bpm145_0.ogg (+ climax_bpm185_0.ogg)",
+   "size": "1.7 MB + 1.5 MB (OGG)",
+   "loop": "받음 · 62.9초 루프(145 BPM 38마디) + Climax 54.5초(185 BPM 42마디) → B2·B3",
+   "why": "145 BPM 본편 + 185 BPM 'Climax'(적 HP가 낮을 때·경합 직전 전환용) 두 단계. OGG라 루프 이음새 손보기 쉬움",
+   "downloaded": true
+  },
+  {
+   "rank": 3,
+   "title": "16-bit - Battle Theme I",
+   "author": "HydroGene",
+   "url": "https://opengameart.org/node/178920",
+   "license": "CC0",
+   "file": "battle_theme_i.zip",
+   "size": "30 MB(zip, 여러 형식)",
+   "loop": "16비트 SNES RPG 앨범의 전투곡(인트로/루프 구성 여부는 받은 뒤 확인)",
+   "why": "8비트보다 풍성한 16비트 RPG 음색. '레트로 RPG 전투' 느낌에 가장 가까운 후보",
+   "downloaded": false
+  },
+  {
+   "rank": 4,
+   "title": "Chiptune Battle Music",
+   "author": "pmiller",
+   "url": "https://opengameart.org/content/chiptune-battle-music",
+   "license": "CC0",
+   "file": "battle_music_01-loop.ogg",
+   "size": "2.7 MB (OGG)",
+   "loop": "받음 · 144.0초 루프(120 BPM 72마디, 인트로 8초 뺌) → B4",
+   "why": "이름 그대로 RPG 전투용 칩튠. 인트로 뒤 루프 지점이 정해져 있어 Unity에서 루프 구간만 잘라 쓰면 됨",
+   "downloaded": true
+  },
+  {
+   "rank": 5,
+   "title": "Boss Battle #1 [8-bit re-upload]",
+   "author": "nene",
+   "url": "https://opengameart.org/content/boss-battle-1-8-bit-re-upload",
+   "license": "CC0",
+   "file": "Boss Battle #1 V1.wav / V2.wav",
+   "size": "35.9 MB씩(WAV)",
+   "loop": "작가: 두 버전 모두 loopable",
+   "why": "긴장감 있는 보스전 칩튠. 파일이 커서(WAV) 받은 뒤 OGG로 변환",
+   "downloaded": false
+  }
+ ],
+ "also": [
+  {
+   "title": "8-bit Danger!! Strong Boss",
+   "author": "HydroGene",
+   "url": "https://opengameart.org/content/8-bit-danger-strong-boss",
+   "license": "CC0",
+   "size": "5.3 MB MP3",
+   "note": "보스·탈출용, 일반 전투엔 강할 수 있음"
+  },
+  {
+   "title": "Chip Bit Danger",
+   "author": "Sudocolon",
+   "url": "https://opengameart.org/content/chip-bit-danger",
+   "license": "CC0",
+   "size": "2.4 MB MP3",
+   "note": "액션 칩튠 루프"
+  },
+  {
+   "title": "Chipped urgency",
+   "author": "Centurion_of_war",
+   "url": "https://opengameart.org/content/chipped-urgency",
+   "license": "CC0",
+   "size": "1.3 MB / 1.2 MB OGG",
+   "note": "짧은 레트로 루프 2종"
+  },
+  {
+   "title": "4 Chiptunes (Adventure)",
+   "author": "SubspaceAudio (Juhani Junkala)",
+   "url": "https://opengameart.org/content/4-chiptunes-adventure",
+   "license": "CC0",
+   "size": "8.1 MB OGG zip",
+   "note": "전투보다 모험·필드용, 매우 귀에 남는 멜로디"
+  },
+  {
+   "title": "Level & Battle Theme (Loops)",
+   "author": "Trex0n",
+   "url": "https://opengameart.org/node/127063",
+   "license": "CC0",
+   "size": "32 MB zip",
+   "note": "필드곡 + 같은 모티프의 보스전 루프"
+  }
+ ],
+ "excluded": [
+  {
+   "title": "Chiptune RPG Soundtrack (6 Loops)",
+   "reason": "CC-BY 4.0(CC0 아님)"
+  },
+  {
+   "title": "Zelda Style 8-bit Boss Theme",
+   "reason": "특정 게임 스타일을 표방 → '특정 게임 흉내 금지' 규칙으로 제외"
+  }
+ ],
+ "pixellab": {
+  "create_music": "2테이크에 10 generations 또는 크레딧 $0.08, 약 20~60초(최대 2.5분). Tier 2 이상 구독 필요",
+  "make_music_loop": "끊김 없는 루프 버전(루프 시작·끝 표시) 2테이크에 4 generations 또는 $0.033. Tier 2 이상",
+  "account_now": "Tier 1(Pixel Apprentice) 구독, 남은 generations 319.65/2000(12-20 초기화), 크레딧 $0.00 → 지금은 음악 생성 불가(구독 업그레이드 필요)",
+  "style_draft": "Retro RPG battle theme: a bright square-wave lead carries a catchy, heroic melody over a driving triangle bassline and punchy noise drums, with quick arpeggio chords on a second pulse channel; tense but playful, loops back to the start without an ending.",
+  "settings_draft": "bpm 150, instrumental, exclude 'fade out, vocals' → make_music_loop로 루프화 → 받아서 OGG 변환·이음새 검사"
+ }
+}

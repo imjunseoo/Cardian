@@ -1,0 +1,49 @@
+GIMP Palette
+Name: cardian40
+Columns: 8
+#
+# Cardian fixed palette (40). Keys in ArtSource/tools/px.py. Light: top-left.
+# ramps (dark -> light):
+#   ink/shadow purple 0 1 2 3 4 | fog lavender-pink 5 6 7 / rose 9 8
+#   navy coat a b c | silver hair d e f W | skin v u t s
+#   brass g h | rust i j | red k l m n | teal-forest o p q r w x | moss y z | magic A B C
+ 14  12  22	0 ink #0e0c16
+ 28  26  46	1 deep_navy #1c1a2e
+ 46  37  64	2 shadow_purple1 #2e2540
+ 74  58  94	3 shadow_purple2 #4a3a5e
+110  90 128	4 shadow_purple3 #6e5a80
+156 140 190	5 lavender #9c8cbe
+200 188 224	6 lavender_pale #c8bce0
+240 226 238	7 fog_white #f0e2ee
+232 176 192	8 pink #e8b0c0
+201 127 154	9 rose #c97f9a
+ 35  44  78	a navy1 #232c4e
+ 51  65 110	b navy2 #33416e
+ 76  94 148	c navy3 #4c5e94
+133 151 192	d silver1 #8597c0
+185 200 226	e silver2 #b9c8e2
+230 238 248	f silver3 #e6eef8
+255 255 255	W white #ffffff
+107  69  82	v mauve_dark #6b4552
+176 109 110	u skin_shadow #b06d6e
+227 169 145	t skin_mid #e3a991
+246 220 203	s skin_light #f6dccb
+168 116  58	g brass1 #a8743a
+224 178  92	h brass2 #e0b25c
+110  52  36	i rust1 #6e3424
+176  90  50	j rust2 #b05a32
+122  31  52	k crimson #7a1f34
+192  56  74	l red #c0384a
+240 112  96	m coral #f07060
+255 201 138	n warm_light #ffc98a
+ 23  53  56	o teal1 #173538
+ 35  86  90	p teal2 #23565a
+ 54 128 122	q teal3 #36807a
+ 90 170 148	r teal4 #5aaa94
+148 212 180	w mint #94d4b4
+208 240 220	x mint_pale #d0f0dc
+ 94 122  50	y moss1 #5e7a32
+156 186  74	z moss2 #9cba4a
+ 42 140 200	A magic_blue #2a8cc8
+ 60 224 240	B magic_cyan #3ce0f0
+168 248 255	C magic_ice #a8f8ff
