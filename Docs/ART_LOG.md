@@ -33,9 +33,10 @@
 | 주인공 `Characters/heroine` | ✅ 19태그(스펙 17 + 메인 요청 `chain_pull` `arcane_charge`) |
 | 이끼 고블린 `Enemies/moss_goblin` | ✅ 10태그 전부 |
 | 숲 배경 `Environment/forest_bg` | ✅ 5레이어 |
-| 포트레이트 `Portraits/portrait_heroine` | ✅ 리에트 C안, 표정 5종(neutral·focus·hurt·smile·reveal) |
+| 포트레이트 `Portraits/portrait_heroine` | ✅ 리에트 v3(사용자 샘플), 표정 5종(neutral·focus·hurt·smile·reveal) |
 | 카드 일러스트 8 `Cards/card_*` | ✅ 8장 |
 | 아이소메트릭 필드 시험 세트 `Field/iso_*` + `heroine_field` + `moss_goblin_field` | ✅ 17파일 (보기 시험용, 정식 에셋 아님) |
+| 탑다운 필드 시험 세트 `Field/top_*` + `heroine_top` + `moss_goblin_top` | ✅ 17파일 (보기 시험용) |
 | **전체** | **12/12 파일, `python ArtSource/tools/verify.py` 전부 OK (크기·태그·프레임 수·ms·타격 프레임·40색 팔레트·반투명 없음)** |
 
 - 미리보기: 전체 `ArtSource/previews/contact_sheet.png`(실제 .aseprite를 Aseprite CLI로 다시 읽어 만든 시트, 재생성 `python ArtSource/tools/contact_sheet.py`), 장면 목업 `ArtSource/previews/scene_mockup.png`(배경+주인공+고블린, 바닥선 y=24, 대치/경합/slash 타격/반격). 태그별 4배 GIF: `ArtSource/previews/characters/heroine__<태그>.gif`, `enemies/moss_goblin__<태그>.gif`, `portraits/`, `cards/cards_sheet.png`, `environment/forest_bg_layers.png`.
@@ -52,6 +53,9 @@
 - **패링 낮게**(FX 세션 제안): 예전 패링은 칼을 위로 세워 받아서 낮게 들어오는 고블린 attack 5번째(칼끝 높이 +5)와 맞닿는 느낌이 약했음 → 앞아래에서 수평으로 받는 자세로 다시 생성(PixelLab 3생성, `heroine_poses_core.parry_low`). 2번째 칼끝 (+14,+12).
 - **마력 베기 전용 모션**(메인 요청, 사용자: "마력베기와 같이 강력한 공격카드는 모션을 개별로 만들어"): 예전 `arcane_slash`는 `slash`와 실루엣이 거의 같았음 → 제자리 기술로 다시 만듦(PixelLab 3생성 → 잔여 약 319, 작업 `bbe2f4fa`, 원본 `ArtSource/pixellab/heroine/anim/arcane_v2`). 새 태그 `arcane_charge` 4·90 루프(낮게 웅크리고 칼을 몸 뒤·허리 옆으로 당김) + `arcane_slash` 9·60(한 발 깊게 내딛으며 크게 가로 베기 → **4번째 = 방출**(팔 끝까지 앞으로, 칼 수평, 뒷손은 뒤로 펼친 T자) → 5·6 유지 → 7·8 복귀 → 9 = stance). 손본 곳: 모으기·끌기 프레임에 AI가 숨긴 칼날을 그려 넣음, 방출 프레임 등 뒤의 AI 궤적(라벤더 띠)을 지우고 앞 칼날을 9px 수평 칼로 다시 그림, 유지 2프레임은 방출 프레임 그대로(2번째는 1px 내려앉음)라 흔들리지 않음, AI 모으기 1번째는 1px 떠 있어 루프에서 튀어서 빼고 2·3·4·3 왕복 루프로 씀. 비교: `ArtSource/previews/characters/heroine_arcane_vs_slash.png`, 흐름: `heroine_arcane_sequence.gif`. 예전 원본 `arcane_slash_v1`은 보관만(안 씀).
 - **초상 후보(리에트, 진행 중)**(메인 요청, 사용자: "스토리에서 확정된 주인공의 묘사와 함께 Portrait도 수정이 필요할거같은데"): 설정집 4.1 기준(열아홉쯤 숙련 용병, 표정이 거의 없음, 스승의 낡은 코트를 줄인 것). `neutral` 후보 3개를 지금 F와 나란히: `ArtSource/previews/portraits/portrait_riet_candidates.png`. A = F를 손으로(볼터치 뺌, 위 눈꺼풀 1px 무겁게, 깃 끝 해짐, 어깨 기운 자국) · B = AI(F를 참고 이미지로, 얼굴 길고 차분, 큰 깃, 어깨에 바랜 자국) · C = AI(더 어른스럽게, 눈꺼풀 무겁고 입은 일자). 머리핀 위치는 그대로. → **사용자가 C 선택**, `portrait_heroine.aseprite`를 C로 교체(아래 포트레이트 절). PixelLab 20생성(잔여 약 232). 만드는 법 `ArtSource/src/portraits/portrait_riet_cands.py`, 원본 `ArtSource/pixellab/portrait/v4/`. **표정 절제**(사용자: "표정도 캐릭터 컨셉에 맞게 다시 다듬어야할듯? 좀 감정이 많아보이는데"): 후보마다 시안을 같은 그림에 — neutral(눈꺼풀을 내려 반쯤 차분한 눈: A 2px·B 1px·C 그대로, 볼터치 없음, 입 일자) · blink(일자 눈꺼풀 선) · focus(neutral에서 눈꺼풀만 2px 더) · hurt(눈을 가늘게 + 아래 눈꺼풀 1px 올림 + 안쪽 눈썹 1px 내림 + 다문 입을 조금 진하게·넓게, 입 벌림·질끈 감기 없음) · smile(입꼬리만 1px, 볼터치는 112px에서 흉터처럼 보여서 뺌). 비교 그림은 2배(= 화면에 실제로 보이는 크기).
+- **새 초상 그림 픽셀화 시험**(사용자: 새 일러스트를 "chunkxel로 해상도 유지시켜서 픽셀화"): chunkxel이라는 도구는 찾지 못해 직접 처리(`ArtSource/src/portraits/chunk_pixelate.py`, 외부 업로드 없음). 원본(1122×1402, 일정한 픽셀 격자가 없는 AI 그림, `ArtSource/pixellab/portrait/user_ref/riet_v5.webp`)을 같은 크기 그대로 N×N 블록으로: 배경 분리 → 팔레트 대응 → 블록마다 다수결(어두운 선 가중) → 외딴 점 정리. 블록 10px(= 112×140 격자, 게임 초상 폭 112와 같음)·8px(140×175) × 팔레트 2종(게임 40색 / 그림에서 뽑은 40색). 비교 `ArtSource/previews/portraits/riet_v5_chunk_compare.png`, 얼굴 확대 `riet_v5_chunk_face.png`, 결과 `riet_v5_chunk_<팔레트>_n<N>.png`(원본 크기)·`..._grid.png`(작은 격자, 배경 투명). 게임 파일은 안 바꿈. → 이어서 사용자가 말한 **Chunckxel**(NexusBreaker의 Aseprite 확장, 다른 세션 제작)로도 돌림(헤드리스, 읽기만): 자동 검출은 격자 없는 그림이라 칸 3×6px로 잘못 잡힘 → 칸을 수동 10px·8px로 주니 원본색(라벤더 머리·시안 눈·금핀·입선)이 제 버전보다 잘 남음. 비교 `riet_v5_chunckxel_compare.png`, 얼굴 `riet_v5_chunckxel_face.png`, 원본 크기 결과 `riet_v5_chunckxel_n10_c1.png` 등, 후보·점수 `ArtSource/previews/portraits/chunckxel/`.
+- **새 초상 그림 2(riet_v6) Chunckxel**: 자동 검출은 또 칸 3×4px(격자가 섞인 그림) → 블록 경계를 재 보니 머리·옷은 약 17px, 얼굴은 더 잘게 섞인 그림. 칸 17px은 눈이 뭉개지고, **칸 8.5px(113×155 격자)이 얼굴·머리 결 모두 살아 가장 좋음**. 비교 `ArtSource/previews/portraits/riet_v6_chunckxel_compare.png`·`_face.png`, 원본 크기 `riet_v6_chunckxel_8_5px.png`.
+- **Aseprite 실시간 MCP 연결**(사용자 요청 "Aseprite mcp연결 진행해봐"): aseprite-live-mcp(oaktreegames, MIT) 설치 — 저장소 `C:/Users/imjun/Tools/aseprite-live-mcp`(전용 가상환경, `mcp<2` 고정: 2.x에서 FastMCP 이름이 바뀌어 서버가 안 뜸), Claude Code 로컬 범위(Cardian 전용) 등록 `aseprite-live`(live 모드), 연결 스크립트 `%APPDATA%/Aseprite/scripts/claude-bridge.lua`, 중계 서버 127.0.0.1:9877/9878(내 컴퓨터 안에서만). 시험 파일 `ArtSource/scratch/live_test_riet.png`(게임 파일 아님). `.meta`를 만드는 Unity 내보내기 도구는 쓰지 않음(규칙).
 
 ## 주인공 `Assets/Art/Characters/heroine.aseprite`
 - 외형 확정(2026-11-24, 사용자 선택): PixelLab Pro 후보 `cand2/c06`, 코트만 남색 램프로 바꿈(`2→a`, `3→b`). 얼굴·칼은 원본 그대로(사용자: "그냥 원본쓰자").
@@ -115,21 +119,24 @@
 - 레이어 나눔: `sky` = 불투명 그라데이션 + 보이는 하늘 / `far` = 가운데의 옅은 안개 숲·유적 / `mid` = 양쪽 나무·돌 아치·붉은 나무·난간·뒤쪽 풀 / `ground` = 돌다리 길과 벽(행 111~139) / `front` = 위쪽 양 끝 나뭇잎(캐릭터 위에 그림). **다섯 장을 합치면 원본과 픽셀 단위로 같음**(스크립트가 검사).
 - 캐릭터가 서는 가운데(x 40~200, y 24~80)는 원래 안개라 명도 대비가 낮음. 패럴랙스로 레이어를 움직이려면 경계가 거친 곳(far↔mid, front 상자 경계)이 있으니 **정지 배경으로 쓰는 걸 권장**. 살랑임 `loop` 태그는 넣지 않음(선택 항목).
 
-## 포트레이트 `Assets/Art/Portraits/portrait_heroine.aseprite` — 리에트 (v2, 2026-11-24 사용자 선택 C)
-- UI 격자 112×112, **배경 투명**, 가슴 위 흉상, 3/4 사선·애니풍. 설정집 4.1 기준: 열아홉쯤 숙련 용병, 표정이 거의 없음(담담), 스승의 낡은 남색 코트를 줄인 것(큰 깃). 은발 단발·앞머리로 오른쪽 눈 가림·초승달 룬 핀(가려진 눈 쪽, 본인 기준 오른쪽 머리)·사선 끈·밝은 안옷.
-- 원본: PixelLab Pro 224(이전 F를 참고 이미지로) → 2×2 다수결 → 112(`ArtSource/src/portraits/portrait_riet_cands.py`의 `cand_ai`, 원본 `ArtSource/pixellab/portrait/v4/p224_c.png`). **이전 F 초상 백업**: `ArtSource/backup/portrait_heroine_F.aseprite`(원본 `ArtSource/pixellab/portrait/v3/p224_f.png`).
-- 표정은 절제(사용자: "좀 감정이 많아보이는데") — 무표정에서 112px에서 읽히는 최소 변화만:
+## 포트레이트 `Assets/Art/Portraits/portrait_heroine.aseprite` — 리에트 (v3, 2026-11-24 사용자 샘플)
+- 사용자: "저 도트아트를 가렸던 머리를 올린 포트레이트로 지정하고, 나머지 눈 가린버전의 다양한 표정들을 ... 저 샘플을 가지고 재창조". UI 격자 112×112, 배경 투명, 게임 팔레트 40색.
+- 만드는 법(`ArtSource/src/portraits/portrait_riet_v6.py`): 사용자 샘플(`ArtSource/pixellab/portrait/user_ref/riet_v6.png`, 1122×1402 "도트 스타일" 그림) → **Chunckxel**(칸 8.5px, 113×155 격자) → 머리카락 사이로 보이던 배경 구멍(6px 이상 덩어리) 투명 → 게임 팔레트 대응(분홍·빨강·초록 제외: 목 그늘이 피부색으로) → 위 112줄 자르기.
+  - 머리색: 샘플은 라벤더지만 팔레트로 옮기면 회청색(설정집 "푸른 기가 도는 은발", 전투 그림과 같음).
+  - `reveal` = 샘플 그대로(앞머리 올림, 두 눈 다 보임).
+  - 눈 가린 바탕 = 그 눈 위치 상자(x46~74, y46~68)만 PixelLab inpaint로 "앞머리가 오른쪽 눈을 덮고 뺨 위에서 끝남"(2안 중 b: a는 뺨에 흰 얼룩) → 팔레트 대응 후 상자만 얹음.
+- 표정(눈 가린 바탕 + 보이는 왼쪽 눈 x79~89 · 입 y80만 바꿈, 절제 기준 그대로):
 
 | 태그 | 프레임 | 내용 |
 |---|---|---|
-| `neutral` | 2 (3000 / 120 ms) | 완전한 무표정, 입 일자, 볼터치 없음 / 깜빡임(일자 눈꺼풀 선) |
-| `focus` | 1 | 위 눈꺼풀만 2px 내려와 눈이 가늘어짐 |
-| `hurt` | 1 | 눈을 가늘게 + 아래 눈꺼풀 1px 올림 + 안쪽 눈썹 1px 내림 + 다문 입을 조금 진하고 넓게(이 악문 정도). 입 벌림 없음 |
-| `smile` | 1 | 입꼬리만 1px 올라감(아주 조금 풀린 무표정) |
-| `reveal` | 1 | 표정은 neutral 그대로, 앞머리가 옆으로 걷혀 **은빛 오른쪽 눈**(옅은 은백 홍채, 희미한 결 무늬)이 보임. 224 원본의 그 자리만 PixelLab inpaint로 다시 그려 112 상자(x48~71, y32~55)만 얹음 |
+| `neutral` | 2 (3000 / 120 ms) | 샘플 그대로의 무표정 / 깜빡임 = 손으로 그린 일자 눈꺼풀 선(눈 폭 안에서 끝남, 얼굴 윤곽선 x89~90은 그대로 — 처음 자동 선이 옆머리까지 나가서 고침) |
+| `focus` | 1 | 위 눈꺼풀 2px 내려옴 |
+| `hurt` | 1 | 눈꺼풀 2px + 아래 눈꺼풀 올림 + 안쪽 눈썹 1px 내림 + 다문 입을 조금 진하게 |
+| `smile` | 1 | 입꼬리만 1px |
+| `reveal` | 1 | 앞머리 올린 샘플 그대로(은빛 오른쪽 눈 보임) |
 
-- **눈은 손으로 다시 그림**(사용자: "눈 도트가 뭉개지고 튀는데?"): 224→112로 줄인 눈이 시안 덩어리 + 윤곽 밖 흰 픽셀 + 들쭉날쭉한 속눈썹이었음 → 눈 상자(x74~87, y42~49)를 표정마다 통째로 다시 칠함: 고른 위 속눈썹 곡선(바깥쪽이 굵음), 흰자, 홍채 2톤(A 어두운·B 밝은 시안) + 어두운 동공(a), 하이라이트는 홍채 안 1px, 윤곽 밖 픽셀 없음. 어른스러운 인상 유지 — 위 눈꺼풀 그림자가 홍채 윗줄을 덮음. 처음엔 눈을 6줄×11px로 줄였다가 사용자가 "눈이 너무작아졌는데" → 이전 F 크기(약 10줄×12px, 홍채 6×6)로 키움. **사용자가 실제로 말한 문제는 "눈을 감았을 때처럼 도트가 얼굴에서 벗어나 튀어나오는 것"** → 속눈썹 끝·감은 눈 선·hurt의 어두운 덩어리가 얼굴 윤곽(x86) 밖 옆머리(x87)까지 나가던 것을 모두 윤곽 안에서 끝나게 함(옆머리 칸 x87에 속눈썹 픽셀 0개 확인). blink는 눈 폭 안에서 끝나는 선, focus는 홍채 반, hurt는 가늘게 뜨되 홍채 4px 보임. reveal의 은빛 눈도 손으로 — 사용자 "마지막 왼쪽눈만 바꾸면", "시선방향과 눈위치가 이상해" → 다른 쪽 눈 윤곽을 좌우로 뒤집은 모양(바깥 날개가 왼쪽), **두 눈 모두 홍채가 눈 중심에서 1px 왼쪽**(같은 곳을 봄), 은빛 홍채가 흰자와 구분되게(테두리 d, 몸통 e, 어두운 동공 3, 하이라이트 W, 시안 1px = 힘의 결), 머리카락과 피부 2px 띄우고 1px 아래(얼굴이 살짝 기울어 이쪽 눈썹도 1px 낮음). 눈 위 inpaint 얼룩 3px 정리. 확대: `ArtSource/previews/portraits/portrait_riet_reveal.png`.
-- 미리보기: `ArtSource/previews/portraits/portrait_riet_expressions.png`(6프레임 + 얼굴 확대), 눈 비교 `portrait_riet_eyes.png`(이전 F 눈 vs 새 눈 × 6, 확대·2배·1배). 재생성 `python ArtSource/src/portraits/portrait_heroine.py`.
+- 미리보기: `ArtSource/previews/portraits/portrait_riet_expressions.png`(6프레임 2배·1배·얼굴 확대). PixelLab 20생성(inpaint 2안) → 잔여 약 193.
+- 이전 판 백업(안 씀): F `ArtSource/backup/portrait_heroine_F.aseprite`, C안 `ArtSource/backup/portrait_heroine_C.aseprite` + 만드는 법 `portrait_heroine_C.py`.
 
 ## 카드 일러스트 `Assets/Art/Cards/card_<id>.aseprite`
 - UI 격자 64×48, 1프레임, 레이어 `art`, 배경 불투명(어두운 남보라 + 비네트) — 카드 틀 안 창을 꽉 채움.
@@ -163,6 +170,27 @@
 - 캐릭터: PixelLab 캐릭터(pro, 36px, 전투 그림을 콘셉트로, 우리 팔레트) → 대기 = 숨쉬기 템플릿, 주인공 걷기 = "칼을 계속 내려 든 채" 직접 지시(템플릿 걷기는 절반 프레임에서 칼이 사라짐), 고블린 걷기 = 템플릿. 다시 그리지 않고 클립마다 한 번만 옮겨 발을 아래 가운데에 맞춤.
 - 스펙과 다른 점(제안): 필드 주인공 키 **약 28px**(요청 약 24px) — 전투 그림(27px)과 거의 같은 비율. 나무는 32×48 대신 **약 32×58**(키 큰 나무가 숲 벽으로 더 잘 읽힘). 상자 18×20(요청 약 16×16).
 - 왼쪽 방향(sw·nw)은 코드가 좌우 반전 → 칼이 왼손으로 바뀌어 보임(작은 화면에선 거의 안 보임). 신경 쓰이면 `idle_sw` 등을 따로 뽑을 수 있음(방향당 1생성).
+
+## 탑다운 필드 시험 세트 (2026-11-24, 메인 요청 — 사용자: "포켓몬식 탑다운도 시험판으로 만들어봐")
+아이소메트릭 시험판과 **같은 지도**를 비스듬히 내려다본 탑다운(바닥은 위에서, 서 있는 것은 3/4 앞모습)으로 비교하기 위한 최소 세트.
+- 비교: `ArtSource/previews/field/top_vs_iso.png`(왼쪽 아이소 / 오른쪽 탑다운, 같은 지도·같은 규칙으로 배치), 화면 크기(320×180) 확대: `top_closeup.png`. 배치 미리보기 `ArtSource/tools/top_preview.py`(칸 16×16, 높은 칸은 윗면을 높이×8px 올리고 `top_wall`을 그 아래에 쌓음, 줄 순서대로 그리고 그 줄의 서 있는 것을 바로 뒤에).
+- 만드는 법: 타일 `ArtSource/src/field/top_tiles.py`(직접 그림, 크레딧 0) · 소품·캐릭터 `top_field.py`. PixelLab 9생성(주인공 7, 고블린 2) → 잔여 약 213.
+
+| 파일 | 크기 | 내용 |
+|---|---|---|
+| `top_grass` `_b` `_c` | 16×16 | 밝은 청록 한 색 + 풀포기·그늘 몇 개(변형마다 자리 다름). 무늬가 16px마다 이어져 이음매 없음 |
+| `top_grass_flower` | 16×16 | 같은 풀 + 작은 꽃 3송이 |
+| `top_path` `_b` | 16×16 | 평평한 옅은 라벤더 길 + 자갈 몇 개(보로노이 돌길을 먼저 해봤는데 16px에선 지저분하고 반복이 커서 버림) |
+| `top_stone` | 16×16 | 유적 돌 단 윗면: 엇갈린 돌판(16×8 줄눈), 실금 1개, 줄눈 모서리 이끼 |
+| `top_wall` | 16×8 | 절벽 앞면(윗면보다 어두운 돌, 반 줄씩 엇갈린 줄눈, 이끼 한 방울) — 위아래로 쌓아도 이어짐 |
+| `top_bridge` | 16×16 | 나무 다리(좌우로 건넘): 세로 널빤지 + 위아래 난간·못 |
+| `top_water` `_2` | 16×16 | 파란 물 + 물결·반짝임(16px마다 이어짐), 2번은 물결 2px 이동·반짝임 위치 바뀜 |
+| `top_tree` `top_tree_red` `top_pillar` `top_chest` | 아이소용과 같음 | 아이소용도 "서 있는 것의 3/4 모습"으로 그린 그림이라 **같은 픽셀 그대로 복사**(32×59 · 36×57 · 18×40 · 18×20) |
+| `Characters/heroine_top` | 32×32 | `idle_down` `idle_up` `idle_side` 4·150, `walk_down` `walk_up` `walk_side` 6·100(루프), side = 오른쪽. 칼을 오른손에 내려 든 채. 키 약 28px(필드용과 같음) |
+| `Enemies/moss_goblin_top` | 32×32 | `idle` 4·150, `walk_in` 6·100, 왼쪽을 봄 |
+
+- 주인공 `walk_down`: 처음 뽑은 것은 2번째 프레임에서 칼이 가로 막대로 깨지고 3~6번째에서 칼이 반대 손으로 바뀜 → 대기 첫 프레임을 시작 자세로 넣어 다시 뽑음(모든 프레임 같은 손).
+- 탑다운에서 물가·길 가장자리 전용 타일(물가 테두리 등)은 없음 — 시험판 지도엔 사각 경계로 보임. 정식으로 가면 가장자리 타일 세트가 필요.
 
 ## Unity 임포트 제안 (메인 세션용)
 - 공통: PPU 32, Filter Point, Compression None. 색 모드 RGB, 반투명 없음.

@@ -34,6 +34,25 @@ namespace Cardian.EditorTools
             if (!Build("Builds/Win64/Cardian.exe")) throw new System.Exception("빌드 실패");
         });
 
+        /// <summary>
+        /// 열려 있는 에디터 안에서 쓰는 것(Unity-MCP `script-execute` 또는 메뉴): 그림·소리 다시 연결 + Windows 빌드.
+        /// BuildBatch와 같은 일을 하지만 **에디터를 끝내지 않는다**(BuildBatch는 EditorApplication.Exit를 부르므로 열린 에디터에서 쓰면 안 됨).
+        /// </summary>
+        public static string WireAndBuild(bool clean = false)
+        {
+            ConfigurePlayer();
+            AsepriteImportDefaults.EnsureLayerModes(); AsepriteImportDefaults.ReimportAllArt();
+            string wire = AssetWiring.Wire();
+            bool ok = Build("Builds/Win64/Cardian.exe", clean);
+            return (ok ? "BUILD OK | " : "BUILD FAILED | ") + wire;
+        }
+
+        [MenuItem("Cardian/Wire + Build Windows (에디터 유지)")]
+        public static void WireAndBuildMenu() => Debug.Log(WireAndBuild());
+
+        [MenuItem("Cardian/Wire + Clean Build Windows (에디터 유지)")]
+        public static void WireAndCleanBuildMenu() => Debug.Log(WireAndBuild(true));
+
         static void Batch(System.Action a)
         {
             try { a(); EditorApplication.Exit(0); }
@@ -96,14 +115,15 @@ namespace Cardian.EditorTools
         [MenuItem("Cardian/Build Windows (dev)")]
         public static void BuildMenu() => Build("Builds/Win64/Cardian.exe");
 
-        public static bool Build(string exe)
+        /// <summary>clean = 증분 빌드 캐시를 버리고 처음부터(배치 빌드와 에디터 빌드를 섞어 쓴 뒤 플레이어가 "different serialization layout"으로 죽을 때).</summary>
+        public static bool Build(string exe, bool clean = false)
         {
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { MainScene },
                 locationPathName = exe,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None,
+                options = clean ? BuildOptions.CleanBuildCache : BuildOptions.None,
             };
             var s = BuildPipeline.BuildPlayer(opts).summary;
             Debug.Log($"[Build] {s.result} · {s.totalSize / (1024f * 1024f):0.0}MB · {s.totalTime.TotalSeconds:0}s · {exe}");

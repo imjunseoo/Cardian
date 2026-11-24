@@ -8,16 +8,18 @@ using UnityEngine.UI;
 namespace Cardian
 {
     /// <summary>
-    /// 아이소메트릭 필드 시험판(GDD_FIELD 2절 B안을 눈으로 보기 위한 것 — 정식 구현 아님).
-    /// 마름모 타일 32×16, 높이 반 칸 = 8px. 걸어 다니기·높낮이 지형·앞뒤 가림·적과 닿으면 전투.
-    /// 그림은 코드가 만든 임시 도트. `iso_*` 스프라이트나 `heroine_field` 애니가 연결되면 그것을 쓴다.
-    /// 좌표: 격자 (gx, gy) → 화면 px  x = (gx − gy)·16,  y(아래로) = (gx + gy)·8.
+    /// 필드 시험판(GDD_FIELD 2절 — 정식 구현 아님). 같은 지도를 두 시점으로 그려 비교한다.
+    /// · 아이소메트릭(B안, F2): 마름모 타일 32×16. 격자 (gx, gy) → 화면 px  x = (gx − gy)·16,  y(아래로) = (gx + gy)·8.
+    /// · 탑다운(A안, F3): 정사각 타일 16×16. x = gx·16,  y(아래로) = gy·16. 높은 칸은 위로 올려 그리고 앞면 절벽을 붙인다.
+    /// 공통: 높이 반 칸 = 8px, 우클릭 이동(길찾기)·좌클릭 상호작용, 앞뒤 가림, 적과 닿으면 전투.
+    /// 그림: `iso_*`/`top_*` 스프라이트, `heroine_field`/`heroine_top` 애니가 있으면 그것, 없으면 코드가 만든 임시 도트.
     /// </summary>
     public sealed class IsoField : MonoBehaviour
     {
         public const int ViewW = 320, ViewH = 180;
         const float PPU = Placeholder.PPU;
-        static readonly Vector3 Origin = new Vector3(600f, 0f, 0f); // 전투 월드와 겹치지 않게 멀리
+        bool _top; // true = 탑다운(A안), false = 아이소메트릭(B안)
+        public bool TopDown => _top;
 
         // '.' 풀  ',' 꽃 핀 풀  '=' 돌길  '~' 물  'B' 다리  '/' 계단(반 칸)  '#' 돌 단(1칸)  '%' 계단(1.5칸)  '2' 높은 단(2칸)
         // 'T' 나무  'R' 붉은 나무  'P' 유적 기둥  'C' 상자  'S' 시작  'G' 이끼 고블린  ' ' 없음(섬 바깥)
@@ -56,7 +58,12 @@ namespace Cardian
         Transform _hero;
         SpriteRenderer _heroSr, _heroShadow;
         SpriteAnimator _heroAnim;
-        bool _fieldArt, _north, _west;
+        bool _fieldArt, _topArt, _north, _west, _sideways;
+
+        // 좌클릭 상호작용 대상(상자·기둥·붉은 나무)
+        sealed class Thing { public char Kind; public SpriteRenderer Sr; public bool Used; }
+        readonly Dictionary<int, Thing> _things = new Dictionary<int, Thing>();
+        int _useAfterWalk = -1;
         Vector2 _pos, _start;
         float _z;
         bool _busy;
@@ -76,10 +83,11 @@ namespace Cardian
         readonly List<Foe> _foes = new List<Foe>();
         Foe _fighting;
 
-        public static IsoField Create()
+        public static IsoField Create(bool topDown = false)
         {
-            var go = new GameObject("IsoField");
+            var go = new GameObject(topDown ? "TopField" : "IsoField");
             var f = go.AddComponent<IsoField>();
+            f._top = topDown;
             f.Build();
             return f;
         }
@@ -111,7 +119,12 @@ namespace Cardian
             return h < 0 ? 0 : h;
         }
 
-        static Vector2 ToScreen(float gx, float gy) => new Vector2((gx - gy) * 16f, -(gx + gy) * 8f);
+        Vector2 ToScreen(float gx, float gy) => _top ? new Vector2(gx * 16f, -gy * 16f) : new Vector2((gx - gy) * 16f, -(gx + gy) * 8f);
+
+        /// <summary>앞뒤 순서 기준(클수록 앞): 아이소메트릭은 gx+gy, 탑다운은 gy.</summary>
+        float Depth(float gx, float gy) => _top ? gy : gx + gy;
+
+        float SpeedY => _top ? 60f : 30f; // 화면 세로 속도(px/s). 가로는 60. 아이소메트릭은 세로가 절반.
 
         static Vector3 Px(Vector2 p) => new Vector3(Mathf.Round(p.x) / PPU, Mathf.Round(p.y) / PPU, 0f);
 
@@ -119,7 +132,7 @@ namespace Cardian
 
         void Build()
         {
-            transform.position = Origin;
+            transform.position = new Vector3(_top ? 1200f : 600f, 0f, 0f); // 전투 월드·다른 시점 필드와 겹치지 않게 멀리
             _h = Rows.Length;
             _w = Rows[0].Length;
             _t = new char[_w, _h];
@@ -145,13 +158,14 @@ namespace Cardian
             BuildTiles();
             BuildHero();
             BuildUi();
-            _cursor = Put("Cursor", IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false), Vector2.zero, -90);
-            _goal = Put("Goal", IsoArt.Diamond("goal", Palette.A('B', 0.75f), true), Vector2.zero, -91);
+            _cursor = Put("Cursor", _top ? IsoArt.SquareMark("cursor_sq", Palette.A('W', 0.9f), false) : IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false), Vector2.zero, -90);
+            _goal = Put("Goal", _top ? IsoArt.SquareMark("goal_sq", Palette.A('B', 0.75f), true) : IsoArt.Diamond("goal", Palette.A('B', 0.75f), true), Vector2.zero, -91);
             _cursor.enabled = _goal.enabled = false;
-            _debugClick = DebugAutomation.Arg("-cdFieldClick"); // 캡처용: 그 칸을 클릭한 것처럼(첫 프레임 뒤에 적용)
+            _debugClick = DebugAutomation.Arg("-cdFieldClick"); // 캡처용: 그 칸을 우클릭(이동)한 것처럼(첫 프레임 뒤에 적용)
+            _debugUse = DebugAutomation.Arg("-cdFieldUse");     // 캡처용: 그 칸을 좌클릭(상호작용)한 것처럼
         }
 
-        string _debugClick;
+        string _debugClick, _debugUse;
 
         Sprite Art(string name, System.Func<Sprite> make)
         {
@@ -174,14 +188,68 @@ namespace Cardian
         SpriteRenderer Stand(string name, Sprite s, int gx, int gy, int order)
         {
             var b = s.bounds;
-            Vector2 foot = ToScreen(gx, gy) + new Vector2(0, -3);
+            Vector2 foot = ToScreen(gx, gy) + new Vector2(0, _top ? -6 : -3);
             var sr = Put(name, s, Vector2.zero, order);
             sr.transform.localPosition = new Vector3(Mathf.Round(foot.x) / PPU - b.center.x, Mathf.Round(foot.y) / PPU - b.min.y, 0f);
             return sr;
         }
 
+        Sprite Prop(string topName, string isoName, System.Func<Sprite> make)
+        {
+            var a = GameAssets.Instance;
+            return (_top ? a.Sprite(topName) : null) ?? a.Sprite(isoName) ?? make();
+        }
+
+        void AddProps(char c, int gx, int gy)
+        {
+            int objOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6;
+            SpriteRenderer sr = null;
+            if (c == 'T') Stand("Tree", Prop("top_tree", "iso_tree", () => IsoArt.Tree("tree", 'p', 'q', 'r', 'w')), gx, gy, objOrder);
+            else if (c == 'R') sr = Stand("RedTree", Prop("top_tree_red", "iso_tree_red", () => IsoArt.Tree("tree_red", 'k', 'l', 'm', 'n')), gx, gy, objOrder);
+            else if (c == 'P') sr = Stand("Pillar", Prop("top_pillar", "iso_pillar", IsoArt.Pillar), gx, gy, objOrder);
+            else if (c == 'C') sr = Stand("Chest", Prop("top_chest", "iso_chest", IsoArt.Chest), gx, gy, objOrder);
+            else if (c == 'S') _start = new Vector2(gx, gy);
+            else if (c == 'G') AddFoe(gx, gy);
+            if (sr != null) _things[gy * _w + gx] = new Thing { Kind = c, Sr = sr };
+        }
+
+        /// <summary>탑다운: 16×16 바닥. 높은 칸은 윗면을 높이만큼 올려 그리고 그 아래에 8px 절벽 줄을 쌓는다.</summary>
+        void BuildTilesTop()
+        {
+            var a = GameAssets.Instance;
+            var grassSet = new List<Sprite> { Art("top_grass", () => IsoArt.Square("t_grass", 'r', 'w', 'q', 1)) };
+            foreach (var n in new[] { "top_grass_b", "top_grass_c" }) { var v = a.Sprite(n); if (v != null) grassSet.Add(v); }
+            var pathSet = new List<Sprite> { Art("top_path", () => IsoArt.Square("t_path", '5', '6', '4', 3)) };
+            { var v = a.Sprite("top_path_b"); if (v != null) pathSet.Add(v); }
+            var flower = Art("top_grass_flower", () => IsoArt.Square("t_flower", 'r', '8', 'w', 2));
+            var stone = Art("top_stone", () => IsoArt.Square("t_stone", '6', 'f', '5', 4));
+            var wall = Art("top_wall", IsoArt.Wall);
+            var bridge = Art("top_bridge", () => IsoArt.Square("t_bridge", 'g', 'h', 'i', 5, planks: true));
+            _waterA = Art("top_water", () => IsoArt.Square("t_waterA", 'A', 'B', 'c', 6));
+            _waterB = a.Sprite("top_water_2") ?? IsoArt.Square("t_waterB", 'A', 'C', 'c', 7);
+
+            for (int gy = 0; gy < _h; gy++)
+            for (int gx = 0; gx < _w; gx++)
+            {
+                char c = _t[gx, gy];
+                if (c == ' ') continue;
+                int vh = (((gx * 73856093) ^ (gy * 19349663)) >> 3) & 0x7fffffff;
+                int hh = GroundHeight(gx, gy);
+                bool raised = hh > 0;
+                Sprite top = c == '~' ? _waterA : c == 'B' ? bridge : c == '=' ? pathSet[vh % pathSet.Count] : raised ? stone : c == ',' ? flower : grassSet[vh % grassSet.Count];
+                Vector2 center = ToScreen(gx, gy);
+                int order = raised ? gy * 10 + 5 : -5000 + gy * 2;
+                var sr = Put("Tile", top, center + new Vector2(0, hh * 8), order);
+                if (c == '~') _water.Add(sr);
+                for (int k = 0; k < hh; k++) // 앞면 절벽: 윗면 아래로 8px씩
+                    Put("Wall", wall, center + new Vector2(0, hh * 8 - 12 - 8 * k), order - 1);
+                AddProps(c, gx, gy);
+            }
+        }
+
         void BuildTiles()
         {
+            if (_top) { BuildTilesTop(); return; }
             var grass = Art("iso_grass", () => IsoArt.Block("grass", 'r', 'w', 'q', 'q', 'v', 'p', '3', 1));
             var grass2 = Art("iso_grass_flower", () => IsoArt.Block("grass2", 'r', '8', 'w', 'q', 'v', 'p', '3', 2));
             var path = Art("iso_path", () => IsoArt.Block("path", '5', '6', '4', '4', '3', '3', '2', 3));
@@ -190,10 +258,6 @@ namespace Cardian
             var bridge = Art("iso_bridge", () => IsoArt.Block("bridge", 'g', 'h', 'i', 'i', 'v', 'v', '3', 5, planks: true));
             _waterA = Art("iso_water", () => IsoArt.Block("waterA", 'A', 'B', 'c', 'c', 'b', 'b', 'a', 6));
             _waterB = GameAssets.Instance.Sprite("iso_water_2") ?? IsoArt.Block("waterB", 'A', 'C', 'c', 'c', 'b', 'b', 'a', 7);
-            var tree = Art("iso_tree", () => IsoArt.Tree("tree", 'p', 'q', 'r', 'w'));
-            var redTree = Art("iso_tree_red", () => IsoArt.Tree("tree_red", 'k', 'l', 'm', 'n'));
-            var pillar = Art("iso_pillar", IsoArt.Pillar);
-            var chest = Art("iso_chest", IsoArt.Chest);
 
             // 같은 타일이 32px마다 되풀이되면 눈이 피곤하다(사용자 의견) → 칸마다 변형을 섞는다(있는 것만)
             var grassSet = new List<Sprite> { grass };
@@ -226,20 +290,16 @@ namespace Cardian
                     if (!raised || l - 16 <= 0) break;
                 }
 
-                int objOrder = (gx + gy) * 10 + 6;
-                if (c == 'T') Stand("Tree", tree, gx, gy, objOrder);
-                else if (c == 'R') Stand("RedTree", redTree, gx, gy, objOrder);
-                else if (c == 'P') Stand("Pillar", pillar, gx, gy, objOrder);
-                else if (c == 'C') Stand("Chest", chest, gx, gy, objOrder);
-                else if (c == 'S') _start = new Vector2(gx, gy);
-                else if (c == 'G') AddFoe(gx, gy);
+                AddProps(c, gx, gy);
             }
         }
 
         void BuildHero()
         {
             var a = GameAssets.Instance;
-            var field = a.Anim("heroine_field");
+            var topSet = _top ? a.Anim("heroine_top") : null;
+            _topArt = topSet != null;
+            var field = topSet ?? a.Anim("heroine_field");
             _fieldArt = field != null;
             var set = field ?? a.Anim("heroine") ?? Placeholder.Heroine();
             _heroShadow = Put("Shadow", IsoArt.Shadow(), Vector2.zero, 0);
@@ -248,7 +308,7 @@ namespace Cardian
             _hero = go.transform;
             _heroSr = go.AddComponent<SpriteRenderer>();
             _heroAnim = go.AddComponent<SpriteAnimator>();
-            _heroAnim.SetSet(set, _fieldArt ? "idle_se" : "idle");
+            _heroAnim.SetSet(set, _topArt ? "idle_down" : _fieldArt ? "idle_se" : "idle");
             _pos = _start;
             if (DebugAutomation.Arg("-cdFieldAt") is string at)
             {
@@ -266,7 +326,7 @@ namespace Cardian
             var f = new Foe { Tr = go.transform, Pos = new Vector2(gx, gy), Home = new Vector2(gx, gy) };
             f.Sr = go.AddComponent<SpriteRenderer>();
             f.Anim = go.AddComponent<SpriteAnimator>();
-            f.Anim.SetSet(a.Anim("moss_goblin_field") ?? a.Anim("moss_goblin") ?? Placeholder.MossGoblin(), "idle");
+            f.Anim.SetSet((_top ? a.Anim("moss_goblin_top") : null) ?? a.Anim("moss_goblin_field") ?? a.Anim("moss_goblin") ?? Placeholder.MossGoblin(), "idle");
             f.Alert = Put("Alert", IsoArt.Alert(), Vector2.zero, 9000);
             f.Alert.enabled = false;
             _foes.Add(f);
@@ -294,10 +354,10 @@ namespace Cardian
             view.rectTransform.Place(0, 0, Layout.UiW, Layout.UiH); // 320×180 ×3 UI px = ×6 화면 px
 
             var tag = Ui.Panel(root, "Tag", dark: true).rectTransform.Place(8, 8, 264, 40);
-            Ui.Text(tag, "T1", "아이소메트릭 필드 시험판", Ui.Big, Palette.K('7')).rectTransform.Place(8, 5, 250, 14);
-            Ui.Text(tag, "T2", "클릭한 곳으로 이동(누르고 있으면 따라감)", Ui.Small, Palette.K('5')).rectTransform.Place(8, 20, 250, 12);
-            Ui.Text(tag, "T3", "Shift 달리기 · WASD도 가능 · F2 전투 화면", Ui.Small, Palette.K('5')).rectTransform.Place(8, 33, 250, 12);
-            tag.sizeDelta = new Vector2(264, 50);
+            Ui.Text(tag, "T1", _top ? "탑다운 필드 시험판 (F3)" : "아이소메트릭 필드 시험판 (F2)", Ui.Big, Palette.K('7')).rectTransform.Place(8, 5, 290, 14);
+            Ui.Text(tag, "T2", "우클릭 이동(누르고 있으면 따라감) · 좌클릭 상호작용", Ui.Small, Palette.K('5')).rectTransform.Place(8, 20, 290, 12);
+            Ui.Text(tag, "T3", _top ? "Shift 달리기 · WASD도 가능 · F2 아이소메트릭 · F1 전투" : "Shift 달리기 · F3 탑다운 · F1 전투", Ui.Small, Palette.K('5')).rectTransform.Place(8, 33, 290, 12);
+            tag.sizeDelta = new Vector2(304, 50);
             _toast = Ui.Text(root, "Toast", "", Ui.Big, Palette.K('h'), TextAlignmentOptions.Midline).WithShadow();
             _toast.rectTransform.Place(280, 60, 400, 16);
         }
@@ -354,6 +414,12 @@ namespace Cardian
                 _debugClick = null;
                 if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy)) SetGoal(cx, cy);
             }
+            if (_debugUse != null && Time.timeSinceLevelLoad > 0.5f)
+            {
+                var c = _debugUse.Split(',');
+                _debugUse = null;
+                if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy)) Interact(cx, cy);
+            }
             if (!_busy) MoveHero();
             UpdateFoes();
             PlaceHero();
@@ -375,7 +441,7 @@ namespace Cardian
         {
             var kb = Keyboard.current;
             int ix = 0, iy = 0;
-            if (kb != null)
+            if (kb != null && _top) // 아이소메트릭은 마우스만(사용자 결정). 탑다운은 화면 방향 그대로라 키보드도 허용
             {
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) ix -= 1;
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) ix += 1;
@@ -397,8 +463,11 @@ namespace Cardian
                 // 화면 속도를 프레임당 정수 px에 맞춘다(가로 60px/s = 1px/프레임, 세로는 절반). 대각선 = 아이소메트릭 축 방향.
                 // 이전에는 52px/s + 정규화라 프레임마다 0px·1px이 불규칙하게 섞여 끊겨 보였다.
                 float k = (_run ? 2f : 1f) * Time.deltaTime;
-                float dsx = ix * 60f * k, dsy = -iy * 30f * k;
-                float dgx = (dsx / 16f + dsy / 8f) / 2f, dgy = (dsy / 8f - dsx / 16f) / 2f;
+                float dsx = ix * 60f * k, dsy = -iy * SpeedY * k;
+                float dgx = _top ? dsx / 16f : (dsx / 16f + dsy / 8f) / 2f, dgy = _top ? dsy / 16f : (dsy / 8f - dsx / 16f) / 2f;
+                _useAfterWalk = -1;
+                _sideways = ix != 0 && iy == 0 || (ix != 0 && _sideways);
+                if (iy != 0 && ix == 0) _sideways = false;
                 int h = Mathf.Max(0, Height(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y)));
                 var both = _pos + new Vector2(dgx, dgy);
                 if (Walkable(both, h)) _pos = both;
@@ -433,7 +502,8 @@ namespace Cardian
             for (int hh = 4; hh >= 0; hh--)
             {
                 float sy = -(wy - hh * 8f);
-                int x = Mathf.RoundToInt((wx / 16f + sy / 8f) / 2f), y = Mathf.RoundToInt((sy / 8f - wx / 16f) / 2f);
+                int x = _top ? Mathf.RoundToInt(wx / 16f) : Mathf.RoundToInt((wx / 16f + sy / 8f) / 2f);
+                int y = _top ? Mathf.RoundToInt(sy / 16f) : Mathf.RoundToInt((sy / 8f - wx / 16f) / 2f);
                 if (At(x, y) != ' ' && GroundHeight(x, y) == hh) { gx = x; gy = y; return true; }
             }
             return false;
@@ -443,7 +513,7 @@ namespace Cardian
         {
             int hh = GroundHeight(gx, gy);
             m.transform.localPosition = Px(ToScreen(gx, gy) + new Vector2(0, Mathf.Max(0, hh) * 8f));
-            m.sortingOrder = hh > 0 ? (gx + gy) * 10 + 6 : -90;
+            m.sortingOrder = hh > 0 ? Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6 : -90;
             m.enabled = true;
         }
 
@@ -453,12 +523,51 @@ namespace Cardian
             if (mouse == null) return;
             if (!PickTile(mouse.position.ReadValue(), out int gx, out int gy)) { _cursor.enabled = false; return; }
             PlaceMarker(_cursor, gx, gy);
-            bool press = mouse.leftButton.wasPressedThisFrame;
-            if (press || (mouse.leftButton.isPressed && Time.unscaledTime >= _repathAt))
+            _cursor.color = _things.ContainsKey(gy * _w + gx) || FoeAt(gx, gy) != null ? (Color)Palette.K('h') : Color.white; // 상호작용할 수 있는 칸은 금색
+            // 우클릭 = 이동(누르고 있으면 0.2초마다 다시 찾아 따라감), 좌클릭 = 상호작용
+            bool press = mouse.rightButton.wasPressedThisFrame;
+            if (press || (mouse.rightButton.isPressed && Time.unscaledTime >= _repathAt))
             {
-                _repathAt = Time.unscaledTime + 0.2f; // 누르고 있으면 0.2초마다 다시 찾음
+                _repathAt = Time.unscaledTime + 0.2f;
+                _useAfterWalk = -1;
                 if (SetGoal(gx, gy) && press) AudioManager.Sfx("sfx_ui_click", 0.6f);
             }
+            if (mouse.leftButton.wasPressedThisFrame) Interact(gx, gy);
+        }
+
+        Foe FoeAt(int gx, int gy)
+        {
+            foreach (var f in _foes) if ((f.Pos - new Vector2(gx, gy)).sqrMagnitude < 0.8f) return f;
+            return null;
+        }
+
+        /// <summary>좌클릭: 상자·기둥·붉은 나무는 옆 칸이면 바로, 멀면 걸어가서 조사. 적을 누르면 다가간다(닿으면 전투).</summary>
+        void Interact(int gx, int gy)
+        {
+            if (FoeAt(gx, gy) != null) { _useAfterWalk = -1; SetGoal(gx, gy); return; }
+            if (!_things.TryGetValue(gy * _w + gx, out var th)) return;
+            bool near = Mathf.Abs(_pos.x - gx) <= 1.3f && Mathf.Abs(_pos.y - gy) <= 1.3f
+                        && Mathf.Abs(Mathf.Max(0, Height(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y))) - GroundHeight(gx, gy)) <= 1;
+            if (!near) { if (SetGoal(gx, gy)) _useAfterWalk = gy * _w + gx; return; }
+            StopPath();
+            _useAfterWalk = -1;
+            Vector2 d = ToScreen(gx, gy) - ToScreen(_pos.x, _pos.y);
+            Face(d);
+            // 문구: Docs/STORY/03_text_guide.md 8절(필드 임시 문구). 재화 = 은화(단위 닢).
+            if (th.Kind == 'C')
+            {
+                if (th.Used) Toast("빈 상자다.");
+                else { th.Used = true; th.Sr.color = new Color(0.6f, 0.6f, 0.65f); AudioManager.Sfx("sfx_card_place"); Toast("이끼 낀 상자 안에 은화 몇 닢."); }
+            }
+            else if (th.Kind == 'P') Toast("겹친 잎 세 장 문양. 길드 문장일까?");
+            else Toast("바람도 없는데 붉은 잎이 떨어진다.");
+        }
+
+        void Face(Vector2 screenDelta)
+        {
+            if (screenDelta.x < -0.5f) _west = true; else if (screenDelta.x > 0.5f) _west = false;
+            if (screenDelta.y > 0.5f) _north = true; else if (screenDelta.y < -0.5f) _north = false;
+            _sideways = Mathf.Abs(screenDelta.x) > Mathf.Abs(screenDelta.y);
         }
 
         bool Step(int ax, int ay, int bx, int by)
@@ -496,7 +605,8 @@ namespace Cardian
                     if (nx < 0 || ny < 0 || nx >= _w || ny >= _h || done[nx, ny] || !Step(cx, cy, nx, ny)) continue;
                     bool diag = dx != 0 && dy != 0;
                     if (diag && !(Step(cx, cy, nx, cy) && Step(cx, cy, cx, ny) && Step(nx, cy, nx, ny) && Step(cx, ny, nx, ny))) continue;
-                    float c = cost[cx, cy] + (diag ? 1.99f : 1f); // 대각선(화면에서 똑바로 가로·세로) = 축 이동 두 번과 같은 시간, 살짝 우선
+                    // 아이소메트릭: 격자 대각선(화면에서 똑바로 가로·세로) = 축 이동 두 번과 같은 시간, 살짝 우선. 탑다운: 대각선이 조금 더 멂.
+                    float c = cost[cx, cy] + (diag ? (_top ? 1.41f : 1.99f) : 1f);
                     if (c < cost[nx, ny]) { cost[nx, ny] = c; prev[nx, ny] = cur; open.Add(ny * _w + nx); }
                 }
             }
@@ -532,22 +642,33 @@ namespace Cardian
                     _segFrom = _pos;
                     Vector2 d = ToScreen(target.x, target.y) - ToScreen(_segFrom.x, _segFrom.y);
                     // 가로 60px/s, 세로 30px/s(= 프레임당 1px·0.5px): 축 한 칸 0.27초, 대각선 한 칸 0.53초. 달리기는 2배.
-                    _segDur = Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / 30f) / (_run ? 2f : 1f);
+                    _segDur = Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / SpeedY) / (_run ? 2f : 1f);
                     _segT = 0f;
-                    if (d.x < -0.5f) _west = true; else if (d.x > 0.5f) _west = false;
-                    if (d.y > 0.5f) _north = true; else if (d.y < -0.5f) _north = false;
+                    Face(d);
                     if (_segDur <= 0.0001f) { _pos = target; _path.RemoveAt(0); _segDur = 0f; continue; }
                 }
                 float left = _segDur - _segT;
                 if (dt < left) { _segT += dt; _pos = Vector2.Lerp(_segFrom, target, _segT / _segDur); dt = 0f; }
                 else { dt -= left; _pos = target; _path.RemoveAt(0); _segDur = 0f; } // 남은 시간은 다음 구간으로 넘김(칸마다 멈칫하지 않게)
             }
-            if (_path.Count == 0) _goal.enabled = false;
+            if (_path.Count == 0)
+            {
+                _goal.enabled = false;
+                if (_useAfterWalk >= 0) { int u = _useAfterWalk; _useAfterWalk = -1; Interact(u % _w, u / _w); } // 걸어가서 조사
+            }
         }
 
         void PlayHero(bool moving)
         {
-            if (_fieldArt)
+            if (_topArt)
+            {
+                // 탑다운 4방향: 아래·위·옆(오른쪽 그림, 왼쪽은 반전)
+                string dir = _sideways ? "side" : _north ? "up" : "down";
+                string tag = (moving ? "walk_" : "idle_") + dir;
+                _heroSr.flipX = _sideways && _west;
+                if (_heroAnim.CurrentTag != tag && _heroAnim.Has(tag)) _heroAnim.Play(tag, loop: true);
+            }
+            else if (_fieldArt)
             {
                 string dir = _north ? "ne" : "se";
                 string tag = (moving ? "walk_" : "idle_") + dir;
@@ -571,7 +692,7 @@ namespace Cardian
             Vector2 feet = ToScreen(_pos.x, _pos.y) + new Vector2(0, _z - 2);
             _hero.localPosition = Px(feet);
             // 높은 칸 위에 서 있으면 자기가 밟은 블록보다 앞에 그려져야 한다
-            int order = Mathf.RoundToInt((_pos.x + _pos.y) * 10f) + 6 + (h > 0 ? 10 : 0);
+            int order = Mathf.RoundToInt(Depth(_pos.x, _pos.y) * 10f) + 6 + (h > 0 ? 10 : 0);
             _heroSr.sortingOrder = order;
             _heroShadow.transform.localPosition = Px(feet + new Vector2(0, 1));
             _heroShadow.sortingOrder = order - 1;
@@ -602,11 +723,11 @@ namespace Cardian
                 }
                 string tag = f.Anim.Has("walk_in") ? "walk_in" : "idle";
                 if (f.Anim.CurrentTag != tag) f.Anim.Play(tag, loop: true);
-                float sdx = (step.x - step.y); // 화면에서 오른쪽으로 가는가
+                float sdx = _top ? step.x : step.x - step.y; // 화면에서 오른쪽으로 가는가
                 if (Mathf.Abs(sdx) > 0.0001f) f.Sr.flipX = sdx > 0; // 고블린 그림은 왼쪽을 봄
                 Vector2 feet = ToScreen(f.Pos.x, f.Pos.y) + new Vector2(0, -2);
                 f.Tr.localPosition = Px(feet);
-                f.Sr.sortingOrder = Mathf.RoundToInt((f.Pos.x + f.Pos.y) * 10f) + 6;
+                f.Sr.sortingOrder = Mathf.RoundToInt(Depth(f.Pos.x, f.Pos.y) * 10f) + 6;
                 f.Alert.enabled = f.Chasing;
                 f.Alert.transform.localPosition = Px(feet + new Vector2(0, 40));
                 if (!_busy && dist < 0.55f) StartCoroutine(Encounter(f));
@@ -715,6 +836,49 @@ namespace Cardian
             {
                 if (!In(x, y)) continue;
                 bool edge = !In(x - 2, y) || !In(x + 2, y) || !In(x, y - 1) || !In(x, y + 1);
+                if (edge) p.Set(x, y, color); else if (fill) p.Set(x, y, inner);
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>탑다운 바닥 16×16.</summary>
+        public static Sprite Square(string name, char top, char speckA, char speckB, int seed, bool planks = false)
+        {
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(16, 16);
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+            {
+                int h = Hash(x, y, seed) % 23;
+                char col = h == 0 ? speckA : h == 1 || h == 2 ? speckB : top;
+                if (planks && x % 4 == 0) col = speckB;
+                p.Set(x, y, K(col));
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>탑다운 절벽 앞면 한 줄 16×8(돌).</summary>
+        public static Sprite Wall()
+        {
+            if (Cache.TryGetValue("wall", out var c) && c != null) return c;
+            var p = new Pix(16, 8);
+            p.Rect(0, 0, 16, 8, K('4'));
+            p.Rect(0, 0, 16, 1, K('5'));
+            p.Rect(0, 7, 16, 1, K('3'));
+            p.Rect(7, 1, 1, 6, K('3'));
+            return Cache["wall"] = p.ToSprite("wall");
+        }
+
+        /// <summary>탑다운 칸 표시 16×16: 테두리(또는 안쪽 반투명 채움).</summary>
+        public static Sprite SquareMark(string name, Color32 color, bool fill)
+        {
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(16, 16);
+            var inner = new Color32(color.r, color.g, color.b, (byte)(color.a / 3));
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+            {
+                bool edge = x == 0 || y == 0 || x == 15 || y == 15;
                 if (edge) p.Set(x, y, color); else if (fill) p.Set(x, y, inner);
             }
             return Cache[name] = p.ToSprite(name);

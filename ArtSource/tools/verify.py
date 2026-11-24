@@ -45,6 +45,17 @@ for t in FIELD_PROPS:
 SPEC["Characters/heroine_field.aseprite"] = (32, 32, {"idle_se": (4, 150), "walk_se": (6, 100),
                                                       "idle_ne": (4, 150), "walk_ne": (6, 100)}, None)
 SPEC["Enemies/moss_goblin_field.aseprite"] = (32, 32, {"idle": (4, 150), "walk_in": (6, 100)}, None)
+# top-down field test set (main 2026-11-24, user: "포켓몬식 탑다운도 시험판으로 만들어봐")
+TOP_TILES = "grass grass_b grass_c grass_flower path path_b stone bridge water water_2".split()
+for t in TOP_TILES:
+    SPEC[f"Field/top_{t}.aseprite"] = (16, 16, "single", ["tile"])
+SPEC["Field/top_wall.aseprite"] = (16, 8, "single", ["tile"])
+for t in FIELD_PROPS:
+    SPEC[f"Field/top_{t}.aseprite"] = (None, None, "single", ["prop"])
+SPEC["Characters/heroine_top.aseprite"] = (32, 32, {"idle_down": (4, 150), "walk_down": (6, 100),
+                                                    "idle_up": (4, 150), "walk_up": (6, 100),
+                                                    "idle_side": (4, 150), "walk_side": (6, 100)}, None)
+SPEC["Enemies/moss_goblin_top.aseprite"] = (32, 32, {"idle": (4, 150), "walk_in": (6, 100)}, None)
 
 
 def iso_block_mask(side_h=16):

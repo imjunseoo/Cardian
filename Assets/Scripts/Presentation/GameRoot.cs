@@ -13,8 +13,9 @@ namespace Cardian
         public WorldView World { get; private set; }
         public BattleUi Ui { get; private set; }
         public BattleDirector Director { get; private set; }
-        /// <summary>아이소메트릭 필드 시험판(F2 또는 -cdField). 처음 들어갈 때 만든다.</summary>
+        /// <summary>필드 시험판: F2 = 아이소메트릭, F3 = 탑다운, F1 = 전투 화면(실행 인자 -cdField / -cdFieldTop). 처음 들어갈 때 만든다.</summary>
         public IsoField Field { get; private set; }
+        IsoField _isoField, _topField;
         bool _fromField;
 
         void Awake()
@@ -40,15 +41,20 @@ namespace Cardian
 
         void Start()
         {
-            if (DebugAutomation.Flag("-cdField")) EnterField(); else StartBattle();
+            if (DebugAutomation.Flag("-cdFieldTop")) EnterField(true);
+            else if (DebugAutomation.Flag("-cdField")) EnterField(false);
+            else StartBattle();
         }
+
+        bool InField => Field != null && Field.gameObject.activeSelf;
 
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || !kb.f2Key.wasPressedThisFrame) return;
-            if (Field != null && Field.gameObject.activeSelf) { _fromField = false; Field.Show(false); Ui.SetVisible(true); StartBattle(); }
-            else EnterField();
+            if (kb == null) return;
+            if (kb.f2Key.wasPressedThisFrame) EnterField(false);
+            else if (kb.f3Key.wasPressedThisFrame) EnterField(true);
+            else if (kb.f1Key.wasPressedThisFrame && InField) { _fromField = false; Field.Show(false); Ui.SetVisible(true); StartBattle(); }
         }
 
         /// <summary>결과 화면의 다시하기(R): 필드에서 시작한 전투면 필드로 돌아가고, 아니면 전투를 다시.</summary>
@@ -62,12 +68,14 @@ namespace Cardian
             Field.ReturnFromBattle(won);
         }
 
-        public void EnterField()
+        public void EnterField(bool topDown = false)
         {
             _fromField = false;
             Director.Halt();
             Ui.SetVisible(false);
-            if (Field == null) Field = IsoField.Create();
+            if (Field != null) Field.Show(false);
+            if (topDown) { if (_topField == null) _topField = IsoField.Create(true); Field = _topField; }
+            else { if (_isoField == null) _isoField = IsoField.Create(false); Field = _isoField; }
             Field.Show(true);
         }
 

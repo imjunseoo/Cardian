@@ -87,6 +87,37 @@
 - BGM: 칩튠 후보 4곡을 받아 미리듣기 비교 칸에 넣었으나 사용자가 지금 곡 유지로 정리(사운드 세션).
 - 이 시점에 하위 세션 6개(도트·FX·UI·사운드·스토리) 모두 대기 상태. **커밋은 아직 한 번도 안 함.**
 
+## v0.3.7 (2026-11-24) — 첫 커밋, 초상 눈 재수정
+- 초상: 사용자가 도트 세션에 직접 준 의견(눈이 얼굴 밖으로 튀어나옴, 다시 그린 눈이 너무 작음) 반영판을 빌드에 넣어 확인.
+- **첫 커밋 `87e12d0`**(사용자 요청). main, 푸시 안 함.
+
+## v0.3.8 (2026-11-24) — 필드 시험판 두 시점, 우클릭 이동·좌클릭 상호작용
+- `IsoField`를 두 시점 겸용으로: `Create(topDown)`, `ToScreen/Depth/SpeedY`가 시점에 따라 바뀜. 탑다운은 `BuildTilesTop`(16×16 바닥 + 8px 절벽 줄), 4방향 태그(`idle/walk_down·up·side`).
+- 조작(사용자 결정): 우클릭 = 이동, 좌클릭 = 상호작용(`Interact`: 상자 열기·기둥·붉은 나무 조사, 멀면 걸어가서. 적을 누르면 다가감). 상호작용할 수 있는 칸은 커서가 금색. 아이소메트릭은 키보드 이동 없음, 탑다운은 WASD 허용.
+- 키: F2 아이소메트릭, F3 탑다운, F1 전투 화면. 인자 `-cdFieldTop`, `-cdFieldUse gx,gy`(좌클릭한 것처럼).
+- 확인(캡처): 탑다운 시작·돌 단·다리 건너기, 두 시점의 기둥 조사·상자 열기. 탑다운 캡처에 실제 마우스 위치의 칸 커서가 찍힘(칸 집기 동작). **미확인**: 실제 클릭 입력, 전투 후 R 복귀.
+- 조사 문구·재화 이름은 임시(스토리 세션에 요청함). 탑다운 그림은 도트 세션에 요청함.
+
+## v0.3.9 (2026-11-24) — 탑다운 시험 그림, 스토리 문구
+- 도트 세션 탑다운 시험 세트 연결(`top_*` 타일 11 + `top_wall`, 세워진 것 4, `heroine_top` 4방향, `moss_goblin_top`). 두 시점 같은 장면 비교 `Docs/shots/field_top_vs_iso_build.png`.
+- 도트 세션 메모: 탑다운 정식판은 물가·길 가장자리용 테두리 타일이 따로 필요(지금은 경계가 네모로 보임).
+- 필드 조사 문구를 스토리 문구로(03_text_guide 8절), 재화 이름 은화(닢). 「결 보기」 3단계 설계안을 GDD 6-1절에 기록(사용자 확인 대기, 구현은 나중).
+- 초상 `reveal`(은빛 눈) 재수정판도 이 빌드에 포함(게임에서 아직 안 씀).
+
+## v0.4.0 준비 (2026-11-24) — 결정: 아이소메트릭, 결 보기, Unity-MCP
+- 사용자 결정: 필드 시점 **아이소메트릭 확정** · 「결 보기」 3단계 설계안 승인 · **앞으로 Unity 작업은 Unity-MCP로**.
+- Unity-MCP: `.mcp.json`(http, ai-game.dev 중계, 인증 헤더 포함 → gitignore). 에디터가 열려 있어야 `list_engine_instances`에 잡힘. 에디터가 열려 있으면 배치 빌드는 거부됨.
+- 열린 에디터용 빌드 입구 `ProjectSetup.WireAndBuild()`(메뉴 `Cardian/Wire + Build Windows (에디터 유지)`). `BuildBatch`는 에디터를 끝내므로 열린 에디터에서 호출 금지.
+- 초상 v3(사용자 샘플 기반, 도트 세션)로 교체됨. 이전 C안 백업 `ArtSource/backup/portrait_heroine_C.aseprite`.
+
+## v0.4.0 (2026-11-24) — Unity-MCP로 첫 빌드, 초상 v3
+- Unity-MCP로 진행: `tests-run` EditMode 12/12, `script-execute`로 `ProjectSetup.WireAndBuild(true)` 빌드.
+- **함정 1**: 메인이 추가한 `WireAndBuild`의 문자열에 줄바꿈이 들어가 컴파일 오류 → 에디터가 Safe Mode로 뜸. 파일을 고친 뒤 에디터에서 Ctrl+R(Refresh)로 복구. 스크립트를 패치로 고칠 때 `
+` 같은 이스케이프를 넣지 말 것.
+- **함정 2**: 배치 빌드 결과물 위에 에디터 증분 빌드를 얹자 Managed DLL은 옛것(18:31), 데이터만 새것 → 플레이어가 "different serialization layout (UniversalRenderPipelineAsset) … Crash"로 시작 직후 종료. `BuildOptions.CleanBuildCache`(=`WireAndBuild(true)`, 메뉴 `Cardian/Wire + Clean Build Windows`)로 해결.
+- 초상 v3(사용자 샘플 기반, 사용자 확정)가 빌드에 들어감: 배치·피격·승리 화면 캡처 확인(`Docs/shots/build_v040_plan.png`). 관찰: 머리색(회청)이 초상 배경(라벤더)과 비슷해 윤곽 대비가 낮음.
+- 에디터가 연 뒤 바뀐 파일: `ProjectSettings.asset`(preloadedAssets 1개 추가), `URPProjectSettings.asset`(머티리얼 버전 9→10), `Assets/Scenes/SampleScene.unity`, `.claude/`(MCP 스킬 폴더, 미추적).
+
 ## 실행·빌드
 - 플레이: `Builds\Win64\Cardian.exe` (1920×1080 창, D3D11 고정 — 이 PC에서 D3D12는 장치 제거 크래시).
 - 배치: `Unity.exe -batchmode -quit -projectPath . -executeMethod Cardian.EditorTools.ProjectSetup.BuildBatch` (연결 + 빌드)

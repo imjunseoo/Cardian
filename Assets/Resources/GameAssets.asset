@@ -388,6 +388,99 @@ MonoBehaviour:
       - 0.100000024
       - 0.09000003
       - 0.00999999
+  - name: heroine_top
+    defaultSprite: {fileID: 5883285369854353557, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+    clips:
+    - tag: idle_down
+      frames:
+      - {fileID: 5883285369854353557, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -3957674311664809615, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -6443436510067381523, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 2622761387470552374, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 2622761387470552374, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.15
+      - 0.15
+      - 0.14999998
+      - 0.14000005
+      - 0.00999999
+    - tag: idle_side
+      frames:
+      - {fileID: 5986618354702044596, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 3068270813552655234, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -2131493876769806002, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -3876788769205295804, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -3876788769205295804, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.14999986
+      - 0.1500001
+      - 0.14999986
+      - 0.13999999
+      - 0.00999999
+    - tag: idle_up
+      frames:
+      - {fileID: -936598038369927775, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -9096891991899740189, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -1202076172587162481, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -9026880941307929254, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -9026880941307929254, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.14999998
+      - 0.14999998
+      - 0.14999998
+      - 0.13999999
+      - 0.00999999
+    - tag: walk_down
+      frames:
+      - {fileID: 2625042894648346741, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 5180567819188326599, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 356593255976577458, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 4606224207574843625, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -7537233556087611669, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -7622240313083766814, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -7622240313083766814, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.099999964
+      - 0.100000024
+      - 0.099999964
+      - 0.100000024
+      - 0.100000024
+      - 0.09000003
+      - 0.00999999
+    - tag: walk_side
+      frames:
+      - {fileID: -1480126608884593602, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -7911870548401492339, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 6256995221719791624, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -4431360436015191433, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 8852406941166007195, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 8031684658609849431, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 8031684658609849431, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.099999905
+      - 0.10000014
+      - 0.099999905
+      - 0.10000014
+      - 0.099999905
+      - 0.09000003
+      - 0.00999999
+    - tag: walk_up
+      frames:
+      - {fileID: 3451687967520764518, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 3307795888312423724, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 8145651017750978575, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -8436061205443791476, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: 3933040332971126614, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -5255575803095896592, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      - {fileID: -5255575803095896592, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+      durations:
+      - 0.100000024
+      - 0.100000024
+      - 0.099999905
+      - 0.10000014
+      - 0.099999905
+      - 0.09000003
+      - 0.00999999
   - name: moss_goblin
     defaultSprite: {fileID: -2852552421588764977, guid: 0dd7cf71f14162d459f86b97785e70d7, type: 3}
     clips:
@@ -568,6 +661,39 @@ MonoBehaviour:
       - {fileID: -1154633577925558204, guid: b3de7f26e9b4c664ca21944365a0ae03, type: 3}
       - {fileID: 4969461711424336658, guid: b3de7f26e9b4c664ca21944365a0ae03, type: 3}
       - {fileID: 4969461711424336658, guid: b3de7f26e9b4c664ca21944365a0ae03, type: 3}
+      durations:
+      - 0.099999964
+      - 0.100000024
+      - 0.099999964
+      - 0.100000024
+      - 0.100000024
+      - 0.09000003
+      - 0.00999999
+  - name: moss_goblin_top
+    defaultSprite: {fileID: -5023083146241209426, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+    clips:
+    - tag: idle
+      frames:
+      - {fileID: -5023083146241209426, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: -3103836289733517160, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: 588570830301592343, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: 7324311041990257945, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: 7324311041990257945, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      durations:
+      - 0.15
+      - 0.15
+      - 0.14999998
+      - 0.14000005
+      - 0.00999999
+    - tag: walk_in
+      frames:
+      - {fileID: -3629282530541322339, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: -7558848225457928788, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: -7452757485391493524, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: 6738459669041906413, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: 6864210790974724707, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: -6571737576880418242, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+      - {fileID: -6571737576880418242, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
       durations:
       - 0.099999964
       - 0.100000024
@@ -2032,6 +2158,80 @@ MonoBehaviour:
     sprite: {fileID: -2548817446424784269, guid: ee4aedadd7f2ab44eb76dad5120e1073, type: 3}
   - name: heroine_field/Frame_9
     sprite: {fileID: -3244791034626481637, guid: ee4aedadd7f2ab44eb76dad5120e1073, type: 3}
+  - name: heroine_top/idle_down
+    sprite: {fileID: 5883285369854353557, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/idle_side
+    sprite: {fileID: 5986618354702044596, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/idle_up
+    sprite: {fileID: -936598038369927775, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/walk_down
+    sprite: {fileID: 2625042894648346741, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/walk_side
+    sprite: {fileID: -1480126608884593602, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/walk_up
+    sprite: {fileID: 3451687967520764518, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top
+    sprite: {fileID: 5883285369854353557, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_0
+    sprite: {fileID: 5883285369854353557, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_1
+    sprite: {fileID: -3957674311664809615, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_10
+    sprite: {fileID: -936598038369927775, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_11
+    sprite: {fileID: -9096891991899740189, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_12
+    sprite: {fileID: -1202076172587162481, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_13
+    sprite: {fileID: -9026880941307929254, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_14
+    sprite: {fileID: 3451687967520764518, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_15
+    sprite: {fileID: 3307795888312423724, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_16
+    sprite: {fileID: 8145651017750978575, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_17
+    sprite: {fileID: -8436061205443791476, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_18
+    sprite: {fileID: 3933040332971126614, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_19
+    sprite: {fileID: -5255575803095896592, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_2
+    sprite: {fileID: -6443436510067381523, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_20
+    sprite: {fileID: 5986618354702044596, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_21
+    sprite: {fileID: 3068270813552655234, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_22
+    sprite: {fileID: -2131493876769806002, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_23
+    sprite: {fileID: -3876788769205295804, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_24
+    sprite: {fileID: -1480126608884593602, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_25
+    sprite: {fileID: -7911870548401492339, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_26
+    sprite: {fileID: 6256995221719791624, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_27
+    sprite: {fileID: -4431360436015191433, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_28
+    sprite: {fileID: 8852406941166007195, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_29
+    sprite: {fileID: 8031684658609849431, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_3
+    sprite: {fileID: 2622761387470552374, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_4
+    sprite: {fileID: 2625042894648346741, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_5
+    sprite: {fileID: 5180567819188326599, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_6
+    sprite: {fileID: 356593255976577458, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_7
+    sprite: {fileID: 4606224207574843625, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_8
+    sprite: {fileID: -7537233556087611669, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
+  - name: heroine_top/Frame_9
+    sprite: {fileID: -7622240313083766814, guid: f7a7745f0b810f84a91b23bae07c4618, type: 3}
   - name: moss_goblin/attack
     sprite: {fileID: -2485748248228748077, guid: 0dd7cf71f14162d459f86b97785e70d7, type: 3}
   - name: moss_goblin/clash
@@ -2182,6 +2382,32 @@ MonoBehaviour:
     sprite: {fileID: -1154633577925558204, guid: b3de7f26e9b4c664ca21944365a0ae03, type: 3}
   - name: moss_goblin_field/Frame_9
     sprite: {fileID: 4969461711424336658, guid: b3de7f26e9b4c664ca21944365a0ae03, type: 3}
+  - name: moss_goblin_top/idle
+    sprite: {fileID: -5023083146241209426, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/walk_in
+    sprite: {fileID: -3629282530541322339, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top
+    sprite: {fileID: -5023083146241209426, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_0
+    sprite: {fileID: -5023083146241209426, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_1
+    sprite: {fileID: -3103836289733517160, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_2
+    sprite: {fileID: 588570830301592343, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_3
+    sprite: {fileID: 7324311041990257945, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_4
+    sprite: {fileID: -3629282530541322339, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_5
+    sprite: {fileID: -7558848225457928788, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_6
+    sprite: {fileID: -7452757485391493524, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_7
+    sprite: {fileID: 6738459669041906413, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_8
+    sprite: {fileID: 6864210790974724707, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
+  - name: moss_goblin_top/Frame_9
+    sprite: {fileID: -6571737576880418242, guid: 23e99f5a02b84d34c96fbc826d333110, type: 3}
   - name: forest_bg
     sprite: {fileID: -8396074100358407260, guid: 80f2669fe09df3b499ffe97ef54246c2, type: 3}
   - name: forest_bg/far
@@ -2234,6 +2460,36 @@ MonoBehaviour:
     sprite: {fileID: -278028654133899980, guid: 4df704fbde872c542adede21027131d4, type: 3}
   - name: iso_water_2
     sprite: {fileID: -2489548258298324713, guid: a352bc570432c4542bb7acdae6f294fe, type: 3}
+  - name: top_bridge
+    sprite: {fileID: 7246067945140023345, guid: c21c88836ebac784faa9a0f385908ad6, type: 3}
+  - name: top_chest
+    sprite: {fileID: 7566320934983836050, guid: dd058562ffd06f643889a8a6309d3b88, type: 3}
+  - name: top_grass
+    sprite: {fileID: 5163696437844989050, guid: de8cd1534c9fec046be87865dbcc6336, type: 3}
+  - name: top_grass_b
+    sprite: {fileID: 3307707150913188054, guid: 5543b2f526f65d04c8cc93c700c5e703, type: 3}
+  - name: top_grass_c
+    sprite: {fileID: 8040702360731346663, guid: e8e017a5475be0b4f98a5ebd9395abdb, type: 3}
+  - name: top_grass_flower
+    sprite: {fileID: 5356241695867974739, guid: 418fb1106364a9847b28d7e8a3addafa, type: 3}
+  - name: top_path
+    sprite: {fileID: 2632316368535327917, guid: a2d15a4e5a9184c4da93e6d1e9e52327, type: 3}
+  - name: top_path_b
+    sprite: {fileID: -2784089916648151412, guid: 6ced360e83a8f2f47935f40d612a1a0f, type: 3}
+  - name: top_pillar
+    sprite: {fileID: -4683350235529010051, guid: c10a418969186ba49b080cc32028103f, type: 3}
+  - name: top_stone
+    sprite: {fileID: -7204886119370098315, guid: 0ab4d65fa9f2692419b31c068dc80e2c, type: 3}
+  - name: top_tree
+    sprite: {fileID: -9197143471633726002, guid: ebd30802cf22eac4d8b712c2ef95731f, type: 3}
+  - name: top_tree_red
+    sprite: {fileID: 7139679122270161179, guid: 1b1be683764fb384aaafc03c51a019f5, type: 3}
+  - name: top_wall
+    sprite: {fileID: -8518217756176804513, guid: 1ca480cc7c2776f4d82fa72afe11e830, type: 3}
+  - name: top_water
+    sprite: {fileID: 1367341663545836577, guid: a8fffed76a87b884680c9e8fe02f6240, type: 3}
+  - name: top_water_2
+    sprite: {fileID: -4401668306073921370, guid: 98329e7e7ef276b46939f6f423993dbf, type: 3}
   - name: fx_arcane/play
     sprite: {fileID: 199709660851630377, guid: c6c051ebd52617e4cb4021abb5d388c2, type: 3}
   - name: fx_arcane
