@@ -174,6 +174,10 @@ namespace Cardian
             "ui_panel_portrait" => new Vector4(6, 6, 6, 6),
             "ui_panel_slots" => new Vector4(6, 6, 6, 6),
             "ui_frame" => new Vector4(4, 4, 4, 4),
+            // UI_SPEC 11절(필드 UI)
+            "ui_dialog" => new Vector4(6, 6, 6, 6),
+            "ui_paper" => new Vector4(6, 6, 6, 6),
+            "ui_nameplate" => new Vector4(4, 4, 4, 4),
             "ui_button" => new Vector4(4, 6, 4, 4),
             "ui_hp_bar" => new Vector4(2, 2, 2, 2),
             "ui_timer_bar" => new Vector4(2, 2, 2, 2),

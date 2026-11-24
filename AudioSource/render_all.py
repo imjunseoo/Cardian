@@ -10,7 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 have_cc0 = (HERE / "build" / "cc0" / "x").exists()
-steps = [[s] for s in ("make_sfx.py", "make_bgm.py", "make_amb.py", "encode_ogg.py", "verify_sfx.py")]
+steps = [[s] for s in ("make_sfx.py", "make_bgm.py", "make_field_bgm.py", "make_amb.py", "encode_ogg.py",
+                           "verify_sfx.py")]
 if have_cc0:
     steps.append(["-I", "cc0_assets.py"])
 else:

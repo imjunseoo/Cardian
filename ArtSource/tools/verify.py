@@ -45,6 +45,26 @@ for t in FIELD_PROPS:
 SPEC["Characters/heroine_field.aseprite"] = (32, 32, {"idle_se": (4, 150), "walk_se": (6, 100),
                                                       "idle_ne": (4, 150), "walk_ne": (6, 100)}, None)
 SPEC["Enemies/moss_goblin_field.aseprite"] = (32, 32, {"idle": (4, 150), "walk_in": (6, 100)}, None)
+# chapter 1 Morunhill village set (main 2026-11-24, Docs/CH1_PLAN.md) — ArtSource/src/field/village.py
+VILLAGE_TILES = "dirt dirt_b plaza plaza_b".split()
+VILLAGE_PROPS = "guild house_a house_b gate gate_b questboard well signpost crate lamp fence fence_b".split()
+for t in VILLAGE_TILES:
+    FIELD_TILES.append(t)
+    SPEC[f"Field/iso_{t}.aseprite"] = (32, 32, "single", ["tile"])
+for t in VILLAGE_PROPS:
+    SPEC[f"Field/iso_{t}.aseprite"] = (None, None, "single", ["prop"])
+# chapter 1 starting-forest additions — ArtSource/src/field/forest.py
+for t in "bridge_stone bridge_stone_b cliff".split():
+    FIELD_TILES.append(t)
+    SPEC[f"Field/iso_{t}.aseprite"] = (32, 32, "single", ["tile"])
+for t in "bush rock log".split():
+    SPEC[f"Field/iso_{t}.aseprite"] = (None, None, "single", ["prop"])
+SPEC["Field/iso_campfire.aseprite"] = (None, None, {"burn": (4, 120)}, ["prop"])
+# chapter 1 NPCs: field sprites (ArtSource/src/field/npc_field.py) + dialog portraits (portrait_npc.py)
+for n in "moa dowin villager_a".split():
+    SPEC[f"Characters/npc_{n}.aseprite"] = (32, 32, {"idle_se": (4, 150), "idle_ne": (4, 150)}, None)
+for n in "moa dowin".split():
+    SPEC[f"Portraits/portrait_{n}.aseprite"] = (112, 112, {"neutral": (2, None)}, None)
 # top-down field test set (main 2026-11-24, user: "포켓몬식 탑다운도 시험판으로 만들어봐")
 TOP_TILES = "grass grass_b grass_c grass_flower path path_b stone bridge water water_2".split()
 for t in TOP_TILES:

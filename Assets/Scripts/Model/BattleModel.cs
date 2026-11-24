@@ -62,11 +62,13 @@ namespace Cardian
 
         public event Action Changed;
 
-        public BattleModel(int seed, EnemyDef enemy = null, IEnumerable<string> deck = null)
+        /// <summary>heroHp: 필드에서 이어 온 HP(0 이하면 가득).</summary>
+        public BattleModel(int seed, EnemyDef enemy = null, IEnumerable<string> deck = null, int heroHp = 0)
         {
             Rng = new Rng(seed);
             Enemy = enemy ?? Enemies.MossGoblin;
-            HeroHp = HeroMaxHp = Stats.HeroMaxHp;
+            HeroMaxHp = Stats.HeroMaxHp;
+            HeroHp = heroHp > 0 ? Math.Min(heroHp, HeroMaxHp) : HeroMaxHp;
             EnemyHp = Enemy.MaxHp;
             DrawPile.AddRange(deck ?? Cards.StarterDeck());
             Rng.Shuffle(DrawPile);

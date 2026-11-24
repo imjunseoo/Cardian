@@ -120,5 +120,82 @@
   "account_now": "Tier 1(Pixel Apprentice) 구독, 남은 generations 319.65/2000(12-20 초기화), 크레딧 $0.00 → 지금은 음악 생성 불가(구독 업그레이드 필요)",
   "style_draft": "Retro RPG battle theme: a bright square-wave lead carries a catchy, heroic melody over a driving triangle bassline and punchy noise drums, with quick arpeggio chords on a second pulse channel; tense but playful, loops back to the start without an ending.",
   "settings_draft": "bpm 150, instrumental, exclude 'fade out, vocals' → make_music_loop로 루프화 → 받아서 OGG 변환·이음새 검사"
+ },
+ "field": {
+  "note": "1장 필드곡 CC0 대안(받지 않음 — 허락 필요). 지금 게임에는 원곡 합성 bgm_village·bgm_forest_field가 들어가 있음. 각 페이지 License 칸 CC0 확인(2026-11-24).",
+  "items": [
+   {
+    "use": "마을",
+    "title": "Town Theme RPG",
+    "author": "cynicmusic",
+    "url": "https://opengameart.org/content/town-theme-rpg",
+    "size": "MP3 1.3 MB",
+    "note": "하프·리코더, 잔잔한 RPG 마을곡"
+   },
+   {
+    "use": "마을",
+    "title": "Hot Springs Town",
+    "author": "Kistol",
+    "url": "https://opengameart.org/node/155383",
+    "size": "OGG 4.4 MB",
+    "note": "아늑·잔잔, 거의 끊김 없이 반복"
+   },
+   {
+    "use": "마을",
+    "title": "Castle Town",
+    "author": "Will Carpenter",
+    "url": "https://opengameart.org/node/82991",
+    "size": "zip 0.75 MB",
+    "note": "짧은 마을곡, 반복용"
+   },
+   {
+    "use": "마을",
+    "title": "Peaceful Town",
+    "author": "ARoachIFoundOnMyPillow",
+    "url": "https://opengameart.org/node/131208",
+    "size": "OGG 2.4 MB",
+    "note": "MIDI로 만든 곡"
+   },
+   {
+    "use": "마을·숲",
+    "title": "Fort Fairy",
+    "author": "iamoneabe",
+    "url": "https://opengameart.org/node/155893",
+    "size": "MP3 5.5 MB",
+    "note": "몽환적인 숲 요정 마을"
+   },
+   {
+    "use": "숲",
+    "title": "Cathedral in the forest (ambient loop)",
+    "author": "congusbongus",
+    "url": "https://opengameart.org/content/cathedral-in-the-forest-ambient-loop",
+    "size": "OGG 2.9 MB",
+    "note": "패드·벨 앰비언트, 신비로움"
+   },
+   {
+    "use": "숲",
+    "title": "Ukulele Forest (Beginning, Loop and End)",
+    "author": "StarNinjas",
+    "url": "https://opengameart.org/node/123981",
+    "size": "OGG 0.11 MB(루프)",
+    "note": "가볍고 밝은 숲"
+   },
+   {
+    "use": "숲",
+    "title": "Flowerbed Fields [Loop]",
+    "author": "Zane Little Music",
+    "url": "https://opengameart.org/content/flowerbed-fields-loop",
+    "size": "OGG 1.7 MB",
+    "note": "들판·숲 탐험 루프"
+   },
+   {
+    "use": "숲",
+    "title": "Forest Exploration",
+    "author": "Tsorthan Grove",
+    "url": "https://opengameart.org/node/136308",
+    "size": "FLAC 17.5 MB(루프)",
+    "note": "페이지는 CC0 — 받기 전 라이선스 재확인"
+   }
+  ]
  }
 }

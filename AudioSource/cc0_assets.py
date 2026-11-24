@@ -212,6 +212,51 @@ add("sfx_counter",
 add("sfx_victory", [L("kenney_jingles", C.JING.format(2))], "승리: Kenney 피치카토 징글(음이 올라감)", target=-16.0)
 add("sfx_defeat", [L("kenney_jingles", C.JING.format(1))], "패배: Kenney 피치카토 징글(음이 내려감)", target=-18.0)
 
+# ---------------------------------------------------------------- chapter 1 field / village (2026-11-24, 신규)
+GRASS = "footstep_grass_00{}.ogg"
+CONC = "footstep_concrete_00{}.ogg"
+for _i, _n in enumerate([0, 3, 4], 1):
+    add(f"sfx_step_grass_0{_i}", [L("kenney_impact", GRASS.format(_n), maxdur=0.22)],
+        f"발소리 잔디 {_i}(신규): Kenney 잔디 발소리, 0.22초로 짧게. 걸음마다 랜덤 + pitch ±4%", target=-31.0, fade_out=0.08)
+for _i, (_n, _g) in enumerate([(1, 0), (2, 1), (4, 0)], 1):
+    add(f"sfx_step_stone_0{_i}", [L("kenney_impact", CONC.format(_n), rate=1.0 + 0.04 * (_i - 2)),
+                                  L("kenney_rpg", f"footstep0{_g}.ogg", db=-7.0, maxdur=0.12)],
+        f"발소리 돌길 {_i}(신규): Kenney 콘크리트 발소리 + 부츠 자갈 질감(−7 dB)", target=-31.0, fade_out=0.05)
+add("sfx_talk_blip", [], "대사 글자음(신규, 합성): 아주 짧은 부드러운 '삑'(45 ms). 2~3글자마다 1번, pitch ±6% 랜덤",
+    target=-30.0, synth="sfx_talk_blip")
+add("sfx_quest_accept", [L("kenney_rpg", "bookOpen.ogg"), L("kenney_jingles", C.JING.format(16), at=0.08, db=-2.0)],
+    "의뢰 수락(신규): 의뢰서 펼치는 종이 소리 + 0.08초에 짧게 올라가는 피치카토(PIZZI16)", target=-21.0)
+add("sfx_quest_done", [L("kenney_jingles", C.JING.format(4)), L("rubberduck", "item_gem_02.ogg", at=0.35, db=-10.0)],
+    "의뢰 달성(신규, 3마리): 크게 올라가는 피치카토(PIZZI04, +9반음) + 끝에 작은 반짝임", target=-19.0)
+add("sfx_quest_report", [L("kenney_rpg", "bookPlace3.ogg"), L("kenney_jingles", C.JING.format(10), at=0.12, db=-2.0)],
+    "의뢰 보고(신규): 의뢰서를 책상에 '탁' + 올라가는 피치카토(PIZZI10). 보상 은화는 sfx_silver를 이어서", target=-20.0)
+add("sfx_silver", [L("rubberduck", "item_coins_01.ogg"), L("kenney_rpg", "handleCoins2.ogg", at=0.04, db=-6.0)],
+    "은화 획득(신규): rubberduck 동전 + Kenney 동전 쥐는 소리", target=-22.0)
+add("sfx_chest_open", [L("rubberduck", "lock_02.ogg"), L("kenney_rpg", "creak1.ogg", at=0.12, db=-3.0),
+                       L("rubberduck", "item_gem_02.ogg", at=0.55, db=-9.0)],
+    "상자 열기(신규): 자물쇠 '딸깍' → 뚜껑 삐걱 → 작은 반짝임", target=-20.0)
+add("sfx_encounter",
+    [L("vehicle", SPARK.format(1), rev=True, tail=0.4, db=-4.0, hpf=1500.0),
+     L("kenney_jingles", "Hit jingles/jingles_HIT10.ogg", at=0.38), ring("impactMetal_heavy_001.ogg", db=-6.0, at=0.38),
+     boom(0, db=-5.0, at=0.38), sparkle(2, db=-12.0, at=0.39, maxdur=0.8)],
+    "적과 마주침(신규): 0.38초 동안 강철 울림을 거꾸로(점점 커지는 '스으읍') → 0.38초에 타격 징글 + 금속 + 저음 '쾅'. "
+    "전투로 넘어가는 신호", target=-16.0, bright=True, verb=(0.8, 0.15))
+add("sfx_menu_open", [L("kenney_rpg", "bookOpen.ogg"), L("kenney_interface", "maximize_001.ogg", db=-9.0)],
+    "메뉴 열기(신규): 책 펼침 + 위로 올라가는 작은 '슉'", target=-24.0)
+add("sfx_menu_close", [L("kenney_rpg", "bookClose.ogg"), L("kenney_interface", "minimize_001.ogg", db=-9.0)],
+    "메뉴 닫기(신규): 책 덮음 + 내려가는 작은 '슉'", target=-24.0)
+add("sfx_deck_add", [L("kenney_casino", "card-slide-5.ogg", maxdur=0.35), L("kenney_interface", "pluck_001.ogg", at=0.1, db=-7.0)],
+    "덱에 넣기(신규): 카드가 덱으로 미끄러짐 + 0.1초에 '똥'(플럭)", target=-25.0, fade_out=0.08)
+add("sfx_deck_remove", [L("kenney_casino", "card-slide-6.ogg", maxdur=0.35),
+                        L("kenney_interface", "pluck_002.ogg", at=0.12, db=-7.0, rate=0.85)],
+    "덱에서 빼기(신규): 카드가 빠져나옴 + 0.12초에 낮은 '똥'(넣기와 구분)", target=-25.0, fade_out=0.08)
+add("sfx_area_enter",
+    [L("artisticdude", "inventory/metal-ringing.wav", rev=True, tail=0.45, db=-8.0, hpf=1200.0),
+     L("jaggedstone", MAG.format("6_0"), key="raw", peak_at=0.45, db=-2.0),
+     L("kenney_interface", "glass_001.ogg", at=0.45, db=-8.0)],
+    "지역 이름(신규): 점점 커지는 맑은 울림 → 0.45초(이름이 뜨는 순간)에 부드러운 마법음 + 유리 '팅'",
+    target=-23.0, verb=(1.2, 0.2))
+
 LOOPS = {
     "bgm_forest_battle": {"src": "heartfelt", "path": C.RAW / "oga_heartfelt_battle_loop.ogg", "target": -18.0,
                           "fold_ms": 8.0, "desc": "Heartfelt Battle(루프용, 현악·피아노·호른 판타지 전투곡) 153.6초. "
@@ -219,6 +264,14 @@ LOOPS = {
     "amb_forest": {"src": "tinyworlds", "path": C.RAW / "oga_tinyworlds_forest_ambience.mp3", "target": -24.0,
                    "fold_ms": 0.0, "desc": "TinyWorlds Forest Ambience(루프용 숲 녹음) 44.7초. 48 kHz → 44.1 kHz는 주기 신호 "
                                            "FFT 리샘플(이음새 보존)"},
+    # chapter 1 field music: original compositions (make_field_bgm.py), not CC0 downloads
+    "bgm_village": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_village.wav", "target": -19.0, "fold_ms": 0.0,
+                    "desc": "모른힐의 아침(신규, 원곡): F장조 3/4 왈츠, 105 BPM, 40마디 68.57초. 류트·플루트·피들·글로켄슈필, "
+                            "브리지에 길드 시계 '똑딱'. 전투곡보다 1 dB 작게(−19 LUFS)"},
+    "bgm_forest_field": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_forest_field.wav", "target": -19.0,
+                         "fold_ms": 0.0,
+                         "desc": "안개 숲(신규, 원곡): E 도리안, 84 BPM, 32마디 91.43초. 하프 아르페지오·현악 패드·벨·멀리서 "
+                                 "메아리치는 오카리나·심장박동 같은 프레임 드럼·먼 시계 틱. 잔잔하고 조금 신비롭게(−19 LUFS)"},
 }
 
 
@@ -331,10 +384,14 @@ def finish_sfx(m, target, fade_out=0.03):
     return fade(m, 0.0008, min(fade_out, 0.25 * len(m) / SR))
 
 
+SYNTH_CREDIT = {"src": "synth", "pack": "Cardian 원곡·합성(사운드 세션, AudioSource 스크립트)", "author": "Cardian 사운드 세션",
+                "url": "", "license": "자체 제작"}
+
+
 def credits(srcs):
     out = []
     for src, path in srcs:
-        c = C.credit(src, path)
+        c = dict(SYNTH_CREDIT, orig=Path(path).name) if src == "synth" else C.credit(src, path)
         if c not in out:
             out.append(c)
     return out
@@ -346,7 +403,10 @@ def build_sfx(meta):
     dst.mkdir(parents=True, exist_ok=True)
     for order, (name, (layers, opt, desc)) in enumerate(SPEC.items()):
         target = opt.get("target", make_sfx.SFX.get(name, (None, -20.0))[1])
-        m = place_layers(np.zeros(0), layers)
+        if opt.get("synth"):  # original synthesized sound (make_sfx.py) as the base
+            m = make_sfx.SFX[opt["synth"]][0]()
+        else:
+            m = place_layers(np.zeros(0), layers)
         shift = None
         if "align" in opt:
             m, shift = align(m, opt["align"])
@@ -373,6 +433,8 @@ def build_sfx(meta):
         write_wav(dst / f"{name}.wav", m, seed=zlib.crc32(name.encode()) & 0xFFFF)
         b = band_ratios(m)
         srcs = [(l["src"], l["path"]) for l in layers + opt.get("anchor_layers", [])]
+        if opt.get("synth"):
+            srcs.append(("synth", Path("make_sfx.py")))
         meta[name] = {"desc": desc, "credits": credits(srcs), "lpf": fc, "bright_ok": ok, "order": order,
                       "shift_s": round(shift, 3) if shift is not None else None,
                       "peak_s": round(env_peak(m)[0] / SR, 3), "dur": round(len(m) / SR, 3),

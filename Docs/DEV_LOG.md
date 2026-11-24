@@ -118,6 +118,59 @@
 - 초상 v3(사용자 샘플 기반, 사용자 확정)가 빌드에 들어감: 배치·피격·승리 화면 캡처 확인(`Docs/shots/build_v040_plan.png`). 관찰: 머리색(회청)이 초상 배경(라벤더)과 비슷해 윤곽 대비가 낮음.
 - 에디터가 연 뒤 바뀐 파일: `ProjectSettings.asset`(preloadedAssets 1개 추가), `URPProjectSettings.asset`(머티리얼 버전 9→10), `Assets/Scenes/SampleScene.unity`, `.claude/`(MCP 스킬 폴더, 미추적).
 
+## v0.4.1 (2026-11-24) — 필드 정식 구현 1단계(아이소메트릭)
+- **진행 상태** `Model/GameState.cs`(순수 C#): HP·덱·은화·빈 패·의뢰(`Quest`, 1장 「이끼 고블린 퇴치」 3마리)·기록(`Flags`: 연 상자, 쓰러뜨린 적). `Win/Lose/OpenChest`. 테스트 5개 추가(EditMode 17/17).
+- **전투 연결**: `GameRoot.StartBattleFromField(enemy, foeFlag)` — 필드의 HP·덱으로 전투 시작(`BattleModel(seed, enemy, deck, heroHp)`). 끝나는 순간 `OnBattlePhase`가 보상·손실을 반영: 승리 = 은화(이끼 고블린 6~10닢) + 의뢰 진행 + 빈 패, 패배 = 은화 20% 잃고 HP 가득·시작 지점. 결과 패널 둘째 줄·버튼([돌아가기])이 바뀜(`BattleUi.ResultNote/RetryLabel`).
+- **게임이 필드에서 시작**. 전투만 보기: `-cdBattle`(또는 `-cdAuto`/`-cdShotAt`, 게임 안 F1).
+- **줌**: 필드 렌더 텍스처를 줌에 맞춰 다시 만듦(화면 px ÷ 월드 px = 6/4/**3 기본**/2, 마우스 휠, `-cdFieldZoom n`). 사용자 의견 "시야가 너무 제한적, 넓게 볼 수 있게".
+- **지도 데이터**: `Assets/Resources/Maps/start_forest.txt`(줄 = gy, 글자 = gx, `;` 주석). 없으면 코드 안 `Rows`.
+- **HUD(임시)**: 왼쪽 위 이름·HP 바·은화/빈 패·현재 의뢰, 아래 조작 안내. 상자는 은화 5~9닢(한 번만, 기록됨).
+- 캡처 플래그 `-cdAutoReturn`(결과 뒤 4초에 [돌아가기]) → **전투 후 필드 복귀를 처음으로 확인**: 승리 = 그 적 사라짐·은화/빈 패/의뢰 1/3 반영, 패배 = 시작 지점·HP 가득.
+- 에디터 빌드 전에 씬·에셋 자동 저장(`WireAndBuild`) — 빌드마다 뜨던 Save 창 방지.
+- 화면: `Docs/shots/field_v041_zoom3.png`, `field_v041_zoom2.png`, `field_v041_after_win.png`.
+- 다음: 저장/불러오기(JSON), 모른힐 마을·NPC 대화·의뢰 보고(F3~F4), 1장 지도 정식 설계(스토리 02 A절), 필드 HUD·대화창 UI 설계(UI 세션).
+
+## v0.4.2 (2026-11-24) — 1장 작업 시작: 의뢰 단계 · 덱 규칙 · 저장 (CH1_PLAN C1)
+- 계획 `Docs/CH1_PLAN.md`(단계 C1~C7, 메인 기본값, 세션별 요청). 스토리(1장 대본)·UI(대화창·덱 인벤토리·HUD·타이틀)·도트(모른힐·NPC)·사운드(필드 소리)에 요청 보냄.
+- `GameState`: 의뢰 단계 `QuestStage`(Offered→Active→Done→Reported, `Accept/Progress/ReportQuest`), 보유 카드 `Owned` + 덱 편집(`AddToDeck/RemoveFromDeck`, 10~20장, 시작 12장 + 여벌 베기·막기·응급약), `ToData/FromData`(모르는 카드·규칙 밖 덱은 기본 덱으로).
+- `SaveSystem`: `<저장 폴더>/save1.json` 자동 저장(전투 후·상자·의뢰 수락·종료 시 위치). 시작할 때 저장이 있으면 이어 함. **F9 = 저장 지우고 처음부터(임시)**.
+- 캡처·검증 인자: `-cdSaveDir "폴더"`(다른 저장 폴더), `-cdNoSave`(읽지도 쓰지도 않음) — **앞으로 캡처에는 둘 중 하나를 꼭 붙일 것**(사용자의 실제 저장을 건드리지 않게).
+- 임시: 의뢰 게시판이 없어서 숲에 들어서면 1장 의뢰를 자동 수락.
+- 확인: EditMode 20/20, 저장 폴더를 따로 둔 두 번 실행(상자 열고 종료 → 다시 켜면 같은 위치·은화 6닢·열린 상자·의뢰 진행 중), 실제 저장 폴더는 안 건드림.
+
+## v0.4.3 (2026-11-24) — 1장: 모른힐·대화·의뢰 게시판·지도 이동 (CH1_PLAN C2~C4)
+- 대본 → 데이터: `Tools/build_story_data.py`(대본 표 81줄 → `Resources/Story/ch1.json`), `StoryDb`. 대사 선택 규칙 `Model/Ch1.cs`(모아·도윈·토르벤·미나, 의뢰 단계별, 보고 → 1장 끝 장면) + 테스트 3개(EditMode 23/23).
+- 지도: `Tools/build_maps.py` → `mornhill`(24×20: 길드·광장·여관·방앗간·숲 문), `start_forest`(28×22: 옛 돌길·유적 단·돌다리, 이끼 고블린 3, 상자 3 중 하나는 다리 건너). 지형 글자 추가 `d` 흙길 `p` 돌바닥 `W` 건물 벽(임시: 돌 블록).
+- 필드: `_objects.json`의 NPC·조사 지점·게시판·출구(`IsoField.BuildObjects`), 출구 칸을 밟으면 `GameRoot.Travel`(필드를 새로 만듦, 지역 이름 표시). 수락 전 숲 문은 막고 한마디. 다리 끝도 막음(2장에서 열림).
+- 대화창 `FieldDialogue`(임시 배치): 화자 + 최대 3줄, 한 글자씩, 좌클릭·Space·E. 의뢰서 팝업(선택지 2개). 대화 중에는 이동·적이 멈춤.
+- 새 게임은 모른힐에서 시작(`GameState.Map = "mornhill"`). 숲에서 자동 수락하던 임시 코드 제거.
+- 캡처 인자: `-cdFieldMap 이름`, `-cdTalkAuto 초`(대사 자동 넘김), `-cdAskAuto 0|1`(선택지 자동).
+- **버그 2개(캡처로 발견·수정)**: 대사가 안 나옴(글자음 판정에서 `full[-1]` 예외로 코루틴이 죽음), 선택 버튼 글자 없음(`Ui.Button`은 빈 글자면 Label을 안 만듦).
+- 확인(캡처): 모른힐 전경, 모아 첫 대사, 의뢰서 팝업, 수락 후 HUD, 도윈이 숲 문으로 이동, 숲으로 이동·지역 이름, 수락 전 숲 문 막힘. **미확인**: 3마리 → 보고 → 끝 장면을 통으로 한 판.
+- NPC·건물·표지판은 코드가 만든 임시 그림(도트 세션 작업 대기), 대화창·HUD는 임시 배치(UI 세션 설계 대기).
+
+## v0.4.4 (2026-11-24) — 필드 UI를 설계대로 (UI_SPEC 11-1·11-3·11-4)
+- `FieldDialogue` 다시 씀(11-1): 초상 있는 높은 상자 / 초상 없는 낮은 상자, 이름표(`ui_nameplate` riet·npc), 25ms/자 + 문장부호 쉼. NPC 초상(`portrait_<id>`)이 없으면 낮은 상자.
+- `FieldHud`(11-3·11-4): HUD 한 덩어리(작은 초상 마스크, HP, 은화, 빈 패), 오른쪽 위 의뢰 줄, 알림 배너 큐(`BannerKind` 7종), 의뢰서(양피지 `ui_paper` + 접수 도장 `ui_stamp`). `IsoField`의 임시 HUD·토스트·선택 팝업 제거.
+- `GameAssets.BorderFor`: `ui_dialog` 6, `ui_paper` 6, `ui_nameplate` 4.
+- 도트 세션의 마을 그림 일부(흙길·돌바닥·표지판·게시판·우물·상자·문)가 들어와 자동 반영됨. 건물은 아직 돌 블록.
+- 확인(캡처 `Docs/shots/ch1_v044_*.png`): 리에트 초상 대화, NPC 낮은 상자, 의뢰서, 도장 뒤 HUD 의뢰 줄, 지역 배너. UI 세션에 검수 요청(작은 초상 자르는 자리가 v3 초상과 안 맞음).
+- 미구현: 대화 선택지 패널, 상자 열림 움직임, 대상 위 표시 아이콘, 덱 인벤토리(11-2), 타이틀·일시정지(11-5·11-6).
+
+## v0.4.5 (2026-11-24) — 덱 인벤토리 화면 (UI_SPEC 11-2)
+- `Field/DeckInventory.cs`: 필드에서 Tab. 보유 카드(종류마다 한 칸 + "덱 k / n", 거르기 탭 5개), 덱 목록(종류색 막대·×n·[−], 종류별 장수), 상세(긴 설명·자리 보너스·**한 줄 설명**), [덱에 넣기]/[덱에서 빼기], 10장 미만으로 닫으면 경고창([계속 고치기]/[처음대로]). 닫으면 자동 저장.
+- 모델: `RemoveFromDeck(id, enforceMin)`(편집 중에는 최소 장수 아래로도 뺄 수 있고 닫을 때 검사), `CardText.Entry.Flavor`(03_text_guide 3절 문구 8장).
+- 캡처 인자 `-cdDeck`, `-cdDeckPick id`, `-cdDeckRemove n`. 확인: `Docs/shots/ch1_v045_deck.png`, `ch1_v045_deck_warn.png`. EditMode 23/23.
+- 도트 세션의 새 카드 일러스트(동작하는 리에트, 채색형)가 들어와 카드에 자동 반영됨.
+- 미구현(다음): 타이틀·설정(11-5), 일시정지(11-6), 필드 배경음 연결(`bgm_village`·`bgm_forest_field` 파일은 들어와 있음), 카드 짧은/긴 이름 필드(UI_SPEC v1.8 5-3), 대화 선택지, 대상 위 아이콘, 1장 통 검증.
+
+## v0.4.6 (2026-11-25) — 하루 마감 빌드
+- UI 검수 #8 반영: 다음 표시 PlaceSprite(K1), 작은 초상 (60,46)·고정 프레임·스텐실 마스크(K3·K4), 대화·모달 중 조작 안내 숨김(K5).
+- 도트 세션: 카드 일러스트 8장(동작하는 리에트, 채색형), 모른힐 바닥·소품, 숲 추가 타일·소품(모닥불 포함), NPC 필드 그림 3명, NPC 초상 2명(모아·도윈) → 초상이 생긴 NPC는 대화창이 자동으로 높은 상자가 됨.
+- 사운드 세션: `bgm_village`, `bgm_forest_field`, 필드 효과음 18개(일부는 `SfxOr`로 이미 재생됨).
+- 확인: EditMode 23/23, 빌드(Unity-MCP `WireAndBuild`), 캡처 `Docs/shots/ch1_v046_*.png`(모른힐·모아 초상 대화·숲) + 전투 화면.
+- **다음에 이어서 할 것**(CH1_PLAN): ① 필드 배경음 연결(마을·숲·전투 전환 페이드, SOUND_LOG 제안) ② 타이틀·설정(11-5)·일시정지(11-6) ③ UI 검수 #9(쉼표 든 줄 1px — TMP Midline 원인, 덱 화면 HUD 비침·경고창 딤) ④ 건물 그림(`iso_guild`·`iso_house_*`)을 지도에 놓기(지금은 돌 블록), 숲 추가 소품 배치 ⑤ 카드 짧은/긴 이름 필드(UI_SPEC v1.8) ⑥ 1장 통으로 한 판 검증(3마리 → 빈 패 독백 → 보고 → 헬다 끝 장면), 헬다 등장 연출·장 끝 카드 ⑦ 적 버릇(이끼 고블린: 직전에 맞은 칸) ⑧ 대화 선택지·대상 위 아이콘.
+
 ## 실행·빌드
 - 플레이: `Builds\Win64\Cardian.exe` (1920×1080 창, D3D11 고정 — 이 PC에서 D3D12는 장치 제거 크래시).
 - 배치: `Unity.exe -batchmode -quit -projectPath . -executeMethod Cardian.EditorTools.ProjectSetup.BuildBatch` (연결 + 빌드)

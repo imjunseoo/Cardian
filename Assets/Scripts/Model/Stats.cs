@@ -41,15 +41,18 @@ namespace Cardian
     {
         public readonly string Id, Name;
         public readonly int MaxHp, AtkMin, AtkMax;
+        /// <summary>쓰러뜨리면 주는 은화(닢) 범위. 잡몹 보상은 은화만.</summary>
+        public readonly int SilverMin, SilverMax;
 
-        public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax)
+        public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax, int silverMin = 0, int silverMax = 0)
         {
             Id = id; Name = name; MaxHp = maxHp; AtkMin = atkMin; AtkMax = atkMax;
+            SilverMin = silverMin; SilverMax = silverMax;
         }
     }
 
     public static class Enemies
     {
-        public static readonly EnemyDef MossGoblin = new EnemyDef("moss_goblin", "이끼 고블린", 30, 7, 9);
+        public static readonly EnemyDef MossGoblin = new EnemyDef("moss_goblin", "이끼 고블린", 30, 7, 9, 6, 10);
     }
 }

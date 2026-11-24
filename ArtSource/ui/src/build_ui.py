@@ -477,35 +477,44 @@ def digits():
 BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
 
 
-def portrait_bg_img():
-    """112x112 misty lavender backdrop (6 -> 5 dithered), faint ruin/tree silhouettes at the sides,
-    soft darker corners. Behind portrait_heroine (transparent bg): navy coat a/b/c and silver hair d/e/f
-    both stay readable (dot session's request: no 7/f, no a/1)."""
+PORTRAIT_BG = {  # name: (top band, bottom band = silhouettes, corner vignette)
+    "lavender": ("6", "5", "4"),   # v1.5 (ok for the old portrait; v3 hair is too close)
+    "dusk": ("4", "3", "2"),       # dusk violet: light hair pops, navy coat still reads
+    "forest": ("q", "p", "o"),     # forest teal: complements the blue hair
+    "rose": ("9", "v", "k"),       # rose: warm against cool hair
+}
+
+
+def portrait_bg_img(scheme="lavender"):
+    """112x112 backdrop: two calm bands with a short dithered fog line, distant tree/pillar silhouettes,
+    soft darker bottom corners. Behind portraits with transparent bg (Riet, NPCs)."""
+    top, bot, vig = PORTRAIT_BG[scheme]
     W = H = 112
     img = blank(W, H)
     yy, xx = np.mgrid[0:H, 0:W]
     # two calm bands: 6 above, 5 below, with a short 8-row dithered fog line (rows 58..65)
     t = np.clip((yy - 57) / 9.0, 0, 1)
-    img[:, :] = K["6"]
-    img[t > BAYER4[yy % 4, xx % 4]] = K["5"]
+    img[:, :] = K[top]
+    img[t > BAYER4[yy % 4, xx % 4]] = K[bot]
     # distant tree crowns + ruin pillars rising out of the fog, solid 5 (no dither noise behind the hair)
     sil = blank(W, H)
-    for (x0, w, top) in ((5, 6, 34), (15, 3, 46), (93, 7, 30), (104, 4, 44)):
-        rect(sil, x0, top, w, H - top, "5")
-    disc(sil, 8, 30, 10, "5")
-    disc(sil, 100, 26, 11, "5")
-    disc(sil, 109, 40, 6, "5")
-    img[sil >= 0] = K["5"]
+    for (x0, w, top_) in ((5, 6, 34), (15, 3, 46), (93, 7, 30), (104, 4, 44)):
+        rect(sil, x0, top_, w, H - top_, bot)
+    disc(sil, 8, 30, 10, bot)
+    disc(sil, 100, 26, 11, bot)
+    disc(sil, 109, 40, 6, bot)
+    img[sil >= 0] = K[bot]
     # small soft vignette (4) in the bottom corners only
     d = np.minimum(np.hypot(xx - 0, yy - 111), np.hypot(xx - 111, yy - 111))
     v = np.clip((22 - d) / 22.0, 0, 1)
-    img[v > BAYER4[yy % 4, xx % 4]] = K["4"]
+    img[v > BAYER4[yy % 4, xx % 4]] = K[vig]
     return img
 
 
 def portrait_bg():
+    # v1.7: "dusk" — portrait v3's blue-silver hair was lost on lavender (see previews/ui/portrait_bg_compare.png)
     a = asset(OUT + "ui_portrait_bg.aseprite", 112, 112)
-    a.add(portrait_bg_img())
+    a.add(portrait_bg_img("dusk"))
     export(a)
 
 
@@ -723,11 +732,14 @@ def icon_turn():
 
 
 def icons():
+    import field_ui as FU
     a = asset(OUT + "ui_icons.aseprite", 16, 16,
-              layers=["hp", "heart", "block", "sword", "magic", "rune", "hone", "parry", "deck", "discard", "turn"])
+              layers=["hp", "heart", "block", "sword", "magic", "rune", "hone", "parry", "deck", "discard", "turn"]
+              + list(FU.NEW_ICONS))
     cels = {"hp": icon_hp(), "heart": icon_hp(heal=True), "block": icon_block(), "sword": icon_sword(),
             "magic": icon_magic(), "rune": icon_rune(), "hone": icon_hone(), "parry": icon_parry(),
             "deck": icon_deck(), "discard": icon_discard(), "turn": icon_turn()}
+    cels.update({k: f() for k, f in FU.NEW_ICONS.items()})
     a.add(cels)
     from uilib import px
     px.export(a, "ui", build=True, previews=False)
@@ -755,11 +767,45 @@ def region_panels():
         export(a, [sl9("panel", w, h, l, t, rr, b)])
 
 
+
+# ------------------------------------------------------------------ field UI (UI_SPEC 11)
+def dialog():
+    import field_ui as FU
+    a = asset(OUT + "ui_dialog.aseprite", 24, 24)
+    a.add(FU.dialog_panel())
+    export(a, [sl9("panel", 24, 24, 6, 6, 6, 6)])
+    n = asset(OUT + "ui_nameplate.aseprite", 24, 18)
+    for kind in ("npc", "riet"):
+        n.tag(kind, [FU.nameplate(kind)], 100)
+    export(n, [sl9("plate", 24, 18, 4, 4, 4, 4)])
+
+
+def quest_paper():
+    import field_ui as FU
+    a = asset(OUT + "ui_paper.aseprite", 24, 24)
+    a.add(FU.paper())
+    export(a, [sl9("panel", 24, 24, 6, 6, 6, 6)])
+    b = asset(OUT + "ui_stamp.aseprite", 40, 40)
+    b.add(FU.stamp())
+    export(b)
+
+
+def title_parts():
+    import field_ui as FU
+    a = asset(OUT + "ui_logo.aseprite", 320, 64)
+    a.add(FU.logo())
+    export(a)
+    b = asset(OUT + "ui_knob.aseprite", 12, 16)
+    b.add(FU.slider_knob())
+    export(b)
+
+
 ALL = {
     "panel_dark": panel_dark, "panel": panel, "frame": frame, "button": button,
     "button_start": button_start, "card_frames": card_frames, "card_back": card_back,
     "slot": slot, "card_hl": card_hl, "hp_bar": hp_bar, "timer_bar": timer_bar, "keys": keys,
     "icons": icons, "digits": digits, "portrait_bg": portrait_bg, "region_panels": region_panels,
+    "dialog": dialog, "quest_paper": quest_paper, "title_parts": title_parts,
 }
 
 if __name__ == "__main__":

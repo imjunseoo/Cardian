@@ -297,6 +297,7 @@ namespace Cardian
             PixelSprite.Attach(retry.GetComponent<Image>(), 320, 206, 80, 24, sliced: true, canvasH: 20);
             var rl = retry.transform.Find("Label");
             if (rl != null) ((RectTransform)rl).Place(0, 5, 80, 12); // I2: 본문 TMP(그림자 복제본 아님), 왼쪽 위 앵커
+            _retryLabel = rl != null ? rl.GetComponent<TextMeshProUGUI>() : null;
             _result.gameObject.SetActive(false);
         }
 
@@ -1227,12 +1228,17 @@ namespace Cardian
 
         // ───────────────────────── 결과(UI_SPEC 4-6) ─────────────────────────
 
+        /// <summary>필드에서 시작한 전투: 결과 둘째 줄(보상·패배 문구)과 버튼 글자를 바꾼다. null이면 기본값.</summary>
+        public string ResultNote, RetryLabel;
+        TextMeshProUGUI _retryLabel;
+
         public void ShowResult(bool victory)
         {
             _resTitle.text = victory ? "승리!" : "패배...";
             _resTitle.color = Palette.K(victory ? 'h' : 'l');
             _resLine1.text = victory ? $"{_m.Enemy.Name}을 쓰러뜨렸다" : "리에트가 쓰러졌다...";
-            _resLine2.text = victory ? $"남은 HP {_m.HeroHp}/{_m.HeroMaxHp} · {_m.Turn}턴" : $"{_m.Turn}턴 버팀";
+            _resLine2.text = ResultNote ?? (victory ? $"남은 HP {_m.HeroHp}/{_m.HeroMaxHp} · {_m.Turn}턴" : $"{_m.Turn}턴 버팀");
+            if (_retryLabel != null) _retryLabel.text = RetryLabel ?? "다시하기";
             _result.gameObject.SetActive(true);
             _result.SetAsLastSibling();
         }

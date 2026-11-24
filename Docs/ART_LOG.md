@@ -138,10 +138,17 @@
 - 미리보기: `ArtSource/previews/portraits/portrait_riet_expressions.png`(6프레임 2배·1배·얼굴 확대). PixelLab 20생성(inpaint 2안) → 잔여 약 193.
 - 이전 판 백업(안 씀): F `ArtSource/backup/portrait_heroine_F.aseprite`, C안 `ArtSource/backup/portrait_heroine_C.aseprite` + 만드는 법 `portrait_heroine_C.py`.
 
-## 카드 일러스트 `Assets/Art/Cards/card_<id>.aseprite`
-- UI 격자 64×48, 1프레임, 레이어 `art`, 배경 불투명(어두운 남보라 + 비네트) — 카드 틀 안 창을 꽉 채움.
-- 각 카드 = PixelLab Pro 후보 16장 중 1장(`ArtSource/src/cards/cards.py`의 `PICK`, 후보 시트 `ArtSource/previews/cards/cards_candidates_<id>.png`). 다른 후보로 바꾸려면 PICK만 고치고 다시 실행.
-- slash(은빛 칼 + 흰 초승달 궤적) · chain_thrust(사슬단검 + 찌르는 칼) · arcane_slash(청록 마력 궤적) · hone(숫돌 + 금빛 불꽃) · rune(칼날에 새기는 룬 원) · guard(육각 방벽 + 막는 칼) · potion(빨간 약병) · parry(은빛 칼 vs 녹슨 톱날 칼, 불꽃).
+## 카드 일러스트 `Assets/Art/Cards/card_<id>.aseprite` — v2 행동 일러스트 (2026-11-24)
+- UI 격자 64×48, 1프레임, 레이어 `art`, 배경 불투명(어두운 남색, 대부분 비네트) — 카드 틀 안 창을 꽉 채움.
+- **v2 (지금)**: 메인 요청 — 사용자: "사물만 넣지말고, 그림자 음영처리된 도트 캐릭터가 모션을 취하는 일러스트로". 시안(채색형 / 실루엣형) 중 사용자가 **채색형** 선택.
+  - 주인공(리에트)이 카드 행동을 하는 그림. PixelLab Pro 64×48, 카드당 16장(참조 = 주인공 스프라이트 + v1 slash 카드). 원본 `ArtSource/pixellab/cards_action/<id>/cNN.png`, 후보 시트 `ArtSource/previews/cards/action_cands_<id>.png`.
+  - 고른 것(`ArtSource/src/cards/cards.py`의 `PICK`, 바꾸려면 PICK만 고치고 다시 실행): slash c03(내려베기 + 흰 초승달 궤적) · chain_thrust c01(돌진하며 사슬단검 던지기) · arcane_slash c00(몸을 낮춰 청록 마력 궤적으로 베기 — 사용자 지정, 처음 고른 건 c04) · hone c06(칼날에 불꽃 튀기며 날 세우기) · rune = arcane_slash 묶음 c08(손으로 칼날에 청록 마력을 불어넣기 — 사용자 지정, 처음 고른 건 rune c06) · guard c06(육각 방벽으로 막기 + 충격) · potion c04(약병 마시기) · parry = arcane_slash 묶음 c05(칼로 방패를 받아치며 청록 충격 — 사용자 지정, 시안 때 고른 건 parry c03).
+  - 비교 `ArtSource/previews/cards/cards_v1_vs_v2.png`, 8장 모음 `cards_sheet.png`. 왼쪽 아래 종류 표시 자리(x0–21, y38–47)에는 발·코트·어두운 배경만 들어감(chain_thrust 뒷발, rune 손목 끝이 살짝 걸침, arcane_slash c00은 청록 궤적 끝이 이 칸을 지나감). `PICK`에 `<폴더>/cNN`을 쓰면 다른 카드 묶음의 후보도 고를 수 있음.
+  - 스타일 차이: chain_thrust·hone·rune·guard는 머리가 더 큰 SD 비율로 나옴. chain_thrust만 배경이 비네트 없는 단색 남흑색.
+  - 시안 시트 `card_action_candidates.png`(v1 | 채색형 | 실루엣형)와 조립 스크립트 `cards_action.py`는 기록용으로 남김. 실루엣 후보 `parry_sil`은 막대 인형처럼 나와 안 씀.
+  - PixelLab 사용 90 gens(시안 40 + 나머지 5장 50).
+- **v1 (사물만, 백업)**: `ArtSource/backup/cards_objects/card_<id>.aseprite`. 원본 `ArtSource/pixellab/cards/<id>/`, `cards.py`의 `OLD_PICK`·`old_card()`로 다시 만들 수 있음. slash(은빛 칼 + 초승달 궤적) · chain_thrust(사슬단검) · arcane_slash(청록 궤적) · hone(숫돌 + 불꽃) · rune(룬 원) · guard(육각 방벽) · potion(빨간 약병) · parry(칼 vs 톱날 칼).
+- 이야기 카드(chain_hook·deft_parry·carrier_knot)는 나중에 같은 v2 방식으로.
 
 ## 아이소메트릭 필드 시험 세트 (2026-11-24, 메인 요청 — 사용자: "아이소메트릭쪽의 가능성을 봐보고싶네")
 정식 에셋이 아니라 "아이소메트릭으로 가면 이런 그림이 나온다"를 보기 위한 최소 세트. 파일 이름·규격은 메인 시험판(`IsoField.cs`) 그대로라 넣으면 임시 그림 대신 바로 쓰임.
@@ -170,6 +177,50 @@
 - 캐릭터: PixelLab 캐릭터(pro, 36px, 전투 그림을 콘셉트로, 우리 팔레트) → 대기 = 숨쉬기 템플릿, 주인공 걷기 = "칼을 계속 내려 든 채" 직접 지시(템플릿 걷기는 절반 프레임에서 칼이 사라짐), 고블린 걷기 = 템플릿. 다시 그리지 않고 클립마다 한 번만 옮겨 발을 아래 가운데에 맞춤.
 - 스펙과 다른 점(제안): 필드 주인공 키 **약 28px**(요청 약 24px) — 전투 그림(27px)과 거의 같은 비율. 나무는 32×48 대신 **약 32×58**(키 큰 나무가 숲 벽으로 더 잘 읽힘). 상자 18×20(요청 약 16×16).
 - 왼쪽 방향(sw·nw)은 코드가 좌우 반전 → 칼이 왼손으로 바뀌어 보임(작은 화면에선 거의 안 보임). 신경 쓰이면 `idle_sw` 등을 따로 뽑을 수 있음(방향당 1생성).
+
+## 1장 모른힐 마을 세트 (2026-11-24, 메인 요청 — 사용자: "1장 작업에 들어가자", `Docs/CH1_PLAN.md`)
+- 스크립트 `ArtSource/src/field/village.py`(실행: `python ArtSource/src/field/village.py`). 시안 지도 `ArtSource/previews/field/village_mock.png`(게임 데이터 아님, 크기·색 확인용). verify 62/62 OK.
+- 규칙은 아이소메트릭 시험 세트와 같음(`Assets/Art/Field/`, 1프레임, 타일 레이어 `tile`, 세워진 것 레이어 `prop`, 팔레트 고정).
+- **바닥 타일 32×32**(손그림, 잔디처럼 차분하게):
+  - `iso_dirt` / `iso_dirt_b`: 다져진 흙길(황토 한 톤 + 바퀴 자국·자갈 몇 점). 옆면은 잔디 블록의 흙 옆면, 풀 테두리는 흙색.
+  - `iso_plaza` / `iso_plaza_b`: 마을 돌바닥. 칸마다 2×2 판석이 아이소 축을 따라 깔리고 줄눈이 이웃 칸으로 이어짐. `_b`는 한 줄씩 반 장 어긋난 쌓기. 옆면은 돌 기초.
+- **건물·소품 원본**: PixelLab `create_image_pixflux`(장당 1, 아이소메트릭, 팔레트 견본 이미지로 색 고정) → `ArtSource/pixellab/village/<이름>.png`. 작은 바닥판(잔디·포석)이 붙어 나와서 벽 밑선 아래를 잘라 냄(`cut()` / `strip()`).
+- **건물(여러 칸) — 기준점: 캔버스 아래 가운데 = 차지하는 칸 묶음의 앞(가장 아래) 꼭짓점**. 앞 칸(가장 큰 gx·gy)의 칸 중심에서 8px 아래이며, 맨 아래 줄 = 그 칸 윗면 마름모의 맨 아래 줄. W = gx 방향 칸 수, D = gy 방향 칸 수.
+  | 파일 | 크기 | 차지 W×D | 메모 |
+  |---|---|---|---|
+  | `iso_guild` | 102×111 | 3×2 | 2층 반목조, 청록 지붕·지붕창. **오른쪽 벽(+gx 쪽)에 아치 문 + 잎 세 장 문장 간판 + 등불**, 왼쪽 벽(+gy 쪽)에 창 3개. 앞으로 한 줄 비워 두면 3×3처럼 쓰임 |
+  | `iso_house_a` | 78×72 | 2×2 | 크림 벽 + 붉은 기와 + 굴뚝, 문은 오른쪽 벽 |
+  | `iso_house_b` | 66×69 | 2×2 | 보라 돌벽 + 청록 지붕 + 둥근 창, 문은 오른쪽 벽 |
+  | `iso_gate` | 72×60 | 3×1 (gx 방향) | 나무 문(열린 문짝·등불). **가운데 칸이 지나가는 출구**, 양쪽 기둥은 옆 칸에 섬(옆 칸은 막힘으로) |
+  | `iso_gate_b` | 72×60 | 1×3 (gy 방향) | `iso_gate` 좌우 반전(그래서 빛이 오른쪽에서 옴) |
+- **소품(1칸) — 기준점: 기존과 같음(아래 가운데 = 발, `Stand()`가 칸 중심 3px 아래에 둠)**:
+  `iso_questboard` 32×42(지붕 달린 게시판, 맨 위에 누런 의뢰서) · `iso_well` 32×40(돌 우물 + 지붕 + 두레박) · `iso_signpost` 20×37(화살표 판 2개) · `iso_crate` 30×31(나무 상자 두 개 쌓음 — 통은 안 나옴) · `iso_lamp` 20×54(쇠 가로등 + 놋쇠 등, 사람 키의 두 배) · `iso_fence` / `iso_fence_b` 20×22(손그림 나무 울타리 한 칸, 각각 gx / gy 방향으로 칸 중심을 지나며 이웃 칸과 레일이 이어짐, 기둥은 먼 쪽 끝과 가운데).
+- 크기 감: 리에트(약 27px) 기준으로 문 높이는 길드 32px · 집 약 24px.
+- 스토리 대본의 방앗간·여관은 이번 목록에 없어서 안 만듦(집 그림을 빌려 쓰거나 다음에 추가).
+- PixelLab: 이 세트에 15를 씀(시험·재픽셀화 포함). 남은 크레딧 약 88.
+
+## 1장 시작의 숲 추가 (2026-11-24, 메인 요청 2번) — `ArtSource/src/field/forest.py`
+- **타일 32×32(손그림)**:
+  - `iso_bridge_stone` / `iso_bridge_stone_b`: 돌다리 바닥. 각각 gx / gy 방향으로 놓이며, 길을 가로지르는 판석에 양쪽 긴 변은 연석. 옆면은 `iso_stone`과 같은 돌.
+  - `iso_cliff`: 흙 절벽 블록. 윗면은 잔잔한 잔디(`iso_grass`와 같음), 옆면은 층진 바위(밝은 왼쪽 면, 어두운 오른쪽 면, 금·뿌리 몇 점). 높인 땅을 쌓으면 절벽으로 읽힘.
+- **소품(1칸, 아래 가운데 = 발)**: PixelLab pixflux(장당 1). `iso_bush` 28×25 · `iso_rock` 22×20 · `iso_log` 32×21(gy 방향으로 누운 통나무, 잔디판 잘라 냄). AI가 연두로 그린 잎·이끼는 숲 나무와 같은 청록 계열로 바꿈.
+- **`iso_campfire` 30×27, 태그 `burn` 4×120ms 반복**: 돌 둘레·장작은 AI 그림(불 없는 상태로 요청), 불꽃은 손그림(높이 9~12px로 흔들리고 기울며 불티 1점). 앞쪽 장작·돌은 불꽃 앞에 남음.
+- PixelLab 4 사용.
+
+## 1장 NPC 필드 그림 (2026-11-24, 메인 요청 3번) — `ArtSource/src/field/npc_field.py`
+- `Assets/Art/Characters/npc_moa` · `npc_dowin` · `npc_villager_a`: 32×32, 레이어 `body`, 발 = 아래 가운데(리에트 `heroine_field`와 같은 자리·등신 약 28px). 태그 `idle_se` 4×150, `idle_ne` 4×150(남서·북서는 게임에서 좌우 반전).
+- 출처: PixelLab `create_character` v3(32px, low top-down, 각 2) + 템플릿 `breathing-idle`(방향당 1) → `ArtSource/pixellab/npc/<이름>/`. 캐릭터 id: 모아 `0987a782…`, 도윈 `1b4a9853…`, 주민 `ea8295a6…`(나중에 걷기 등 추가 가능).
+- 팔레트 맞춤: v3가 옷·머리를 매우 어둡게 그려 가까운 색으로만 맞추면 검게 뭉침 → 일부 원본 색을 직접 지정(`OVERRIDE`). 모아: 머리 갈색, 조끼 짙은 청록, 치마 진홍. 도윈: 가죽 조끼 갈색.
+- 모습: 모아(올림머리·둥근 안경·장부와 도장), 도윈(밀짚색 더벅머리·큰 가죽 조끼·허리 권총), 주민 A(밀짚모자·수염·회청 튜닉의 농부).
+- 시안 지도 `ArtSource/previews/field/village_mock.png`에 세 사람과 리에트를 세워 크기 확인.
+- PixelLab 12 사용.
+
+## 1장 NPC 초상 (2026-11-24, 메인 요청 4번, 규격 UI_SPEC 11-1) — `ArtSource/src/portraits/portrait_npc.py`
+- `Assets/Art/Portraits/portrait_moa` · `portrait_dowin`: 112×112, 투명 배경, 가슴 위 흉상, **얼굴은 오른쪽을 봄**, 레이어 `portrait`. 태그 `neutral` 2프레임(눈 뜸 3000ms / 깜빡임 120ms, 리에트와 같음).
+- 출처: PixelLab `create_image_pro` 112(Cardian 팔레트, 리에트 초상을 화풍·구도 참조로, 후보 4장씩) → `ArtSource/pixellab/npc/<이름>_pN.png`. 둘 다 0번 사용(모아: 차분한 무표정 + 안경 + 잎 세 장 핀, 도윈: 들뜬 웃음 + 주근깨). 다른 후보(모아: 안경 고쳐 쓰기·깃펜·서류 / 도윈: 떠드는 얼굴·식은땀 웃음)는 표정 태그를 늘릴 때 참고용.
+- 손질: AI가 흉상 아래에 흰 띠를 붙이고 맨 아래 4줄을 비워 둠 → 띠를 지우고 그림을 7px 내려 흉상이 틀 아래까지 닿게 함. 모아 머리 가운데 검은 점(2×2)은 메움. 깜빡임은 손그림(눈 자리를 피부색으로 채우고 감은 눈 선).
+- UI 세션 요청(황혼 보라 배경에서 어두운 머리·옷이 묻히지 않게): 모아 머리는 중간 갈색 + 검은 외곽선, 도윈은 밀짚색이라 문제없음. 확인 그림 `ArtSource/previews/portraits/npc_portraits_on_bg.png`(UI의 `ui_portrait_bg` 위에 얹음).
+- PixelLab 20 사용. **남은 크레딧 약 52**(12월 20일 충전).
 
 ## 탑다운 필드 시험 세트 (2026-11-24, 메인 요청 — 사용자: "포켓몬식 탑다운도 시험판으로 만들어봐")
 아이소메트릭 시험판과 **같은 지도**를 비스듬히 내려다본 탑다운(바닥은 위에서, 서 있는 것은 3/4 앞모습)으로 비교하기 위한 최소 세트.

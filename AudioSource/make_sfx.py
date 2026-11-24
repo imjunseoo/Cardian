@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from nb.dsp import (SR, N, T, TAU, rng, mtof, hp, lp, bp, env_exp, env_points, env_adsr, modes, white, sine, saw,
-                    fm, svf, sat, room, resonator, mix_into, colored_noise, write_wav)
+                    fm, svf, sat, room, resonator, mix_into, colored_noise, write_wav, pulse)
 from nb.sfxkit import add, place, glass_ping, metal_bar, metal_plate, thump, finish
 from nb.music import guitar, ocarina, tri_bass, tom, fm_bell as mbell
 
@@ -560,6 +560,21 @@ SFX["sfx_parry_success"] = (parry_success, -15.0, "경합 성공: 숨 들이켬 
 SFX["sfx_counter"] = (counter, -15.0, "반격: 큰 칼바람 + 0.15초(타격 프레임) 묵직한 베기 타격 + 녹슨 땡")
 SFX["sfx_victory"] = (victory, -16.0, "승리 징글: 하프 상승 + 팀파니 롤 → 호른 E5·E5·A5(A장조) + 벨 + 태엽 '찰칵'")
 SFX["sfx_defeat"] = (defeat, -18.0, "패배 징글: 낮은 종 + 오카리나 하강 E5→A4(A단조) + 하프 + 태엽이 풀려 느려지는 틱")
+
+
+
+# ============================================================ chapter 1 field (2026-11-24)
+def talk_blip():
+    """dialogue letter blip: a tiny soft 'pip' (25 % pulse + sine, 45 ms). Code: one per 2-3 letters,
+    pitch +-6 % random, and a different base pitch per speaker if wanted"""
+    n = N(0.06)
+    t = T(n)
+    f = 660.0 * (1 + 0.04 * np.exp(-t / 0.01))
+    x = 0.55 * pulse(f, n, 0.25) + 0.45 * sine(f, n)
+    return lp(x, 3200, 2) * env_points(n, [(0, 0), (0.003, 1), (0.03, 0.5), (0.045, 0), (0.06, 0)])
+
+
+SFX["sfx_talk_blip"] = (talk_blip, -30.0, "대사 글자음: 아주 짧은 부드러운 '삑'(45 ms). 2~3글자마다 1번, pitch ±6% 랜덤")
 
 MAXDUR = {"sfx_victory": 3.0, "sfx_defeat": 3.6}
 

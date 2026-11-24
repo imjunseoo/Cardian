@@ -18,8 +18,10 @@ LONG_DESC = {
                           "A2 플루트·피들 옥타브 + 호른 대선율 → 턴어라운드 F-G-E-E → 처음(Am)으로."),
     "amb_forest": ("숲 앰비언스", "60초 루프. 돌풍 따라 흔들리는 나뭇잎 바람 + 먼 시냇물 + 새(지저귐 10·휘파람 5·멧비둘기풍 2음) + "
                    "나무 삐걱임 2번 + 28초쯤 먼 마을 시계탑(톱니 '덜컥' + 종 두 번)."),
+    "bgm_village": ("모른힐(마을)", ""),
+    "bgm_forest_field": ("시작의 숲(필드)", ""),
 }
-LOOPS = {"bgm_forest_battle", "amb_forest"}
+LOOPS = {"bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field"}
 
 
 PREV = HERE / "build" / "backup" / "cc0_v1_2026-11-24"  # in-game set before the v2 "더 강렬하게" pass
@@ -172,6 +174,10 @@ progress{width:100%;height:6px;accent-color:var(--mint)}
       <div class="row"><button data-seq="victory">승리</button><button data-seq="defeat">패배</button></div></div>
     <div class="test"><b>⑥ 인게임 믹스</b><p>BGM + 숲 앰비언스를 깔고, 배치 → 공격 → 적 공격(가끔 경합)을 반복합니다. 권장 그룹 볼륨 적용. 오래 들어도 피곤하지 않은지 확인해 주세요.</p>
       <div class="row"><button data-test="mix">▶ 시작</button></div></div>
+    <div class="test"><b>⑦ 1장 필드 (신규)</b><p>마을: 모른힐 배경음 + 돌길 발소리 → 대사 글자음 → 의뢰 수락 → 덱 메뉴(빼기·넣기). /
+      숲: 지역 이름 → 잔디 발소리 → 상자·은화 → <b>마주침 → 필드곡 0.4초 페이드아웃 → 전투곡</b> → 승리 → 의뢰 달성 → 필드곡 1.5초 페이드인. /
+      보고: 길드에서 보고 + 은화.</p>
+      <div class="row"><button data-seq="village">마을</button><button data-seq="forest">숲 → 전투 → 복귀</button><button data-seq="report">보고</button></div></div>
   </div>
 
   <h2>CC0 비교 <span>게임 = 지금 Assets에 들어간 것(CC0 가공) · 합성 = 이전 우리 합성 · B = CC0 후보 원음(같은 크기로 맞춤, 효과음은 모노) · 고음 = 5–10 kHz 에너지 비율(낮을수록 부드러움, 귀 피로 기준 −18 dB 이하)</span></h2>
@@ -418,7 +424,48 @@ function fadeBgm(ms){
   live.forEach(a => { if (a.dataset.cat === "BGM"){ const v0 = a.volume, st = performance.now();
     const step = () => { const u = (performance.now()-st)/ms; if (u >= 1){ a.pause(); live.delete(a); return; } a.volume = v0*(1-u); requestAnimationFrame(step); }; step(); } });
 }
+// ---------- chapter 1 field scenes (proposed transitions: see SOUND_LOG "필드 ↔ 전투 전환")
+function loopFade(name, ms, extraDb=0){
+  const a = playOnce(name, extraDb, 1); if (!a) return null;
+  a.loop = true; const target = a.volume; a.volume = 0; const st = performance.now();
+  const step = () => { const u = Math.min(1, (performance.now()-st)/ms); a.volume = target*u; if (u < 1 && !a.paused) requestAnimationFrame(step); };
+  step(); return a;
+}
+function fadeOutEl(a, ms){
+  if (!a) return; const v0 = a.volume, st = performance.now();
+  const step = () => { const u = (performance.now()-st)/ms; if (u >= 1){ a.pause(); live.delete(a); return; } a.volume = v0*(1-u); requestAnimationFrame(step); };
+  step();
+}
+const STONE = ["sfx_step_stone_01","sfx_step_stone_02","sfx_step_stone_03"];
+const GRASS = ["sfx_step_grass_01","sfx_step_grass_02","sfx_step_grass_03"];
+function steps(t0, n, set, gap){ const ev = []; for (let k=0;k<n;k++) ev.push([t0 + gap*k + Math.random()*20, pick(set), -Math.random()*2, rate(0.04)]); return ev; }
+function talk(t0, letters){ const ev = []; let t = t0; for (let k=0;k<letters;k++){ if (k % 3 === 0) ev.push([t, "sfx_talk_blip", -Math.random()*1.5, rate(0.06)]); t += 55 + (k % 14 === 13 ? 350 : 0); } return ev; }
+function seqVillage(){
+  later(0, () => loopFade("bgm_village", 800));
+  run([...steps(600, 12, STONE, 330), ...talk(4800, 42), [8600, "sfx_quest_accept", 0, 1],
+       [9800, "sfx_menu_open", 0, 1], [10600, "sfx_deck_remove", 0, 1], [11300, "sfx_deck_add", 0, 1], [12100, "sfx_menu_close", 0, 1],
+       ...steps(12800, 8, STONE, 330)]);
+}
+function seqForest(){
+  let field = null;
+  later(0, () => { field = loopFade("bgm_forest_field", 1500); loopFade("amb_forest", 1500); });
+  run([[300, "sfx_area_enter", 0, 1], ...steps(1600, 10, GRASS, 360), [5400, "sfx_chest_open", 0, 1], [6100, "sfx_silver", 0, 1],
+       ...steps(6800, 6, GRASS, 360), [9200, "sfx_encounter", 0, 1]]);
+  let battle = null;
+  later(9200, () => fadeOutEl(field, 400));                       // field music out fast on contact
+  later(9800, () => { battle = loopFade("bgm_forest_battle", 150); });  // battle theme in after the stinger hit (0.38 s)
+  run([[10800, pick(SLASH)], [10980, pick(HITE)], [11900, "sfx_counter", 0, 1]]);
+  later(12900, () => fadeOutEl(battle, 500));                     // as in the battle: BGM out 0.5 s before the jingle
+  run([[13400, "sfx_victory", 0, 1], [14700, "sfx_quest_done", 0, 1]]);
+  later(15600, () => { field = loopFade("bgm_forest_field", 1500); });  // field music back in
+  run(steps(16200, 8, GRASS, 360));
+}
+function seqReport(){
+  later(0, () => loopFade("bgm_village", 600));
+  run([...talk(800, 28), [3200, "sfx_quest_report", 0, 1], [4100, "sfx_silver", 0, 1], ...talk(5200, 20)]);
+}
 const SEQ = {
+  village: () => seqVillage(), forest: () => seqForest(), report: () => seqReport(),
   plan: () => seqPlan(),
   attack: () => seqAttack(),
   buffturn: () => seqBuffTurn(),
@@ -486,6 +533,15 @@ document.querySelectorAll("button[data-test]").forEach(b => {
   h += `<p class="desc"><b>제외</b>: ` + BGMCAND.excluded.map(e => `${esc(e.title)} — ${esc(e.reason)}`).join(" · ") + `</p>`;
   const p = BGMCAND.pixellab;
   h += `<p class="desc"><b>PixelLab으로 만들기</b>: create_music ${esc(p.create_music)} / make_music_loop ${esc(p.make_music_loop)}. 지금 계정: ${esc(p.account_now)}.</p>`;
+  if (BGMCAND.field){
+    h += `<h2 style="margin-top:18px">1장 필드곡 CC0 대안 <span>${esc(BGMCAND.field.note)}</span></h2><div class="grid">`;
+    for (const c of BGMCAND.field.items){
+      h += `<div class="card"><div class="row"><span class="tag">${esc(c.use)}</span><span class="name">${esc(c.title)}</span></div>
+        <div class="desc">${esc(c.note)}</div><div class="meta">${esc(c.author)} · CC0 · ${esc(c.size)} · 미다운로드<br>
+        <a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--silver)">${esc(c.url)}</a></div></div>`;
+    }
+    h += `</div>`;
+  }
   box.innerHTML = h;
 })();
 

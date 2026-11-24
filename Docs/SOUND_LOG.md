@@ -14,6 +14,7 @@
 - **측정 검사 통과**(`AudioSource/report/analyze_log.txt`): 형식, 트루피크, 클리핑, DC, 목표 라우드니스(±1 LU), 루프 이음새 모두 통과했다.
 - **경고(고음)**: 칼·금속·사슬 녹음은 원래 고음이 많다. 7 kHz 로우패스 뒤에도 25개 파일이 귀 피로 기준(5–10 kHz ≤ −18 dB)보다 밝다(아래 표의 "고음" 열). 사실적인 대신 오래 들으면 피곤할 수 있다. 사용자가 들어 보고 귀가 아프다고 하면 더 깎는다.
 - **사용자 청취 요청**: 아래 "사용자 청취 요청" 절을 봐 주세요.
+- **1장 필드·마을 소리 (2026-11-24, 메인 요청)**: 배경음 `bgm_village`·`bgm_forest_field`(원곡 합성)와 효과음 18개(발소리·글자음·의뢰·은화·상자·마주침·메뉴·덱·지역 이름)를 추가했다. 이제 SFX 56개, BGM·앰비언스 4개다. 전환 페이드 제안과 CC0 대안 목록(허락 필요)은 아래 "1장" 절에 있다.
 - **v2 (2026-11-24, 메인 세션 경유 사용자 요청 "전투 효과음들이 밋밋하다, 더 강렬하고 화려하게")**: 전투 효과음 22개와 `sfx_draw`를 다시 만들었고, 새 효과음 4개를 추가했다(아래 "v2" 절). 이제 SFX는 38개다. 칩튠 BGM 후보는 목록만 만들었고 **아직 받지 않았다**(아래 "칩튠 BGM 후보" 절). v1 파일은 `AudioSource/build/backup/cc0_v1_2026-11-24/`에 백업했다.
 
 ## v2 — 전투 효과음 강화 · 새 효과음 (2026-11-24)
@@ -55,6 +56,85 @@
 - `sfx_shuffle`: 덱이 비어 버린 더미를 섞을 때 한 번(1.26초). `sfx_discard`: 쓴 카드가 버린 더미로 갈 때 한 장마다(90ms 간격, pitch ±4%).
 - `sfx_draw`: 한 장마다 60–80ms 간격으로 그대로 쓰면 된다(0.17초로 짧아짐).
 - 볼륨 목표가 올라간 소리가 있다(큰 기술 +1.5~3 dB). 믹서 값(SFX 0 dB)은 그대로 두면 된다.
+
+## 1장 「출근」 필드·마을 소리 (2026-11-24, 메인 요청 — `Docs/CH1_PLAN.md` C6)
+새로 받은 파일은 없다. 효과음은 이미 받아 둔 CC0를 쓰고(대사 글자음만 합성), 배경음 2곡은 합성 툴킷으로 **원곡**을 작곡했다. 받아 둔 CC0 곡은 전부 전투곡이라 마을·탐험에 맞는 게 없었다. CC0 대안은 아래 "허락이 필요한 것"에 목록만 있다.
+
+### 배경음 (`Assets/Audio/BGM/`, OGG 스테레오 루프, −19 LUFS = 전투곡보다 1 dB 작게)
+| 파일 | 길이 | 내용 | 측정 |
+|---|---|---|---|
+| `bgm_village.ogg` | **68.571 s**(3,024,000 샘플) | "모른힐의 아침". F장조 **3/4 왈츠**, 105 BPM, 40마디. 인트로(류트 분산화음 + 글로켄슈필) → A 플루트 테마(쿵-짝-짝 반주) → A′(현악 패드) → B 브리지(D단조, 피들·하프·벨 + **길드 시계 '똑딱'**) → A2(플루트 + 피들 옥타브, 셰이커) → 끝맺음 → 처음으로. 북은 거의 없이 한가하게 | −19.0 LUFS, TP −6.1, 이음새 0.08/0.02, 마디별 화음 일치 0.87 |
+| `bgm_forest_field.ogg` | **91.429 s**(4,032,000 샘플) | "안개 숲". **E 도리안**, 84 BPM, 32마디. A 하프 아르페지오 + 느린 현악 패드 → B 벨 테마 → C 메아리치는 오카리나 + 심장박동 같은 프레임 드럼 → D 얇아지며 먼 시계 틱 → 처음으로. 전투곡(A단조 126 BPM, 타이코)과 확실히 다르게 잔잔하고 조금 신비롭게 | −19.0 LUFS, TP −5.6, 이음새 0.12/0.02, 화음 일치 0.89 |
+- 숲 필드에서는 `amb_forest`를 함께 깐다(Ambient −6 dB). 마을에서는 앰비언스 없이 시작하길 권한다(마을 앰비언스가 필요하면 말해 주세요).
+- 스크립트는 `AudioSource/make_field_bgm.py`이고, `render_all.py`가 다시 만든다.
+
+### 효과음 (`Assets/Audio/SFX/`, WAV 44.1k/16bit/모노, 18개)
+| 파일 | 재료(전부 CC0, 글자음만 합성) | 길이(s) | 목표 / 측정 LUFS-M | TP |
+|---|---|---:|---|---:|
+| `sfx_step_grass_01..03` | Kenney `footstep_grass_000/003/004`, 0.22초로 짧게 | 0.22 | −31 / −31.0 | −8.6 ~ −9.3 |
+| `sfx_step_stone_01..03` | Kenney `footstep_concrete_001/002/004` + 부츠 자갈 질감(`footstep00/01`, −7 dB) | 0.12 | −31 / −31.0 | −11.5 ~ −12.4 |
+| `sfx_talk_blip` | **합성**: 25% 펄스 + 사인 '삑', 660 Hz, 45 ms | 0.06 | −30 / −30.0 | −13.3 |
+| `sfx_quest_accept` | 의뢰서 펼침(`bookOpen`) + 0.08초에 짧게 오르는 피치카토(`PIZZI16`) | 0.53 | −21 / −21.0 | −12.3 |
+| `sfx_quest_done` | 크게 오르는 피치카토(`PIZZI04`, +9반음) + 작은 반짝임 | 0.54 | −19 / −19.0 | −9.7 |
+| `sfx_quest_report` | 책상에 '탁'(`bookPlace3`) + 오르는 피치카토(`PIZZI10`) | 0.90 | −20 / −20.0 | −6.7 |
+| `sfx_silver` | 동전(`item_coins_01`) + 쥐는 소리(`handleCoins2`) | 0.35 | −22 / −22.3 | −1.1 |
+| `sfx_chest_open` | 자물쇠 '딸깍'(`lock_02`) → 뚜껑 삐걱(`creak1`) → 반짝임 | 0.73 | −20 / −20.0 | −1.1 |
+| `sfx_encounter` | 강철 울림을 거꾸로(0.38초 동안 커짐) → 0.38초에 타격 징글(`HIT10`) + 무거운 금속 + 저음 '쾅' + 반짝임 | 1.67 | −16 / −16.0 | −6.2 |
+| `sfx_menu_open` / `sfx_menu_close` | 책 펼침/덮음 + 위로/아래로 작은 '슉'(`maximize_001`/`minimize_001`) | 0.26 / 0.25 | −24 / −24 | −18.3 / −7.4 |
+| `sfx_deck_add` / `sfx_deck_remove` | 카드 슬라이드(`card-slide-5`/`-6`) + 0.1초에 '똥'(플럭, 빼기는 낮게) | 0.31 / 0.30 | −25 / −25.0 | −3.0 / −5.4 |
+| `sfx_area_enter` | 점점 커지는 맑은 울림(거꾸로 재생) → 0.45초에 부드러운 마법음 + 유리 '팅' | 1.13 | −23 / −23.0 | −17.0 |
+- 발소리·글자음은 자주 나는 소리라 작게 잡았다(−30~−31). 배틀 카드 소리(`sfx_card_*`)와 덱 편집 소리(`sfx_deck_*`)는 재료를 달리해서 구분된다.
+- 측정 검사 통과(`report/analyze_log.txt`). 고음 경고는 동전·상자·카드 슬라이드 같은 녹음의 성격이다.
+
+### 재생 방법 제안 (메인 코드)
+| 소리 | 언제 | 권장 |
+|---|---|---|
+| `sfx_step_*` | 발이 땅에 닿는 애니 프레임마다(걷기 약 0.33초 간격) | 바닥 타일 종류로 잔디/돌 선택, 3개 랜덤 + pitch ±4% + 볼륨 −2~0 dB |
+| `sfx_talk_blip` | 글자가 찍힐 때 **2~3글자마다 1번**(공백·문장부호 건너뜀) | pitch ±6% 랜덤. 화자마다 기본 pitch를 바꾸면 목소리 구분(리에트 0.95, 모아 1.1, 도윈 1.2, 헬다 0.8 등) |
+| `sfx_quest_accept` / `_done` / `_report` | 게시판 수락 / 3마리째 처치 직후(승리 징글 끝난 뒤) / 길드 보고 | `_report` 바로 뒤에 `sfx_silver`(+0.8초) |
+| `sfx_silver` | 은화를 얻을 때 | 여러 번이면 120 ms 간격 최대 3번 |
+| `sfx_chest_open` | 상자 열 때 | 내용물 표시와 함께 `sfx_silver` 등 |
+| `sfx_menu_open/close` | Tab(덱 인벤토리) 열고 닫을 때 | |
+| `sfx_deck_add/remove` | 카드를 덱에 넣고 뺄 때 | 연타는 60 ms 간격 제한 |
+| `sfx_area_enter` | 지역 이름이 뜨기 시작할 때 | 파일 0.45초 지점이 이름이 또렷해지는 순간 |
+| `sfx_encounter` | 적과 닿는 순간 | 아래 전환 표 참고 |
+
+### 필드 ↔ 전투 전환 (페이드 제안)
+| 순간 | 소리 | 길이 |
+|---|---|---|
+| 적과 닿음(0 ms) | `sfx_encounter` 재생 + **필드곡 0.4초 페이드아웃**(재생 위치 저장) | 0.4 s |
+| +0.6 s(징글 '쾅'이 0.38 s → 전투 화면 전환 중) | 전투곡 `bgm_forest_battle` 시작, 0.15초 페이드인 | 0.15 s |
+| 전투 중 | `amb_forest`는 그대로 두되 −4 dB 낮춤(전투에 집중) | 1 s로 내림 |
+| 승리 | 기존대로 전투곡 0.5초 페이드아웃 → `sfx_victory` | 0.5 s |
+| 의뢰 마지막 적이었다면 | 승리 징글 끝(약 1.0 s) +0.3 s에 `sfx_quest_done` | |
+| 필드 복귀 | 징글이 끝나고 0.5초 뒤 **필드곡을 저장한 위치부터 1.5초 페이드인**, 앰비언스 원래대로 | 1.5 s |
+| 패배 | 기존대로(전투곡 0.5 s 페이드아웃 → `sfx_defeat`), 다시하기 때 필드곡 처음부터 1.0 s 페이드인 | |
+| 마을 ↔ 숲 출구 | 두 필드곡 **2.0초 크로스페이드** + `amb_forest` 2.0 s 페이드인/아웃 + `sfx_area_enter` | 2.0 s |
+| 대화창 | 배경음 그대로(덕킹 없음 — 글자음이 작아서 필요 없음) | |
+- 필드곡을 전투 뒤에 처음부터 다시 틀면 같은 도입부가 반복돼 지루하다. 그래서 **재생 위치를 저장했다가 이어서 트는 것**을 권한다(Unity `AudioSource.time`).
+- 미리듣기 ⑦ "숲 → 전투 → 복귀" 버튼이 이 표대로 이어서 들려준다.
+
+### 스펙 추가 요청 (메인, `ASSET_SPEC.md` 6절)
+- BGM: `bgm_village`, `bgm_forest_field`
+- SFX: `sfx_step_grass_01..03`, `sfx_step_stone_01..03`, `sfx_talk_blip`, `sfx_quest_accept`, `sfx_quest_done`, `sfx_quest_report`, `sfx_silver`, `sfx_chest_open`, `sfx_encounter`, `sfx_menu_open`, `sfx_menu_close`, `sfx_deck_add`, `sfx_deck_remove`, `sfx_area_enter`
+- (v2에서 만든 것도 아직 스펙에 없음: `sfx_arcane_charge`, `sfx_arcane_wave`, `sfx_shuffle`, `sfx_discard`)
+
+### 허락이 필요한 것 — CC0 대안 배경음 (받지 않음, 목록만)
+지금 들어간 두 곡은 원곡 합성이다. 전투곡처럼 CC0 녹음 곡으로 바꾸고 싶으면 아래에서 고르면 된다. 각 페이지 License 칸에서 CC0를 확인했고(2026-11-24), 길이는 받은 뒤 잰다.
+
+| 용도 | 곡 | 만든 사람 | 받을 파일 · 크기 | 메모 |
+|---|---|---|---|---|
+| 마을 | [Town Theme RPG](https://opengameart.org/content/town-theme-rpg) | cynicmusic | `TownTheme.mp3` 1.3 MB | 하프·리코더, 잔잔한 RPG 마을곡 |
+| 마을 | [Hot Springs Town](https://opengameart.org/node/155383) | Kistol | `hot_spring_town_1.ogg` 4.4 MB | 아늑·잔잔, "거의 끊김 없이 반복" |
+| 마을 | [Castle Town](https://opengameart.org/node/82991) | Will Carpenter | `Castle_Town.zip` 0.75 MB | 짧은 마을곡, 여러 번 반복용 |
+| 마을 | [Peaceful Town](https://opengameart.org/node/131208) | ARoachIFoundOnMyPillow | `peacful_town.ogg` 2.4 MB | MIDI로 만든 곡 |
+| 마을·숲 | [Fort Fairy](https://opengameart.org/node/155893) | iamoneabe | `fort_fairy_0.mp3` 5.5 MB | 몽환적인 숲 요정 마을 느낌, 반복 2번 들어 있음 |
+| 숲 | [Cathedral in the forest (ambient loop)](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) | congusbongus | `forest_2_0.ogg` 2.9 MB | 패드·벨 앰비언트 루프, 신비로움 |
+| 숲 | [Ukulele Forest (Beginning, Loop and End)](https://opengameart.org/node/123981) | StarNinjas | `forest_loop.ogg` 0.11 MB(+시작·끝) | 가볍고 밝은 숲 |
+| 숲 | [Flowerbed Fields [Loop]](https://opengameart.org/content/flowerbed-fields-loop) | Zane Little Music | `flowerbed_fields.ogg` 1.7 MB | 들판·숲 탐험 루프 |
+| 숲 | [Forest Exploration](https://opengameart.org/node/136308) | Tsorthan Grove | `forest_exploration_loop.flac` 17.5 MB | 페이지 표시는 CC0(검색 요약에는 CC-BY로 나온 적 있음 → 받기 전 다시 확인) |
+- 제외(CC0 아님): Indie Meditations(CC-BY 4.0), RPG village theme(CC-BY 4.0), Squirrel Village(CC-BY 4.0), InspectorJ "In Tranquil Spring"·"Market on the Sea"(CC-BY 3.0).
+- 추천 묶음: 마을 3곡(Town Theme RPG, Hot Springs Town, Castle Town) + 숲 3곡(Cathedral in the forest, Ukulele Forest, Flowerbed Fields)으로 합계 약 11 MB다. 받으면 전투곡 때처럼 루프 손보기, −19 LUFS 맞춤, 이음새 검사를 거쳐 비교 칸에 넣는다.
 
 ## 메인 세션이 알아야 할 바뀐 점 (합성 → CC0)
 - 파일 이름·폴더·형식은 같다. Unity는 내용이 바뀐 파일을 다시 임포트하기만 하면 된다(`.meta`는 그대로).
@@ -263,6 +343,8 @@
 - [x] 칩튠 BGM 1·2·4순위 받아서 비교 칸(B1~B4)에 넣기(2026-11-24)
 - [x] 칩튠 BGM 비교 → **사용자 결정(2026-11-24): "지금이 나은거같긴하다" → 게임 BGM은 Heartfelt Battle 유지.** 칩튠 4곡은 비교용으로 `build/cc0/`에만 남겨 둠(게임에는 안 들어감)
 - [ ] 메인: `ASSET_SPEC.md` 6절에 새 효과음 4개 추가, `sfx_arcane` 재생 시점을 타격 순간으로 변경
+- [ ] 메인: 1장 소리 20개(BGM 2 + SFX 18) 스펙 추가, 필드↔전투 전환 페이드 반영("1장" 절 표)
+- [ ] 사용자: 1장 배경음(원곡) 청취 → 유지 / CC0 대안 다운로드(약 11 MB) 결정
 - [ ] (선택) 위 제안 3개, 메인 세션 결정 후
 - [ ] 게임 크레딧에 CC0 출처 적기(선택, 메인 세션)
 - 메모: `Assets/Audio/**/*.meta`는 Unity(메인 세션 쪽)가 만든 것이다. 사운드 세션은 `.meta`를 만들거나 고치지 않았다.

@@ -40,9 +40,14 @@ namespace Cardian.EditorTools
         /// </summary>
         public static string WireAndBuild(bool clean = false)
         {
+            // 열린 씬·에셋에 저장 안 한 변경이 있으면 빌드가 "Save?" 창을 띄워 사람이 눌러야 한다 → 먼저 저장해 둔다.
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
             ConfigurePlayer();
             AsepriteImportDefaults.EnsureLayerModes(); AsepriteImportDefaults.ReimportAllArt();
             string wire = AssetWiring.Wire();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.SaveOpenScenes();
             bool ok = Build("Builds/Win64/Cardian.exe", clean);
             return (ok ? "BUILD OK | " : "BUILD FAILED | ") + wire;
         }
