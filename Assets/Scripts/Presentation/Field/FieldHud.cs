@@ -64,6 +64,10 @@ namespace Cardian
         Button _btnA, _btnB, _btnOk;
         TextMeshProUGUI _btnALabel, _btnBLabel;
         Action _onAccept;
+        // 게시판 목록(2장 06 16-2, 사용자 11-27 "곁가지 의뢰 고르는 화면"): 같은 종이 자리에 줄 목록. 줄을 누르면 그 의뢰서, 의뢰서를 닫으면 목록으로.
+        RectTransform _board;
+        readonly List<GameObject> _boardRows = new List<GameObject>();
+        Action _sheetBack;
         public bool SheetOpen => _sheet != null && _sheet.gameObject.activeSelf;
         public bool CardOpen { get; private set; }
 
@@ -497,7 +501,56 @@ namespace Cardian
             _onAccept = onAccept;
             _dim.gameObject.SetActive(true);
             _sheet.gameObject.SetActive(true);
+            if (_board != null) _board.gameObject.SetActive(false);
+            _paper.gameObject.SetActive(true);
             _paper.Place(290, 96, 380, 240);
+            AudioManager.SfxOr("sfx_menu_open", "sfx_card_pick", 0.7f);
+        }
+
+        /// <summary>게시판 한 줄: 제목 · 보수 한 줄 · 상태(받음/끝남, 비면 아직 안 받음).</summary>
+        public struct BoardRow { public string Title, Reward, State; public Action Open; }
+
+        /// <summary>게시판 목록을 연다. 줄을 누르면 row.Open(보통 OpenSheet → 닫으면 reopen으로 이 목록이 다시 뜬다).</summary>
+        public void OpenBoard(string heading, List<BoardRow> rows, Action reopen)
+        {
+            if (_board == null)
+            {
+                var img = Sliced(_sheet, "Board", "ui_paper", darkFallback: false);
+                img.raycastTarget = true;
+                _board = img.rectTransform.Place(290, 96, 380, 240);
+            }
+            foreach (var g in _boardRows) Destroy(g);
+            _boardRows.Clear();
+            var head = T(_board, heading, Ui.Big, 'k', 16, 12, 348, 14);
+            _boardRows.Add(head.gameObject);
+            var line = Ui.Image(_board, "Line", Placeholder.White(), (Color)Palette.K('t'));
+            line.rectTransform.Place(16, 32, 348, 1);
+            _boardRows.Add(line.gameObject);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                int y = 40 + 30 * i;
+                var b = Ui.Button(_board, "Row", "", () => { AudioManager.Sfx("sfx_ui_click"); r.Open?.Invoke(); }, "ui_button", Ui.Small);
+                b.GetComponent<RectTransform>().Place(16, y, 348, 26);
+                PixelSprite.Attach(b.GetComponent<Image>(), 16, y, 348, 26, sliced: true, canvasH: 20);
+                bool done = !string.IsNullOrEmpty(r.State);
+                var lab = b.transform.Find("Label");
+                if (lab != null) lab.gameObject.SetActive(false);
+                T(b.transform, r.Title, Ui.Small, done ? '5' : '7', 10, 7, 200, 12, shadow: true);               // 버튼 글자색(Ui.Button 라벨과 같음)
+                T(b.transform, done ? "[" + r.State + "]" : r.Reward, Ui.Tiny, done ? '7' : '6', 196, 8, 144, 10, TextAlignmentOptions.MidlineRight, shadow: true);
+                _boardRows.Add(b.gameObject);
+            }
+            var close = Ui.Button(_board, "Close", "닫기", () => { AudioManager.Sfx("sfx_ui_click"); _sheetBack = null; CloseSheet(); }, "ui_button", Ui.Big);
+            close.GetComponent<RectTransform>().Place(134, 204, 112, 26);
+            PixelSprite.Attach(close.GetComponent<Image>(), 134, 204, 112, 26, sliced: true, canvasH: 20);
+            var cl = close.transform.Find("Label");
+            if (cl != null) ((RectTransform)cl).Place(0, 6, 112, 14);
+            _boardRows.Add(close.gameObject);
+            _sheetBack = reopen;
+            _dim.gameObject.SetActive(true);
+            _sheet.gameObject.SetActive(true);
+            _paper.gameObject.SetActive(false);
+            _board.gameObject.SetActive(true);
             AudioManager.SfxOr("sfx_menu_open", "sfx_card_pick", 0.7f);
         }
 
@@ -518,6 +571,14 @@ namespace Cardian
 
         public void CloseSheet()
         {
+            if (_sheetBack != null && _paper.gameObject.activeSelf)
+            {
+                var back = _sheetBack; // 게시판에서 연 의뢰서: 닫으면 게시판 목록으로
+                AudioManager.SfxOr("sfx_menu_close", "sfx_card_return", 0.7f);
+                back();
+                return;
+            }
+            _sheetBack = null;
             _sheet.gameObject.SetActive(false);
             _dim.gameObject.SetActive(false);
             AudioManager.SfxOr("sfx_menu_close", "sfx_card_return", 0.7f);

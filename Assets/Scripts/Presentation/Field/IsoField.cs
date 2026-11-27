@@ -1272,6 +1272,7 @@ namespace Cardian
             if (_home) { AudioManager.Music(GameAssets.Instance.Audio("bgm_home") != null ? "bgm_home" : "bgm_village", 0.30f); AudioManager.Ambience(null); }
             else if (_indoor) { AudioManager.Music(GameAssets.Instance.Audio("bgm_guild") != null ? "bgm_guild" : "bgm_village", 0.30f); AudioManager.Ambience(null); }
             else if (MapName == "mornhill") { AudioManager.Music("bgm_village", 0.40f); AudioManager.Ambience(null); }
+            else if (MapName == "old_colonnade" && GameAssets.Instance.Audio("bgm_ruin_field") != null) { AudioManager.Music("bgm_ruin_field", 0.40f); AudioManager.Ambience("amb_forest", 0.20f); } // 옛 회랑(유적)
             else { AudioManager.Music("bgm_forest_field", 0.40f); AudioManager.Ambience("amb_forest", 0.30f); }
         }
 
@@ -1383,6 +1384,8 @@ namespace Cardian
                 if (_debugMenu == "pause") _menus.OpenPause($"자동 저장됨 · {ChapterName}", _fog);
                 else if (_debugMenu == "items" || _debugMenu == "bag") OpenDeck(null, DeckInventory.TabBag);
                 else if (_debugMenu == "equip") OpenDeck(null, DeckInventory.TabEquip);
+                else if (_debugMenu == "board") UseBoard2();           // 2장 게시판 목록
+                else if (_debugMenu == "boardsheet") { UseBoard2(); OpenBoardRowDebug(1); } // 목록에서 둘째 줄(첫 작은 의뢰)을 누른 것처럼
                 else if (_debugMenu == "settings") _menus.OpenSettings();
                 else if (_debugMenu == "newgame") _menus.DebugNewGameConfirm();
                 else if (_debugMenu == "continue") { _debugMenu = null; GameRoot.Instance.ResumeGame(); return; }  // 타이틀에서 [이어 하기]를 누른 것처럼
@@ -1750,11 +1753,38 @@ namespace Cardian
             for (int i = 1; i <= 15; i++) if (StoryDb.Get("ch2_office_" + i) != null) ids.Add("ch2_office_" + i);
             if (ids.Count > 0) yield return TalkCo(ids.ToArray());
             Ch2.StartChapter(State);
+            // 룬 각인 카드를 받는 순간(사용자 11-27 "룬 효과"): 리에트 머리 위에 카드 획득(fx_card_get) + 룬이 새겨지는 빛(fx_rune)
             AudioManager.SfxOr("sfx_card_get", "sfx_victory", 0.8f);
+            var card = HeroFx("fx_card_get", "appear", new Vector2(0, 44), 6, "loop");
+            yield return new WaitForSeconds(0.35f);
+            AudioManager.SfxOr("sfx_rune", "sfx_card_place", 0.7f);
+            HeroFx("fx_rune", "play", new Vector2(0, 44), 7, null);
             Note("ch2_note_rune", "카드를 받았다: 룬 각인", BannerKind.Item);
+            yield return new WaitForSeconds(1.3f);
+            if (card != null) Destroy(card);
             RefreshHud();
             GameRoot.Instance.Save();
             _busy = false;
+        }
+
+        /// <summary>리에트 위(dy px)에 이펙트 한 번(끝나면 지움). then = 끝난 뒤 이어서 돌 태그(있으면 지우지 않고 남김 → 부른 쪽이 Destroy).</summary>
+        GameObject HeroFx(string name, string tag, Vector2 dyPx, int orderAdd, string then)
+        {
+            var set = GameAssets.Instance.Anim(name);
+            if (set == null || _heroSr == null) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(_world, false); // 지도 좌표(Put과 같은 기준): 리에트가 선 칸 + 높이 + dy
+            int gh = Mathf.Max(0, GroundHeight(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y)));
+            go.transform.localPosition = Px(ToScreen(_pos.x, _pos.y) + new Vector2(0, gh * 8) + dyPx);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = _heroSr.sortingOrder + orderAdd;
+            var anim = go.AddComponent<SpriteAnimator>();
+            anim.SetSet(set);
+            if (set.Get(tag) == null) tag = set.clips.Count > 0 ? set.clips[0].tag : null;
+            if (tag == null) { Destroy(go); return null; }
+            if (then != null && set.Get(then) != null) anim.Play(tag, loop: false, next: then);
+            else anim.Play(tag, loop: false, onDone: () => { if (go != null) Destroy(go); });
+            return go;
         }
 
         IEnumerator AfterCh1Card()
@@ -1915,33 +1945,75 @@ namespace Cardian
         {
             var st = Ch2.StepOf(State);
             if (!State.Has(Ch2.Day2)) { _dlg.Play(new[] { "ch2_look_board" }, null, null, TalkAuto); return; }
-            var sides = Ch2.BoardSides(State);
-            if (State.Has(Ch2.SheetSeen) && sides.Count > 0)
+            if (Ch2.SideActive(State, Ch2.Vine) && State.Has(Ch2.Met(Ch2.Vine)))
             {
-                var lines = new List<string>();
-                foreach (var q in sides) for (int i = 1; i <= 3; i++) if (StoryDb.Get($"{q}_sheet_{i}") != null) lines.Add($"{q}_sheet_{i}");
-                _dlg.Play(lines, () =>
+                // 덩굴 투석 고블린 퇴치 보고는 게시판에서(06 의뢰표: 의뢰처 = 게시판)
+                _dlg.Play(new[] { "sq2_vine_done_1", "sq2_vine_done_2" }, () =>
                 {
-                    foreach (var q in sides) Ch2.TakeSide(State, q);
-                    AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.6f);
-                    Note("sq2_note_accept", "곁가지 의뢰를 맡았다", BannerKind.Accept);
+                    string note = Ch2.SideReward(State, Ch2.Vine);
+                    if (note != null) { AudioManager.SfxOr("sfx_side_done", "sfx_victory", 0.6f); Note(note, "보상을 받았다", BannerKind.Reward); }
                     RefreshHud();
                     GameRoot.Instance.Save();
                 }, null, TalkAuto);
                 return;
             }
+            OpenBoard2();
+        }
+
+        List<FieldHud.BoardRow> _boardRowsDebug;
+        void OpenBoardRowDebug(int i) { if (_boardRowsDebug != null && i < _boardRowsDebug.Count) _boardRowsDebug[i].Open?.Invoke(); }
+
+        /// <summary>2일째 게시판 목록: 본 의뢰서 + 작은 의뢰 4장. 줄을 누르면 그 의뢰서([수락] = 맡기), 의뢰서를 닫으면 목록으로.</summary>
+        void OpenBoard2()
+        {
+            var rows = new List<FieldHud.BoardRow>();
+            var st = Ch2.StepOf(State);
             var quest = State.Quest ?? Ch2.Woodcutter();
-            string[] body = { StoryDb.Text("ch2_sheet_1"), StoryDb.Text("ch2_sheet_2"), StoryDb.Text("ch2_sheet_3") };
-            bool taken = st != Ch2.Step.Board;
-            _hud.OpenSheet("돌다리 너머", quest.Title, body, $"보수: 은화 {Ch2.Reward}닢", "모른힐 지부 · 모아", taken || State.Has(Ch2.SheetSeen), () =>
+            bool mainTaken = st != Ch2.Step.Board;
+            rows.Add(new FieldHud.BoardRow
             {
-                if (!State.Flags.Add(Ch2.SheetSeen)) return;
-                _hud.Stamp();
-                AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
-                Note("ch2_goal_board_moa", "모아에게 의뢰서를 내밀자", BannerKind.Progress);
-                RefreshHud();
-                GameRoot.Instance.Save();
+                Title = quest.Title, Reward = $"은화 {Ch2.Reward}닢",
+                State = mainTaken ? "받음" : State.Has(Ch2.SheetSeen) ? "모아에게" : null,
+                Open = () =>
+                {
+                    string[] body = { StoryDb.Text("ch2_sheet_1"), StoryDb.Text("ch2_sheet_2"), StoryDb.Text("ch2_sheet_3") };
+                    _hud.OpenSheet("돌다리 너머", quest.Title, body, $"보수: 은화 {Ch2.Reward}닢", "모른힐 지부 · 모아", mainTaken || State.Has(Ch2.SheetSeen), () =>
+                    {
+                        if (!State.Flags.Add(Ch2.SheetSeen)) return;
+                        _hud.Stamp();
+                        AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
+                        Note("ch2_goal_board_moa", "모아에게 의뢰서를 내밀자", BannerKind.Progress);
+                        RefreshHud();
+                        GameRoot.Instance.Save();
+                    });
+                }
             });
+            foreach (var q in new[] { Ch2.Vine, Ch2.Sheep, Ch2.Cellar, Ch2.Mill })
+            {
+                string id = q;
+                bool on = State.Has(Ch2.On(id)), done = State.Has(Ch2.Done(id));
+                string reward = StoryDb.Text(id + "_sheet_3", "").Replace("보수: ", "");
+                rows.Add(new FieldHud.BoardRow
+                {
+                    Title = StoryDb.Text(id + "_title", id), Reward = reward,
+                    State = done ? "끝남" : on ? "받음" : null,
+                    Open = () =>
+                    {
+                        string[] body = { StoryDb.Text(id + "_sheet_1", ""), StoryDb.Text(id + "_sheet_2", "") };
+                        _hud.OpenSheet("작은 의뢰", StoryDb.Text(id + "_title", id), body, StoryDb.Text(id + "_sheet_3", ""), "모른힐 지부 게시판", on || done, () =>
+                        {
+                            if (!Ch2.TakeSide(State, id)) return;
+                            _hud.Stamp();
+                            AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
+                            Note("sq2_note_accept", "곁가지 의뢰를 맡았다", BannerKind.Accept);
+                            RefreshHud();
+                            GameRoot.Instance.Save();
+                        });
+                    }
+                });
+            }
+            _boardRowsDebug = rows;
+            _hud.OpenBoard("게시판", rows, OpenBoard2);
         }
 
         /// <summary>캡처용(-cdAskAuto): [수락]을 누른 것처럼.</summary>
@@ -2174,7 +2246,7 @@ namespace Cardian
             var file = Resources.Load<TextAsset>("Maps/" + map + "_objects");
             var mf = file != null ? JsonUtility.FromJson<MapFile>(file.text) : null;
             if (mf != null && mf.objects != null) foreach (var o in mf.objects) if (o.kind == "exit") list.Add(o);
-            return ExitCache[map] = list;
+            return ExitCache[map] = list; // 조건(when)은 NextMapToward에서 지금 상태로 거른다(캐시는 상태와 무관하게)
         }
 
         /// <summary>이 지도에서 target 지도로 가려면 먼저 가야 하는 옆 지도(출구로 이어진 지도들을 넓이 우선으로). 길이 없으면 null.</summary>
@@ -2191,7 +2263,7 @@ namespace Cardian
                     while (from[m] != null && from[m] != MapName) m = from[m];
                     return m;
                 }
-                foreach (var e in ExitsOf(m)) if (!string.IsNullOrEmpty(e.to) && !from.ContainsKey(e.to)) { from[e.to] = m; q.Enqueue(e.to); }
+                foreach (var e in ExitsOf(m)) if (!string.IsNullOrEmpty(e.to) && When(e.when, State) && !from.ContainsKey(e.to)) { from[e.to] = m; q.Enqueue(e.to); }
             }
             return null;
         }

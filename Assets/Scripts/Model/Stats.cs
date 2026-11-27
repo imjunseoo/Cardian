@@ -102,6 +102,9 @@ namespace Cardian
         /// <summary>1장 의뢰의 목격 지점 순서(1~3). 0 = 의뢰와 무관한 외톨이.</summary>
         public readonly int Sight;
 
+        /// <summary>전투 배경 그림 이름(Environment/*.aseprite, 레이어 sky·far·mid·ground·front). 기본 = 숲.</summary>
+        public string Bg = "forest_bg";
+
         public EncounterDef(string id, int sight, params EnemyDef[] foes) { Id = id; Sight = sight; Foes = foes; }
         public string Title
         {
@@ -124,10 +127,10 @@ namespace Cardian
         public static readonly EncounterDef Trace1 = new EncounterDef("ch2_fight_trace1", 0, Enemies.MossGoblin, Enemies.MossGoblin);
         public static readonly EncounterDef Trace2 = new EncounterDef("ch2_fight_trace2", 0, Enemies.MossGoblin, Enemies.SlingGoblin);
         public static readonly EncounterDef Vine = new EncounterDef("ch2_fight_vine", 0, Enemies.SlingGoblin, Enemies.MossGoblinSmall, Enemies.SlingGoblin);
-        public static readonly EncounterDef Cellar = new EncounterDef("ch2_fight_cellar", 0, Enemies.GearRat, Enemies.GearRat, Enemies.GearRat);
+        public static readonly EncounterDef Cellar = new EncounterDef("ch2_fight_cellar", 0, Enemies.GearRat, Enemies.GearRat, Enemies.GearRat) { Bg = "cellar_bg" };
         public static readonly EncounterDef StanderFight = new EncounterDef("ch2_fight_stander", 0, Enemies.Stander);
-        public static readonly EncounterDef Colonnade = new EncounterDef("ch2_fight_colonnade", 0, Enemies.MossGoblin, Enemies.SlingGoblin, Enemies.MossGoblin);
-        public static readonly EncounterDef Boss = new EncounterDef("ch2_boss_rusttooth", 0, Enemies.RustTooth, Enemies.MossGoblin);
+        public static readonly EncounterDef Colonnade = new EncounterDef("ch2_fight_colonnade", 0, Enemies.MossGoblin, Enemies.SlingGoblin, Enemies.MossGoblin) { Bg = "colonnade_bg" };
+        public static readonly EncounterDef Boss = new EncounterDef("ch2_boss_rusttooth", 0, Enemies.RustTooth, Enemies.MossGoblin) { Bg = "colonnade_bg" };
         public static readonly EncounterDef[] All = { Lone, Sight1, Sight2, Sight3, Trace1, Trace2, Vine, Cellar, StanderFight, Colonnade, Boss };
 
         public static EncounterDef Get(string id)

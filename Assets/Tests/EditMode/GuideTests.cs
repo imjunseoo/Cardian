@@ -19,11 +19,11 @@ namespace Cardian.Tests
         {
             var s = new GameState();
             Assert.AreEqual(Ch1.TrackMain, Ch1.Tracked(s));
-            Expect(s, "mornhill", "npc", "moa");               // 출근: 먼저 모아
+            Expect(s, "guild_hall", "npc", "moa");              // 출근: 먼저 모아
             Ch1.TalkTo("moa", s);
-            Expect(s, "mornhill", "board", null);              // 게시판에서 수락
+            Expect(s, "guild_hall", "board", null);             // 게시판에서 수락
             s.Quest.Accept();
-            Expect(s, "mornhill", "npc", "moa");               // 접수 도장
+            Expect(s, "guild_hall", "npc", "moa");              // 접수 도장
             Ch1.TalkTo("moa", s);
             Expect(s, "mornhill", "npc", "dowin");             // 수습을 숲 문으로
             Ch1.TalkTo("dowin", s);
@@ -32,7 +32,7 @@ namespace Cardian.Tests
             Expect(s, "start_forest", "foe", "ch1_sight_2");
             s.Win(Encounters.Sight2.Foes, 40, new Rng(1), null, true);
             s.Win(Encounters.Sight3.Foes, 40, new Rng(1), null, true);
-            Expect(s, "mornhill", "npc", "moa");               // 보고
+            Expect(s, "guild_hall", "npc", "moa");              // 보고
             s.ReportQuest();
             Assert.IsNull(Ch1.CurrentWaypoint(s));
             Assert.IsNull(Ch1.Tracked(s));

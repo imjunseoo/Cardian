@@ -95,7 +95,7 @@ namespace Cardian
             else if (d.Use == UseEffect.Throw)
             {
                 var view = View(foe);
-                AudioManager.SfxOr("sfx_stone_hit", "sfx_hit_enemy", 0.8f);
+                AudioManager.SfxOr("sfx_sling_hit", "sfx_hit_enemy", 0.8f); // 되돌린 돌이 던진 놈을 맞힘
                 view.Play("hurt", next: _m.Foes[foe].Alive ? "stance" : null);
                 view.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
                 _ui.Float(view.Feet, v.ToString(), FloatKind.EnemyDamage);
@@ -152,7 +152,9 @@ namespace Cardian
 
             // 1-1 Encounter
             Signal(Phase.Encounter);
-            AudioManager.Music("bgm_forest_battle");
+            bool bossFight = false;
+            foreach (var f in _m.Foes) bossFight |= f.Def.Habit == EnemyHabit.Boss;
+            AudioManager.Music(bossFight && GameAssets.Instance.Audio("bgm_boss") != null ? "bgm_boss" : "bgm_forest_battle"); // 우두머리 싸움은 보스 곡
             AudioManager.Ambience("amb_forest");
             _ui.SetPlanEnabled(false);
             Hero.SetX(-24);
@@ -453,12 +455,42 @@ namespace Cardian
         /// <summary>여러 마리 가운데 한 마리가 쓰러짐(마지막 한 마리는 Victory가 맡는다).</summary>
         IEnumerator FoeDown(FighterView v)
         {
+            if (IsBoss(v)) { yield return BossDown(v); yield break; }
             v.Play("death");
             AudioManager.SfxOr("sfx_foe_down", "sfx_ui_click", 0.8f); // 마지막이 아닌 적이 쓰러질 때(SOUND_LOG)
             yield return Ms(630);
             _w.Fx("fx_death", v.Feet + new Vector2(0, 12), 70, "play", false, Palette.Moss, 32);
             yield return Ms(60);
             _w.SetVisible(v, false);
+        }
+
+        bool IsBoss(FighterView v)
+        {
+            int i = System.Array.IndexOf(_w.Foes, v);
+            return i >= 0 && i < _m.Foes.Count && _m.Foes[i].Def.Habit == EnemyHabit.Boss;
+        }
+
+        /// <summary>
+        /// 우두머리 쓰러짐(사용자 11-27 "보스 쓰러짐 효과"): 월드가 느려지고(0.3) 화면이 흔들리며, 쓰러지는 몸 위로 fx_death가
+        /// 시간차를 두고 두 번(위쪽 작은 것 → 발치 큰 것) 터진 뒤 원래 빠르기로.
+        /// </summary>
+        IEnumerator BossDown(FighterView v)
+        {
+            ClearBossFx();
+            v.Play("death");
+            AudioManager.SfxOr("sfx_boss_down", "sfx_foe_down", 0.9f);
+            _ui.Shake(4, 420, +1);
+            yield return SlowTo(0.3f, 0.12f);
+            yield return Ms(260);
+            _w.Fx("fx_death", v.Feet + new Vector2(-6, 30), 70, "play", false, Palette.Moss, 32);
+            yield return Ms(220);
+            _w.Fx("fx_death", v.Feet + new Vector2(8, 10), 71, "play", true, Palette.Moss, 32);
+            _ui.Shake(3, 300, +1);
+            yield return Ms(400);
+            yield return SlowTo(1f, 0.25f);
+            yield return Ms(350); // 느린 동안 덜 끝난 death 동작이 마저 끝나도록
+            _w.SetVisible(v, false);
+            yield return Ms(200);
         }
 
         // ───────────────────────── 1-5 ~ 1-11 적 공격 · 패링 경합 · 반격 ─────────────────────────
@@ -507,7 +539,7 @@ namespace Cardian
                 _ui.Banner(Tx("ch2_boss_call", "녹슨 이빨이 톱니를 갈며 운다!"), 'm', 1.0f);
                 v.Play("call", next: "stance");
                 _w.Fx("fx_boss_bite", Jaw(v, "call"), 70, "intro", false, Palette.Gold, 48);
-                AudioManager.SfxOr("sfx_boss_call", "sfx_enemy_attack", 0.9f);
+                AudioManager.SfxOr("sfx_boss_roar", "sfx_enemy_attack", 0.9f); // 울부짖어 졸개를 부름
                 _ui.Shake(3, 250);
                 yield return Ms(900);
             }
@@ -545,6 +577,11 @@ namespace Cardian
                     AudioManager.SfxOr("sfx_boss_wind", "sfx_card_place", 0.8f);
                     _ui.Shake(1, 200);
                     yield return Ms(900);
+                }
+                else if (f.Move == FoeMove.Idle && f.Def.Habit == EnemyHabit.IdleFirst)
+                {
+                    _ui.Banner(Tx("ch2_stander_idle", "서 있는 놈은 꿈쩍도 하지 않는다."), '7', 0.9f); // 첫 턴: 치지 않음
+                    yield return Ms(700);
                 }
                 else if (f.Move == FoeMove.Jammed)
                 {
@@ -767,7 +804,7 @@ namespace Cardian
 
             if (!r.Parried)
             {
-                if (boss) { _w.Fx(bite ? "fx_boss_chomp" : "fx_boss_bite", bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(bite ? 5 : 4, bite ? 260 : 200, -1); }
+                if (boss) { _w.Fx(bite ? "fx_boss_chomp" : "fx_boss_bite", bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(bite ? 5 : 4, bite ? 260 : 200, -1); AudioManager.SfxOr("sfx_boss_bite", "sfx_hit_player", 0.9f); }
                 yield return HeroHurt(r);
                 yield return EnemyReturn();
                 _ui.RevealTarget(r.Slot, false);
@@ -886,7 +923,7 @@ namespace Cardian
                 _ui.HideClash();
                 _m.FinishClash();
                 Enemy.Play(r.Bite ? "attack_big" : "attack");
-                if (boss) { _w.Fx(r.Bite ? "fx_boss_chomp" : "fx_boss_bite", r.Bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(r.Bite ? 5 : 4, r.Bite ? 260 : 200, -1); }
+                if (boss) { _w.Fx(r.Bite ? "fx_boss_chomp" : "fx_boss_bite", r.Bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(r.Bite ? 5 : 4, r.Bite ? 260 : 200, -1); AudioManager.SfxOr("sfx_boss_bite", "sfx_hit_player", 0.9f); }
                 yield return HeroHurt(_m.LastEnemyAttack);
                 if (!_m.IsOver)
                 {
@@ -979,11 +1016,15 @@ namespace Cardian
         IEnumerator Victory()
         {
             Signal(Phase.Victory);
-            Enemy.Play("death");
-            yield return Ms(630);
-            _w.Fx("fx_death", E(0, 12), 70, "play", false, Palette.Moss, 32);
-            yield return Ms(60);
-            _w.SetVisible(Enemy, false);
+            if (IsBoss(Enemy)) yield return BossDown(Enemy);
+            else
+            {
+                Enemy.Play("death");
+                yield return Ms(630);
+                _w.Fx("fx_death", E(0, 12), 70, "play", false, Palette.Moss, 32);
+                yield return Ms(60);
+                _w.SetVisible(Enemy, false);
+            }
             yield return Ms(620);
             Hero.Play("victory", next: "idle");
             _ui.Portrait("smile");

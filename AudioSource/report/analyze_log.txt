@@ -1,3 +1,11 @@
+C:\Users\imjun\Cardian\AudioSource\nb\measure.py:77: UserWarning: nperseg=4096 is greater than signal length max(len(x), len(y)) = 1909, using nperseg = 1909
+  f, p = signal.welch(m, SR, nperseg=4096)
+C:\Users\imjun\Cardian\AudioSource\nb\measure.py:77: UserWarning: nperseg=4096 is greater than signal length max(len(x), len(y)) = 2414, using nperseg = 2414
+  f, p = signal.welch(m, SR, nperseg=4096)
+C:\Users\imjun\Cardian\AudioSource\nb\measure.py:77: UserWarning: nperseg=4096 is greater than signal length max(len(x), len(y)) = 3799, using nperseg = 3799
+  f, p = signal.welch(m, SR, nperseg=4096)
+C:\Users\imjun\Cardian\AudioSource\nb\measure.py:77: UserWarning: nperseg=4096 is greater than signal length max(len(x), len(y)) = 2528, using nperseg = 2528
+  f, p = signal.welch(m, SR, nperseg=4096)
 name                          dur ch     TP  LUFS-I  LUFS-M   2-5k  5-10k   >10k   cent
 amb_forest                  44.74  2   -5.6   -24.1   -15.7   -5.5  -15.6  -49.5   1639
    seam ch0: step 0.00199 (p99.9 0.09164, ratio 0.02) HF@seam vs median -7.2 dB, vs p95 -21.2 dB
@@ -31,7 +39,9 @@ sfx_arcane_charge            0.44  1  -10.5   -20.1   -20.0   -2.0   -7.9  -25.9
 sfx_arcane_wave              1.17  1   -6.2   -20.5   -18.5   -5.3   -4.4  -12.2   4679
 sfx_area_enter               1.13  1  -17.0   -24.2   -23.0   -0.9  -20.8  -35.6   3109
 sfx_boss_bite                1.37  1   -6.2   -17.3   -15.0   -5.1   -6.6  -18.9   2897
+sfx_boss_down                3.35  1   -5.7   -17.4   -15.0  -11.4  -18.0  -39.2    581
 sfx_boss_roar                1.58  1   -5.8   -17.5   -15.0  -20.3  -34.9  -48.8    240
+sfx_boss_wind                1.45  1  -11.5   -23.8   -20.0   -8.0  -15.2  -48.8   1268
 sfx_buff                     1.43  1  -15.8   -23.9   -21.0   -2.8  -13.6  -52.6   2591
 sfx_buy                      0.46  1  -11.5   -21.0   -21.0   -0.6  -11.9  -50.3   2735
 sfx_buy_fail                 0.38  1  -10.1   -23.0   -23.0   -8.0  -13.0  -39.6   1776
@@ -55,6 +65,7 @@ sfx_counter                  1.36  1   -3.4   -16.1   -13.5  -13.4   -6.7  -13.6
 sfx_deck_add                 0.31  1   -3.0   -25.0   -25.0   -9.0  -12.1  -36.9   1155
 sfx_deck_remove              0.30  1   -5.4   -25.0   -25.0   -8.4  -11.3  -33.1   1372
 sfx_defeat                   0.98  1  -11.8   -18.9   -18.0  -21.2  -33.1  -52.1    394
+sfx_deflect                  0.39  1   -5.5   -18.0   -18.0  -10.4   -1.4   -7.7   8273
 sfx_discard                  0.47  1   -4.5   -25.0   -25.0   -5.0   -8.0  -32.4   2330
 sfx_door                     1.12  1   -7.3   -24.4   -22.0   -8.4  -12.6  -43.1   1266
 sfx_draw                     0.17  1   -7.3   -27.0   -27.0  -15.7  -16.2  -43.2    415
@@ -73,6 +84,7 @@ sfx_hit_enemy_02             0.66  1   -8.7   -21.5   -19.0  -13.7  -27.6  -37.1
 sfx_hit_enemy_03             0.82  1   -7.2   -21.7   -19.0  -21.7  -27.8  -38.4    152
 sfx_hit_player_01            0.85  1   -8.1   -21.0   -18.5  -29.5  -35.9  -54.7    107
 sfx_hit_player_02            0.85  1   -6.0   -22.6   -18.5  -27.0  -33.7  -51.3    138
+sfx_key_miss                 0.25  1   -1.4   -21.0   -21.0   -9.1  -15.4  -48.2    892
 sfx_menu_close               0.25  1   -7.4   -24.0   -24.0   -5.2  -14.4  -48.8   1607
 sfx_menu_move                0.04  1   -7.2   -29.0   -29.0   -6.7  -22.8  -40.5   1179
 sfx_menu_open                0.26  1  -18.3   -24.1   -24.1   -0.3  -18.4  -42.9   3621
@@ -95,6 +107,8 @@ sfx_slash_03                 0.76  1   -5.8   -22.3   -20.5   -7.2   -2.4   -6.4
 sfx_sleep                    2.34  1  -15.0   -24.6   -21.0  -16.5  -19.4  -38.9   1076
 sfx_sling_hit                0.51  1   -1.1   -22.9   -20.3   -7.9  -18.8  -33.1    803
 sfx_sling_throw              0.61  1   -3.5   -22.6   -22.0  -20.9  -26.6  -34.9    680
+sfx_slow_in                  1.16  1  -11.4   -21.9   -20.0   -2.7  -16.0  -68.3   1989
+sfx_stamp                    0.53  1   -2.0   -20.0   -20.0  -12.3  -18.5  -46.1    640
 sfx_step_grass_01            0.22  1   -9.3   -31.0   -31.0  -15.1  -22.0  -39.1    413
 sfx_step_grass_02            0.22  1   -8.6   -31.0   -31.0  -15.0  -21.7  -38.3    399
 sfx_step_grass_03            0.22  1   -8.9   -31.0   -31.0  -14.8  -21.2  -37.8    442
@@ -105,7 +119,10 @@ sfx_talk_blip                0.06  1  -13.3   -30.0   -30.0  -16.2  -31.4  -51.4
 sfx_target                   0.11  1   -3.1   -24.0   -24.0   -6.5   -1.5  -16.5   5811
 sfx_tip                      0.23  1   -3.3   -27.0   -27.0   -2.8   -4.5  -34.2   4079
 sfx_ui_click                 0.09  1   -1.3   -29.0   -29.0   -3.5  -14.0  -36.6   2193
+sfx_ui_equip                 0.24  1   -3.8   -24.0   -24.0   -4.0  -11.6  -48.0   2063
+sfx_ui_error                 0.22  1  -11.6   -24.0   -24.0  -21.2  -25.0  -42.3    213
 sfx_ui_hover                 0.06  1   -6.7   -33.0   -33.0   -5.0  -17.8  -42.1   1675
+sfx_ui_tab                   0.18  1   -3.4   -27.0   -27.0   -2.3  -12.7  -45.8   2918
 sfx_victory                  0.94  1   -9.3   -17.7   -16.0  -21.0  -32.1  -50.8    397
 sfx_wake                     1.49  1   -6.8   -24.2   -21.0   -6.2  -15.5  -57.0   1490
 
@@ -117,6 +134,7 @@ WARNINGS (guideline: 5-10 kHz <= -18 dB, >10 kHz <= -32 dB):
   - sfx_arcane_charge: bright (5-10k -7.89 dB, >10k -25.92 dB)
   - sfx_arcane_wave: bright (5-10k -4.36 dB, >10k -12.2 dB)
   - sfx_boss_bite: bright (5-10k -6.6 dB, >10k -18.87 dB)
+  - sfx_boss_wind: bright (5-10k -15.25 dB, >10k -48.81 dB)
   - sfx_buff: bright (5-10k -13.6 dB, >10k -52.59 dB)
   - sfx_buy: bright (5-10k -11.86 dB, >10k -50.31 dB)
   - sfx_buy_fail: bright (5-10k -13.01 dB, >10k -39.65 dB)
@@ -137,11 +155,13 @@ WARNINGS (guideline: 5-10 kHz <= -18 dB, >10 kHz <= -32 dB):
   - sfx_counter: bright (5-10k -6.72 dB, >10k -13.59 dB)
   - sfx_deck_add: bright (5-10k -12.08 dB, >10k -36.85 dB)
   - sfx_deck_remove: bright (5-10k -11.26 dB, >10k -33.14 dB)
+  - sfx_deflect: bright (5-10k -1.37 dB, >10k -7.68 dB)
   - sfx_discard: bright (5-10k -7.97 dB, >10k -32.37 dB)
   - sfx_door: bright (5-10k -12.58 dB, >10k -43.08 dB)
   - sfx_draw: bright (5-10k -16.19 dB, >10k -43.22 dB)
   - sfx_encounter: bright (5-10k -18.54 dB, >10k -29.04 dB)
   - sfx_enemy_attack: bright (5-10k -2.05 dB, >10k -13.31 dB)
+  - sfx_key_miss: bright (5-10k -15.36 dB, >10k -48.23 dB)
   - sfx_menu_close: bright (5-10k -14.44 dB, >10k -48.81 dB)
   - sfx_parry: bright (5-10k -1.68 dB, >10k -6.62 dB)
   - sfx_parry_success: bright (5-10k -7.85 dB, >10k -12.34 dB)
@@ -154,8 +174,11 @@ WARNINGS (guideline: 5-10 kHz <= -18 dB, >10 kHz <= -32 dB):
   - sfx_slash_01: bright (5-10k -4.7 dB, >10k -4.4 dB)
   - sfx_slash_02: bright (5-10k -2.4 dB, >10k -8.57 dB)
   - sfx_slash_03: bright (5-10k -2.39 dB, >10k -6.37 dB)
+  - sfx_slow_in: bright (5-10k -15.99 dB, >10k -68.31 dB)
   - sfx_target: bright (5-10k -1.46 dB, >10k -16.5 dB)
   - sfx_tip: bright (5-10k -4.5 dB, >10k -34.25 dB)
   - sfx_ui_click: bright (5-10k -14.04 dB, >10k -36.64 dB)
+  - sfx_ui_equip: bright (5-10k -11.57 dB, >10k -47.96 dB)
   - sfx_ui_hover: bright (5-10k -17.75 dB, >10k -42.11 dB)
+  - sfx_ui_tab: bright (5-10k -12.7 dB, >10k -45.75 dB)
   - sfx_wake: bright (5-10k -15.47 dB, >10k -56.99 dB)

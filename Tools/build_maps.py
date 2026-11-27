@@ -351,14 +351,11 @@ def mornhill():
     m.building('iso_guild', 19, 9, 3, 2, alt='iso_house_b')
     m.rect(22, 8, 23, 13, 'd')
     m.put(24, 12, 'S')
-    m.obj('npc', 22, 11, id='moa', art='npc_moa', when='ch1')
-    m.obj('board', 22, 8, id='q_ch1_moss', art='iso_questboard', when='ch1')
-    m.obj('exit', 22, 10, to='guild_hall', toX=9, toY=5, when='ch2')                 # 2장: 길드 문 → 홀 안(06 16절)
+    m.obj('exit', 22, 10, to='guild_hall', toX=9, toY=5)            # 길드 문 → 홀 안(모아·게시판은 1장부터 홀 안, 사용자 11-27)
     m.obj('npc', 26, 22, id='guruk', art='npc_guruk', alt='npc_villager_a', when='ch2')   # 구룩 행상(광장)
     m.obj('npc', 25, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='side:sq2_sheep')   # 양치기 할멈(숲 문 옆)
 
     m.obj('look', 22, 13, id='ch1_look_crest', art='iso_signpost')
-    m.obj('look', 19, 12, id='ch1_look_helda_door', art='iso_signpost')
     # 숲 문(3×1, 가운데가 출구) · 표지판 · 도윈이 망보는 자리
     m.obj('building', 23, 3, art='iso_gate', alt='', w=3, d=1, block=False)   # 그림은 3칸, 가운데 칸으로 지나감
     m.obj('prop', 23, 3, art='', block=True)                                 # 양쪽 기둥 자리만 막음
@@ -583,7 +580,7 @@ def guild_hall():
     for x in range(3, 8):                                                  # 창구 카운터(뒤쪽 변 앞 한 줄)
         m.obj('prop', x, 1, art='home_table', alt='iso_crate')
     m.obj('npc', 5, 0, id='moa', art='npc_moa')                            # 카운터 안
-    m.obj('board', 0, 3, id='q_ch2_board', art='iso_questboard')            # 서쪽 벽 게시판
+    m.obj('board', 0, 3, id='q_board', art='iso_questboard')               # 서쪽 벽 게시판(1·2장)
     m.obj('look', 8, 0, id='ch1_look_card_rack', art='home_shelf', alt='iso_crate')
     m.obj('look', 0, 6, id='ch1_look_stove', art='home_stove', alt='iso_barrels')
     for y in (5, 6):

@@ -11119,8 +11119,12 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 1b10ab472f465544b98e419114af23bc, type: 3}
   - name: sfx_boss_bite
     clip: {fileID: 8300000, guid: 014c451ff8fd96546a04e2705e2f47de, type: 3}
+  - name: sfx_boss_down
+    clip: {fileID: 8300000, guid: f1a574a4918976347bb575632d908f8c, type: 3}
   - name: sfx_boss_roar
     clip: {fileID: 8300000, guid: d53c8b2584b3ab746adbf5fffd23785e, type: 3}
+  - name: sfx_boss_wind
+    clip: {fileID: 8300000, guid: 96055d5d1e560ec499328385cefbbd63, type: 3}
   - name: sfx_buff
     clip: {fileID: 8300000, guid: 80e377c74d1d430499e995668748e621, type: 3}
   - name: sfx_buy
@@ -11167,6 +11171,8 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 5d37fb45c536b6448a5c33048b700fe6, type: 3}
   - name: sfx_defeat
     clip: {fileID: 8300000, guid: 9c72f5f2f5c8b4048834e89b32589196, type: 3}
+  - name: sfx_deflect
+    clip: {fileID: 8300000, guid: abca4028d8713924d881d72e983c07f4, type: 3}
   - name: sfx_discard
     clip: {fileID: 8300000, guid: 7f9ca6a3edbc8744eb2cbdd346200d7f, type: 3}
   - name: sfx_door
@@ -11203,6 +11209,8 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: c656efb9f39787f48b1c9c1f6ebeab60, type: 3}
   - name: sfx_hit_player_02
     clip: {fileID: 8300000, guid: d8fa514bf3af16c45bac92f8bd7edb41, type: 3}
+  - name: sfx_key_miss
+    clip: {fileID: 8300000, guid: 7f65ca7fef2ebab4390b59e17b053224, type: 3}
   - name: sfx_menu_close
     clip: {fileID: 8300000, guid: 595b55bdba00d74488352ba7fdcbab0b, type: 3}
   - name: sfx_menu_move
@@ -11247,6 +11255,10 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 5201302408201054fa95a06c0a84263e, type: 3}
   - name: sfx_sling_throw
     clip: {fileID: 8300000, guid: 400695d038f592d4eab85731c8a1766a, type: 3}
+  - name: sfx_slow_in
+    clip: {fileID: 8300000, guid: ff014ce0c9a38294083039d11fe9d6b3, type: 3}
+  - name: sfx_stamp
+    clip: {fileID: 8300000, guid: 2af9ec3f31f53a54780d548c84e9e7eb, type: 3}
   - name: sfx_step_grass_01
     clip: {fileID: 8300000, guid: d5a968d56f8cb3245a79b13e653757a2, type: 3}
   - name: sfx_step_grass_02
@@ -11267,8 +11279,14 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: f4e1054664c0414419dfa47d0987bd3f, type: 3}
   - name: sfx_ui_click
     clip: {fileID: 8300000, guid: daa24fc3be08a6f4aa87a50360b26b4a, type: 3}
+  - name: sfx_ui_equip
+    clip: {fileID: 8300000, guid: a290666888fc0454d999e15e4ac340c5, type: 3}
+  - name: sfx_ui_error
+    clip: {fileID: 8300000, guid: 8bb7e135cb30fd54b87bf031171713e2, type: 3}
   - name: sfx_ui_hover
     clip: {fileID: 8300000, guid: 9add62326e4c89149a3babb17fd6e8d3, type: 3}
+  - name: sfx_ui_tab
+    clip: {fileID: 8300000, guid: 9b1c13e9493904842be30188b8299713, type: 3}
   - name: sfx_victory
     clip: {fileID: 8300000, guid: a9ca1774132e7fb489d611317a613c42, type: 3}
   - name: sfx_wake

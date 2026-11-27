@@ -220,12 +220,12 @@ namespace Cardian
                 if (q == null) return null;
                 switch (q.Stage)
                 {
-                    case QuestStage.Offered: return s.Has(MoaMet) ? new Waypoint("mornhill", "board", null) : new Waypoint("mornhill", "npc", "moa");
+                    case QuestStage.Offered: return s.Has(MoaMet) ? new Waypoint("guild_hall", "board", null) : new Waypoint("guild_hall", "npc", "moa");
                     case QuestStage.Active:
-                        if (!s.Has(MoaStamped)) return new Waypoint("mornhill", "npc", "moa");
+                        if (!s.Has(MoaStamped)) return new Waypoint("guild_hall", "npc", "moa");
                         if (!s.Has(DowinSent)) return new Waypoint("mornhill", "npc", "dowin");
                         return new Waypoint("start_forest", "foe", "ch1_sight_" + (q.Count + 1));
-                    case QuestStage.Done: return new Waypoint("mornhill", "npc", "moa");
+                    case QuestStage.Done: return new Waypoint("guild_hall", "npc", "moa");
                     default: return null;
                 }
             }

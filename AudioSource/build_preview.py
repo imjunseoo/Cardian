@@ -191,6 +191,10 @@ progress{width:100%;height:6px;accent-color:var(--mint)}
       1장 끝: 헬다가 걸어 나오는 발소리 → 장 끝 카드. / 무리 전투: 지목 → 베기 → 한 마리 쓰러짐 ×2 → 반격 → 승리. /
       2장: 옛 회랑 곡 + 투석 던지기·맞음 → 새 카드 → 룬 각인 → 보스 등장(회랑 곡 페이드아웃 → 보스 곡) → 큰 공격.</p>
       <div class="row"><button data-seq="title">타이틀·메뉴</button><button data-seq="ch1end">1장 끝</button><button data-seq="group">무리 전투</button><button data-seq="ch2">2장 회랑·보스</button></div></div>
+    <div class="test"><b>⑩ 보스 2막·의뢰·가방 (신규 2026-11-27)</b><p>보스: 보스 곡 + 턱 톱니 감기(예고) → 큰 물기 → 패링 /
+      투석 던지기 → 슬로 진입 → 칼로 쳐냄 / 경합 키 2번 → 틀린 키 / 보스 쓰러짐(보스 곡 1.5초 페이드아웃, 월드 슬로). /
+      의뢰·가방: 대화 → '접수' 도장 → 탭 넘기기 ×3 → 장비 착용 → 할 수 없는 행동 → 탭.</p>
+      <div class="row"><button data-seq="boss2">보스 2막</button><button data-seq="guildbag">의뢰·가방</button></div></div>
   </div>
 
   <h2>CC0 비교 <span>게임 = 지금 Assets에 들어간 것(CC0 가공) · 합성 = 이전 우리 합성 · B = CC0 후보 원음(같은 크기로 맞춤, 효과음은 모노) · 고음 = 5–10 kHz 에너지 비율(낮을수록 부드러움, 귀 피로 기준 −18 dB 이하)</span></h2>
@@ -511,6 +515,20 @@ const SEQ = {
     later(10500, () => fadeOutEl(r, 600));
     later(11600, () => { boss = loopFade("bgm_boss", 200); });
     run([[13500, "sfx_boss_bite", 0, 1], [13700, pick(HITP)], [15500, "sfx_boss_bite", 0, 1], [15700, "sfx_parry", 0, 1]]);
+  },
+  boss2: () => {
+    let boss = null;
+    later(0, () => { boss = loopFade("bgm_boss", 300); });
+    run([[800, "sfx_boss_wind", 0, 1], [2600, "sfx_boss_bite", 0, 1], [2800, "sfx_parry", 0, 1],
+         [4200, "sfx_sling_throw", 0, 1], [4560, "sfx_slow_in", 0, 1], [5200, "sfx_deflect", 0, 1],
+         [6400, "sfx_clash_key_1", 0, 1], [6750, "sfx_clash_key_2", 0, 1], [7100, "sfx_key_miss", 0, 1],
+         [8400, "sfx_boss_down", 0, 1]]);
+    later(8400, () => fadeOutEl(boss, 1500));
+  },
+  guildbag: () => {
+    later(0, () => loopFade("bgm_village", 600));
+    run([...talk(600, 20), [2600, "sfx_stamp", 0, 1], [3600, "sfx_ui_tab", 0, 1], [4100, "sfx_ui_tab", 0, 1], [4600, "sfx_ui_tab", 0, 1],
+         [5400, "sfx_ui_equip", 0, 1], [6300, "sfx_ui_error", 0, 1], [7100, "sfx_ui_tab", 0, 1]]);
   },
   dream: () => {   // new game: dream -> wake in bed -> home -> out the door to Mornhill
     let dream = null, home = null;

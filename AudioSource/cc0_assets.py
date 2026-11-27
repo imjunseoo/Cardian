@@ -351,6 +351,59 @@ add("sfx_rune", [L("artisticdude", "inventory/metal-ringing.wav", rev=True, tail
     "0.24~0.39초 새김 줄을 긋는 '스륵' + 낮게 울리는 마법 공명. fx_rune과 같은 순간(buff 애니 80 ms)에 재생, sfx_buff와 구분",
     target=-20.0, verb=(1.0, 0.2))
 
+# ---------------------------------------------------------------- ch2 boss · deflect · ui (2026-11-27)
+_WIND = ((0.10, 0.85), (0.30, 0.90), (0.47, 0.96), (0.61, 1.02), (0.73, 1.08))
+add("sfx_boss_wind",
+    [L("rubberduck", "lock_01.ogg", rate=_r * 1.15, peak_at=_t, maxdur=0.1, db=-4.0, lpf=6000.0) for _t, _r in _WIND]
+    + [L("rubberduck", "lock_03.ogg", rate=_r, peak_at=_t + 0.06, maxdur=0.14, lpf=6000.0) for _t, _r in _WIND]
+    + [L("kenney_rpg", "creak3.ogg", rate=0.8, at=0.05, db=-8.0), L("kenney_rpg", "creak1.ogg", rate=0.9, at=0.38, db=-10.0, maxdur=0.5),
+       L("vehicle", "sword-thermos-scrape-02.wav", rate=0.7, at=0.08, maxdur=0.75, hpf=900.0, db=-16.0),
+       L("kenney_rpg", "metalPot3.ogg", rate=0.6, peak_at=0.86, maxdur=0.5, db=-10.0)],
+    "보스 턱 톱니 감기(신규): '끼-릭' 톱니 걸림 5번이 점점 빨라지고 높아짐 + 녹슨 축 삐걱 + 쇠 긁힘, 끝에 무거운 쇠가 '덜컥' 걸림. "
+    "다음 턴 큰 물기 예고 때 1번 재생(약 1초)", target=-20.0, verb=(0.5, 0.12))
+add("sfx_boss_down",
+    [ring("impactMetal_heavy_001.ogg", rate=0.7), boom(2, db=-1.0, rate=0.85),
+     L("rubberduck", "creature_die_01.ogg", rate=0.85, db=-5.0),
+     ring("impactPlate_heavy_000.ogg", rate=0.6, at=0.14, db=-2.0),
+     L("vehicle", "sword-thermos-scrape-02.wav", rate=0.5, at=0.2, maxdur=1.1, hpf=600.0, db=-12.0),
+     L("rubberduck", "metal_01.ogg", rate=0.8, at=0.32, db=-8.0),
+     ring("impactPlate_heavy_002.ogg", rate=0.7, at=0.55, db=-3.0), boom(3, db=-6.0, rate=0.8, at=0.55),
+     L("rubberduck", "metal_02.ogg", rate=0.75, at=0.78, db=-12.0),
+     L("kenney_rpg", "metalPot3.ogg", rate=0.6, at=0.95, db=-12.0),
+     L("rubberduck", "lock_03.ogg", rate=0.7, at=1.2, db=-14.0)],
+    "보스 쓰러짐(신규): 무거운 쇠 몸통이 '쿠웅' 무너짐 + 마지막 신음 → 0.55초 바닥에 한 번 더 '쾅' → 부품이 굴러 떨어지며 "
+    "'달그락', 톱니가 '끼릭' 멈춤. 긴 잔향 꼬리(월드 슬로 동안 이어짐, 약 3초)", target=-15.0, verb=(2.0, 0.28), drive=1.1, fade_out=0.8)
+add("sfx_deflect",
+    [L("starninjas", CL.format(2), key="starninjas_clash", rate=1.15, maxdur=0.45), ring("impactGlass_light_002.ogg", db=-8.0),
+     L("rubberduck", "stones_04.ogg", db=-10.0), sparkle(1, db=-14.0, rate=1.2, maxdur=0.35)],
+    "투석 쳐냄(신규): 칼날이 돌을 '쨍' 하고 짧고 맑게 튕겨냄 + 돌 부딪힘. 경합 성공보다 짧고 가벼움(약 0.5초)",
+    target=-18.0, bright=True, verb=(0.5, 0.12), fade_out=0.12)
+add("sfx_slow_in",
+    [L("starninjas", SW.format(5), rate=0.55, rev=True, tail=0.3, lpf=4000.0), boom(2, rate=0.7, rev=True, tail=0.3, db=-6.0),
+     L("artisticdude", "inventory/metal-ringing.wav", ramp=(0.6, 0.35), at=0.26, maxdur=0.5, lpf=3000.0, db=-10.0),
+     boom(1, rate=0.6, at=0.26, db=-8.0)],
+    "슬로 진입(신규): 숨을 들이쉬듯 0.3초 '스으읍' 차오름 → 시간이 늘어지듯 낮게 내려가는 '우웅'. 돌이 날아드는 순간(슬로 시작)에 재생, 약 0.8초",
+    target=-20.0, fade_out=0.25)
+add("sfx_key_miss",
+    [ring("impactSoft_medium_000.ogg"), L("kenney_interface", "error_004.ogg", db=-4.0),
+     L("starninjas", CL.format(4), key="starninjas_clash", rate=0.7, maxdur=0.25, lpf=1500.0, db=-8.0)],
+    "경합 키 틀림(신규): 둔하게 막히는 '퉁' + 짧은 실패음 + 먹먹한 칼 소리(약 0.3초). 경합 실패(긁힘)보다 짧고 작음",
+    target=-21.0, fade_out=0.08)
+add("sfx_stamp",
+    [ring("impactWood_medium_001.ogg"), ring("impactSoft_medium_000.ogg", db=-6.0), L("kenney_rpg", "bookPlace1.ogg", db=-6.0),
+     L("kenney_rpg", "metalLatch.ogg", rate=0.7, at=0.2, db=-20.0, lpf=4000.0)],
+    "'접수' 도장(신규): 책상 위 의뢰서에 도장 '쿵' + 종이 눌림 + 도장 손잡이 '딸깍'", target=-20.0)
+add("sfx_ui_equip",
+    [L("kenney_rpg", "metalClick.ogg", peak_at=0.08, lpf=4000.0), L("vehicle", "belt-buckle-04.wav", at=0.0, db=-10.0, maxdur=0.25, lpf=3500.0),
+     L("kenney_rpg", "handleSmallLeather.ogg", db=-4.0)],
+    "장비 착용(신규): 버클·쇠고리 '찰칵' + 가죽 끈 소리", target=-24.0)
+add("sfx_ui_error",
+    [L("kenney_interface", "error_006.ogg", maxdur=0.25), L("kenney_interface", "error_001.ogg", db=-8.0)],
+    "할 수 없는 행동(신규): 낮은 '붑' 거절음 2겹(약 0.25초)", target=-24.0, fade_out=0.06)
+add("sfx_ui_tab",
+    [L("kenney_ui", "switch7.ogg", lpf=5000.0), L("kenney_rpg", "bookFlip1.ogg", peak_at=0.02, maxdur=0.15, db=-14.0, lpf=5000.0)],
+    "탭 넘기기(신규): 가벼운 스위치 '탁' + 아주 작은 종이 넘김(가방·장비·덱 탭)", target=-27.0)
+
 LOOPS = {
     "bgm_forest_battle": {"src": "heartfelt", "path": C.RAW / "oga_heartfelt_battle_loop.ogg", "target": -18.0,
                           "fold_ms": 8.0, "desc": "Heartfelt Battle(루프용, 현악·피아노·호른 판타지 전투곡) 153.6초. "

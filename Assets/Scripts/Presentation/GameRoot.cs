@@ -85,6 +85,14 @@ namespace Cardian
                     var l = StoryDb.Get(id);
                     if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch1.TipTarget(id), Do = Ch1.TipDo(id) });
                 }
+                // 2장: 처음 만난 적 소개 + 버릇, 룬·투석·우두머리 안내(Ch2.BattleTips, 글은 ch2.json)
+                var alive = new System.Collections.Generic.List<string>();
+                foreach (var f in m.Foes) if (f.Hp > 0) alive.Add(f.Def.Id);
+                foreach (var id in Ch2.BattleTips(moment, m.Turn, alive, State))
+                {
+                    var l = StoryDb.Get(id);
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch2.TipTarget(id) });
+                }
                 return pages;
             };
             DebugAutomation.Init(this);
@@ -237,9 +245,11 @@ namespace Cardian
             step("시작(집: 가구 " + State.Home.Items.Count + ")");
             if (State.Map != "mornhill") { Travel("mornhill", 24f, 12f); yield return new WaitForSeconds(1f); }
             step("마을로 나옴");
+            Travel("guild_hall", 9f, 5f); yield return new WaitForSeconds(1f); step("길드 홀"); // 모아·게시판은 홀 안(11-27)
             Field.DebugTalk("moa"); yield return new WaitUntil(idle); step("모아 첫 대화");
             Field.DebugAccept(); yield return new WaitForSeconds(0.5f); step("의뢰 수락");
             Field.DebugTalk("moa"); yield return new WaitUntil(idle); step("모아 도장");
+            Travel("mornhill", 24f, 12f); yield return new WaitForSeconds(1f);
             Field.DebugTalk("dowin"); yield return new WaitUntil(idle); step("도윈 → 숲 문 (" + Ch1.DowinAtGate(State) + ")");
             Field.DebugTalk("torben"); yield return new WaitUntil(idle); step("토르벤 곁가지(" + State.Has(Ch1.TorbenOn) + ")");
             Field.DebugTalk("mina"); yield return new WaitUntil(idle); step("미나 곁가지(" + State.Has(Ch1.MinaOn) + ")");
@@ -263,6 +273,7 @@ namespace Cardian
             Field.DebugTalk("stall"); yield return new WaitForSeconds(0.5f); yield return new WaitUntil(() => Field.ShopOpen);
             bool bought = Field.DebugShopBuy(7); Field.DebugShopClose(); yield return new WaitUntil(idle);
             step("노점에서 화분 사기(" + bought + ", 화분 " + State.Home.Stock("home_plant") + ")");
+            Travel("guild_hall", 9f, 5f); yield return new WaitForSeconds(1f);
             Field.DebugTalk("moa"); yield return new WaitForSeconds(1f); yield return new WaitUntil(idle); step("보고 · 장 끝(" + State.Has(Ch1.Ended) + ")");
             Field.DebugTalk("moa"); yield return new WaitUntil(idle); step("보고 뒤 모아");
             bool placed = State.Home.Place("home_shelf", 3, 0, false) & State.Home.Place("home_rug", 3, 3, false) & State.Home.Place("home_plant", 7, 0, false);
@@ -340,6 +351,7 @@ namespace Cardian
             Model = new BattleModel(seed, null, State.Deck, State.Hp, _enc.Foes);
             State.StartBattle(Model); // 장비 보정 · 대기 중인 "다음 싸움" 효과(도시락·숫돌)
             DebugAutomation.ApplyModel(Model);
+            World.SetBackground(_enc.Bg);
             Director.Run(Model, World, Ui);
         }
 
@@ -349,6 +361,7 @@ namespace Cardian
             _enc = Encounters.Get(DebugAutomation.Arg("-cdEncounter")) ?? Encounters.Lone;
             Model = new BattleModel(seed, null, null, 0, _enc.Foes);
             DebugAutomation.ApplyModel(Model);
+            World.SetBackground(_enc.Bg);
             Director.Run(Model, World, Ui);
         }
 

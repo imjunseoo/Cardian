@@ -133,16 +133,28 @@ namespace Cardian
             ("sky", -100), ("far", -90), ("mid", -80), ("ground", -70), ("front", 100),
         };
 
-        void BuildBackground()
+        string _bgName;
+
+        /// <summary>전투 배경을 바꾼다(싸움마다 EncounterDef.Bg). 그림이 없으면 숲.</summary>
+        public void SetBackground(string name)
         {
+            if (string.IsNullOrEmpty(name) || GameAssets.Instance.SpritesOf(name).Count == 0) name = "forest_bg";
+            if (name == _bgName) return;
+            foreach (Transform c in transform) if (c.name.StartsWith("Bg_")) Destroy(c.gameObject);
+            BuildBackground(name);
+        }
+
+        void BuildBackground(string name = "forest_bg")
+        {
+            _bgName = name;
             var a = GameAssets.Instance;
-            var parts = a.SpritesOf("forest_bg");
+            var parts = a.SpritesOf(name);
             int placed = 0;
             foreach (var (layer, order) in BgLayers)
             {
                 foreach (var ns in parts)
                 {
-                    string n = ns.name.Substring("forest_bg/".Length).ToLowerInvariant();
+                    string n = ns.name.Substring(name.Length + 1).ToLowerInvariant();
                     if (n != layer && !n.StartsWith(layer + "_") && !n.EndsWith("_" + layer)) continue;
                     AddBg(ns.sprite, order, layer, canvasPivot: true);
                     placed++;
@@ -151,7 +163,7 @@ namespace Cardian
             }
             if (placed == 0)
             {
-                var one = a.Sprite("forest_bg");
+                var one = a.Sprite(name);
                 AddBg(one != null ? one : Placeholder.ForestBackground(), -100, "bg");
             }
         }

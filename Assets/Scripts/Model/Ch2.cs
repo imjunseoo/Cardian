@@ -207,7 +207,7 @@ namespace Cardian
             {
                 case Step.Afternoon: return new Ch1.Waypoint("mornhill", "npc", "guruk");
                 case Step.Sleep: return new Ch1.Waypoint("riet_home", "furn", "home_bed");
-                case Step.Board: return s.Has(SheetSeen) ? new Ch1.Waypoint("guild_hall", "npc", "moa") : new Ch1.Waypoint("mornhill", "board", null);
+                case Step.Board: return s.Has(SheetSeen) ? new Ch1.Waypoint("guild_hall", "npc", "moa") : new Ch1.Waypoint("guild_hall", "board", null); // 2장 게시판은 길드 홀 안(바깥 게시판은 1장만)
                 case Step.Search: return new Ch1.Waypoint("forest_north", "trace", s.Has(Trace1) ? "ch2_trace2" : "ch2_trace1");
                 case Step.Colonnade: return new Ch1.Waypoint("old_colonnade", "foe", "ch2_boss_rusttooth");
                 case Step.Hut: return new Ch1.Waypoint("woodcutter_hut", "npc", "woodcutter");
@@ -223,7 +223,7 @@ namespace Cardian
             bool met = s.Has(Met(q));
             switch (q)
             {
-                case Vine: return met ? new Ch1.Waypoint("mornhill", "board", null) : new Ch1.Waypoint("vine_hollow", "foe", "ch2_fight_vine");
+                case Vine: return met ? new Ch1.Waypoint("guild_hall", "board", null) : new Ch1.Waypoint("vine_hollow", "foe", "ch2_fight_vine");
                 case Sheep: return met ? new Ch1.Waypoint("mornhill", "npc", "shepherd") : new Ch1.Waypoint("start_forest", "pick", "sq2_sheep_pick");
                 case Cellar: return met ? new Ch1.Waypoint("mornhill", "npc", "mina") : new Ch1.Waypoint("inn_cellar", "foe", "ch2_fight_cellar");
                 case Mill: return met ? new Ch1.Waypoint("mornhill", "npc", "torben") : new Ch1.Waypoint("mornhill", "pick", MillSpotFlag(MillCount(s) + 1));
@@ -304,5 +304,41 @@ namespace Cardian
         {
             if (s.Has("item_blank_card_big")) l.Add(new Ch1.ItemRow { Id = "item_blank_card_big", TextId = "item_blank_card_big", Count = 1 });
         }
+    
+        // ───────────── 전투 안내(06 13·15절 tut_*, 사용자 11-27 "처음 만난 적 소개 상자") ─────────────
+
+        /// <summary>새 적 id → (소개 글 id, 버릇 글 id). 처음 만난 싸움의 배치 때 한 번만(보스가 부른 졸개도 그 다음 배치 때).</summary>
+        static readonly (string foe, string intro, string habit)[] Intros =
+        {
+            ("sling_goblin", "enemy_sling_goblin", "tut_habit_sling"),
+            ("gear_rat", "enemy_gear_rat", "tut_habit_rat"),
+            ("stander", "enemy_stander", "tut_habit_stander"),
+            ("rusttooth", "enemy_rusttooth", "tut_habit_rusttooth"),
+        };
+
+        /// <summary>2장 전투 안내 글 id들. moment = plan · enemy · clash, foes = 지금 살아 있는 적 id들. 한 번 본 것은 다시 안 뜬다.</summary>
+        public static List<string> BattleTips(string moment, int turn, IEnumerable<string> foes, GameState s)
+        {
+            var ids = new List<string>();
+            if (!Active(s)) return ids;
+            var set = new HashSet<string>(foes);
+            if (moment == "plan")
+            {
+                if (s.OwnedCount("rune") > 0 && Once(s, "tip:tut_rune_1")) { ids.Add("tut_rune_1"); ids.Add("tut_rune_2"); }
+                foreach (var (foe, intro, habit) in Intros)
+                    if (set.Contains(foe) && Once(s, "seen:" + foe)) { ids.Add(intro); ids.Add(habit); }
+                if (set.Contains("rusttooth") && Once(s, "tip:tut_boss_1")) ids.Add("tut_boss_1");
+            }
+            else if (moment == "clash")
+            {
+                if (set.Contains("rusttooth") && Once(s, "tip:tut_boss_clash_1")) ids.Add("tut_boss_clash_1");
+                else if (set.Contains("sling_goblin") && Once(s, "tip:tut_sling_2")) { ids.Add("tut_sling_2"); ids.Add("tut_sling_4"); }
+            }
+            return ids;
+        }
+
+        /// <summary>2장 안내가 가리키는 곳(Ch1.TipTarget과 같은 이름): 적 소개·버릇 = 적, 룬 = 손패.</summary>
+        public static string TipTarget(string id) =>
+            id.StartsWith("enemy_") || id.StartsWith("tut_habit_") || id == "tut_boss_1" ? "enemy" : id.StartsWith("tut_rune_") ? "hand" : null;
     }
 }

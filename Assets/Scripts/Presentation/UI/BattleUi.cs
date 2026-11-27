@@ -703,6 +703,9 @@ namespace Cardian
             _block.text = _m.Block.ToString();
             _block.color = Palette.K(_m.Block > 0 ? 'e' : '3');
             _enemyName.text = EnemyName(_m.Enemy);
+            // 서 있는 놈(IdleFirst): 첫 턴엔 치지 않는다 → 이름 옆에 "가만히"(사용자 11-27 "가만히 서 있는 적 표시"). 이름 상자는 한 마리 싸움에도 보인다.
+            if (_m.Enemy.Habit == EnemyHabit.IdleFirst && _m.Turn <= 1 && _m.Phase == Phase.Plan)
+                _enemyName.text += Ui.Colorize(" · " + StoryDb.Text("tut_slot_idle", "가만히"), Palette.K('h'));
             _enemyHp.text = $"{_m.EnemyHp}/{_m.Enemy.MaxHp}";
             _heroBar.Set(_m.HeroHp, _m.HeroMaxHp);
             _enemyBar.Set(_m.EnemyHp, _m.Enemy.MaxHp);

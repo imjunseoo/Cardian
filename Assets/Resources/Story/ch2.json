@@ -1999,6 +1999,20 @@
    ]
   },
   {
+   "id": "tut_slot_idle",
+   "who": "",
+   "t": [
+    "가만히"
+   ]
+  },
+  {
+   "id": "ch2_stander_idle",
+   "who": "",
+   "t": [
+    "서 있는 놈은 그저 서 있다."
+   ]
+  },
+  {
    "id": "item_blank_card_ch2",
    "who": "",
    "t": [
