@@ -591,7 +591,9 @@ namespace Cardian
             {
                 Phase = Phase.Counter;
                 if (last.Bite) Foes[last.Foe].Jammed = true; // 톱니가 걸려 다음 턴 멈춤
-                return HitEnemy(Stats.CounterDamage(Clash.Keys.Length));
+                int counter = Stats.CounterDamage(Clash.Keys.Length);
+                if (Clash.Perfect) counter = (int)Math.Ceiling(counter * Stats.PerfectMul);
+                return HitEnemy(counter);
             }
             ApplyHeroDamage(LastEnemyAttack);
             Phase = HeroHp <= 0 ? Phase.Defeat : Phase.Hurt;

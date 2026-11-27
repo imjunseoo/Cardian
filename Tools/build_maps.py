@@ -85,6 +85,70 @@ class Map:
                 else:
                     y += 1 if y1 > y else -1
 
+    def blob(self, cx, cy, rx, ry, c, rough=0.45, salt=0, force=()):
+        """사각형 대신 들쭉날쭉한 덩어리(11-27 사용자 "직사각형 플랫폼이 이상함 → 숲의 언덕·둔덕처럼").
+        타원 + 잡음으로 가장자리를 흔든다. 물·길 칸은 건드리지 않는다. force = 꼭 c로 둘 칸(계단 옆·소품 자리)."""
+        cells = set()
+        for y in range(int(cy - ry - 2), int(cy + ry + 3)):
+            for x in range(int(cx - rx - 2), int(cx + rx + 3)):
+                if not self.inside(x, y) or self.g[y][x] in '~' + ROAD + '/%':
+                    continue
+                r = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                n = vnoise(x, y, self.seed + 31 + salt, 2.3) - 0.5
+                if r < 1.0 + rough * 2.0 * n:
+                    cells.add((x, y))
+        cells |= set(force)
+        for (x, y) in cells:
+            self.put(x, y, c)
+        return cells
+
+    def edge_props(self, cells, arts, p=0.35, avoid=()):
+        """덩어리 가장자리 칸에 나무·덤불을 얹어 윤곽선을 가린다(덩어리 안쪽은 비워 둠)."""
+        placed = 0
+        for (x, y) in sorted(cells):
+            if (x, y) in avoid or any(o['x'] == x and o['y'] == y for o in self.objects):
+                continue
+            nb = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+            if all(q in cells for q in nb) or self.rnd.random() > p:
+                continue
+            art, block = self.rnd.choice(arts)
+            self.obj('prop', x, y, art=art, alt='iso_tree' if 'tree' in art or 'fir' in art else 'iso_bush', block=block)
+            self.keep.discard((x, y))
+            placed += 1
+        return placed
+
+    def clear_props(self, x0, y0, x1, y1):
+        """(x0,y0)~(x1,y1) 안의 장식 소품(그림 있는 prop)을 지운다(문·표지판 둘레를 비울 때)."""
+        self.objects = [o for o in self.objects if not (o['kind'] == 'prop' and o['art'] and x0 <= o['x'] <= x1 and y0 <= o['y'] <= y1)]
+
+    TALL = {'iso_signpost': 40, 'iso_gate': 44, 'iso_lamp': 36}
+
+    def fix_overlaps(self):
+        """키 큰 물건(표지판·문·가로등) 그림 뒤에 다른 물건이 겹쳐 보이면(화면 x가 20px 안, 뒤쪽 높이 안) 장식 소품을 치운다.
+        치울 수 없는 것(사람·조사·건물)은 경고만. 11-27 "숲 입구 표지판이 통나무와 겹쳐 AI 슬롭처럼 보임"."""
+        def scr(o):
+            fx, fy = o['x'] + o['w'] - 1, o['y'] + o['d'] - 1
+            return ((fx - fy) * 16, (fx + fy) * 8)
+        tall = [o for o in self.objects if o['art'] in self.TALL]
+        drop, warn = [], []
+        for t in tall:
+            tx, ty = scr(t)
+            half = 16 * t['w'] if t['art'] == 'iso_gate' else 20
+            for o in self.objects:
+                if o is t or not o['art'] or o['kind'] in ('exit', 'foe'):
+                    continue
+                ox, oy = scr(o)
+                if abs(ox - tx) < half and 0 < ty - oy <= self.TALL[t['art']]:
+                    if o['kind'] == 'prop' and o['art'] not in self.TALL:
+                        drop.append(o)
+                    else:
+                        warn.append((t['art'], t['x'], t['y'], o['art'], o['x'], o['y']))
+        ids = {id(o) for o in drop}
+        self.objects = [o for o in self.objects if id(o) not in ids]
+        for w in warn:
+            out.write('  [겹침 경고] %s(%d,%d) 뒤 %s(%d,%d)' % w + chr(10))
+        return len(drop)
+
     def edge_dist(self, x, y):
         return min(x, y, self.w - 1 - x, self.h - 1 - y)
 
@@ -116,7 +180,10 @@ class Map:
             for x in range(self.w):
                 if (x, y) in self.keep:
                     continue
-                d = min(x, y)
+                # 11-27: 절벽 선이 자로 그은 듯 곧아 보임 → 변을 따라 0~2칸 들쭉날쭉(잡음)
+                ox = int(round(2.2 * (vnoise(0, y, self.seed + 5, 4.0) - 0.5)))
+                oy = int(round(2.2 * (vnoise(x, 0, self.seed + 9, 4.0) - 0.5)))
+                d = min(x - ox, y - oy)
                 if d < back:
                     self.g[y][x] = 'k' if d < back - 1 else 'c'
                     if self.rnd.random() < (0.55 if d < back - 1 else 0.25):
@@ -298,6 +365,9 @@ class Map:
 
     def write(self):
         os.makedirs(DST, exist_ok=True)
+        dropped = self.fix_overlaps()
+        if dropped:
+            out.write('  겹친 소품 %d개 치움' % dropped + chr(10))
         bad = self.open_up()
         if self.edge == 'fog':
             nu, nd = self.relief()
@@ -345,7 +415,7 @@ def mornhill():
     for y in (20, 21):                                           # 큰길이 개울을 건너는 나무 다리
         for x in range(int(round(rx(y))) - 0, int(round(rx(y))) + 2):
             m.put(x, y, 'B')
-    m.road([(24, 0), (24, 4)], 'd', 1)                           # 숲 문으로(한 칸 폭) — 절벽 사이 고갯길
+    m.road([(23, 0), (23, 4)], 'd', 3)                           # 숲 문으로(세 칸 폭) — 절벽을 문 너비만큼 터서 문이 절벽 사이에 끼게(11-27)
 
     # 길드 지부(3×2, 문은 +gx 쪽) + 앞마당
     m.building('iso_guild', 19, 9, 3, 2, alt='iso_house_b')
@@ -355,14 +425,10 @@ def mornhill():
     m.obj('npc', 26, 22, id='guruk', art='npc_guruk', alt='npc_villager_a', when='ch2')   # 구룩 행상(광장)
     m.obj('npc', 25, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='side:sq2_sheep')   # 양치기 할멈(숲 문 옆)
 
-    m.obj('look', 22, 13, id='ch1_look_crest', art='iso_signpost')
-    # 숲 문(3×1, 가운데가 출구) · 표지판 · 도윈이 망보는 자리
-    m.obj('building', 23, 3, art='iso_gate', alt='', w=3, d=1, block=False)   # 그림은 3칸, 가운데 칸으로 지나감
-    m.obj('prop', 23, 3, art='', block=True)                                 # 양쪽 기둥 자리만 막음
-    m.obj('prop', 25, 3, art='', block=True)
-    m.put(24, 3, 'd')
-    m.obj('exit', 24, 1, to='start_forest', toX=10 + FOREST_PAD, toY=59 + FOREST_PAD, gate=True)
-    m.obj('look', 22, 5, id='ch1_look_gate_sign', art='iso_signpost')
+    m.obj('look', 22, 9, id='ch1_look_crest', block=False)            # 문 위 길드 문장: 문 옆 칸(벽 그림을 눌러도 됨) — 표지판 안 세움(11-27)
+    # 숲 어귀(문 그림 없음, 사용자 11-28 "문을 없애도 괜찮을 듯") — 절벽 사이 세 칸 고갯길 끝이 출구 · 표지판 · 도윈이 망보는 자리
+    m.obj('exit', 24, 0, to='start_forest', toX=10 + FOREST_PAD, toY=59 + FOREST_PAD, gate=True)   # gate = 의뢰 받기 전엔 막힘(그림과 무관)
+    m.obj('look', 21, 5, id='ch1_look_gate_sign', art='iso_signpost')
     m.obj('npc', 27, 18, id='dowin', art='npc_dowin', altX=26, altY=5)
     # 우물 광장: 우물 · 가로등 · 노점 · 통과 상자
     m.obj('look', 24, 17, id='ch1_look_well', art='iso_well')
@@ -376,7 +442,7 @@ def mornhill():
     m.building('iso_inn', 9, 16, alt='iso_house_a')
     m.rect(11, 16, 12, 19, 'd')
     m.obj('npc', 12, 17, id='mina', art='npc_mina', alt='npc_villager_a')
-    m.obj('look', 11, 15, id='ch1_look_inn', art='iso_signpost')
+    m.obj('look', 11, 16, id='ch1_look_inn', block=False)              # 여관 간판: 문 앞 칸(벽 그림을 눌러도 됨)
     for x, y in ((8, 18), (9, 18)):
         m.obj('prop', x, y, art='iso_barrels', alt='iso_crate')
     # 방앗간(개울가) · 토르벤 · 물레 각인판
@@ -401,7 +467,7 @@ def mornhill():
         m.building(art, x, y, alt='iso_house_a' if 'house_c' in art else 'iso_house_b')
     # 리에트의 집 = 북동쪽 (30,9) 집. 문 앞 칸이 출구 → 집 안(문 안쪽 칸)
     m.obj('exit', 32, 10, to='riet_home', toX=7, toY=3)
-    m.obj('look', 32, 8, id='home_look_door', art='iso_signpost')
+    m.obj('look', 32, 9, id='home_look_door', block=False)             # 문패: 문 옆 칸(벽 그림을 눌러도 됨)
     # 광장 노점 주인(가구 가게)
     m.obj('npc', 28, 16, id='stall', art='npc_stall', alt='npc_villager_a')
     m.road([(4, 11), (23, 11)], 'd', 1)                          # 북서 골목
@@ -438,6 +504,12 @@ def mornhill():
         m.prop('iso_flowerbush', x, y, block=False, alt='iso_bush')                          # 집 앞 꽃덤불
 
     m.cliff_edges(3)                                             # 경계: 뒤쪽은 절벽, 앞쪽은 낭떠러지 + 울타리(나무 벽 없음)
+    for y in range(0, 3):                                        # 고갯길 양쪽 벽: 숲 쪽은 높은 단, 마을 쪽 끝은 한 단으로 낮아짐
+        for x in (22, 26):
+            m.put(x, y, 'k' if y < 2 else 'c')
+    m.clear_props(20, 0, 28, 5)                                  # 고갯길·표지판 둘레 나무를 비움
+    for x, y, a in ((20, 0, 'iso_fir'), (28, 1, 'iso_tree'), (21, 0, 'iso_tree')):
+        m.obj('prop', x, y, art=a, alt='iso_tree')
     # 남은 풀밭: 나무는 드문드문(마을), 덤불·바위·꽃
     m.scatter(tree=0.05, margin=1, scale=7.0,
               props=[('iso_bush', 'iso_bush', 0.03, False), ('iso_flowerbush', 'iso_bush', 0.02, False), ('iso_rock', 'iso_rock', 0.01, True),
@@ -463,7 +535,7 @@ def start_forest():
     m.put(10, 59, 'S')
     m.obj('exit', 10, 61, to='mornhill', toX=24, toY=5)         # 안개가 시작되는 첫 칸 = 출구(안개 속을 걷지 않는다)
     m.obj('look', 11, 60, id='ch1_look_forest_sign', art='iso_signpost')
-    m.obj('look', int(round(rx(by))) - 1, by + 1, id='ch1_look_bridge', art='iso_signpost')
+    m.obj('look', int(round(rx(by))) - 1, by, id='ch1_look_bridge', block=False)   # 돌다리: 다리 앞 칸(표지판 안 세움)
     m.obj('look', bx_end, by, id='ch1_bridge_block', art='', block=True, when='!bridge')      # 다리 끝: 2장 본 의뢰 수락 전에는 못 건넘
     m.obj('exit', bx_end + 8, by, to='forest_north', toX=4 + FOREST_PAD, toY=31 + FOREST_PAD, when='bridge')   # 2장: 돌다리 너머(갈림길)
     # 곁길
@@ -472,9 +544,16 @@ def start_forest():
     m.road([(20, 36), (12, 36), (12, 28), (18, 28), (18, 20)], '=', 1)   # 유적 단으로
     m.road([(46, 22), (54, 22), (54, 30)], '=', 1)               # 강가 쉼터로
 
-    # 유적 단(북서): 돌 단 + 높은 단 + 계단 + 기둥
-    m.rect(14, 12, 24, 19, '#')
-    m.rect(17, 14, 21, 17, '2')
+    # 유적 단(북서): 무너진 돌 단(11-27 "직사각형이라 동떨어져 보임" → 모서리가 깨지고 이빠진 단) + 가운데 높은 단 + 계단 + 기둥
+    low = m.blob(19, 15.5, 6.2, 4.6, '#', rough=0.55, salt=1, force=[(18, 19), (17, 19), (19, 19), (16, 15), (22, 16), (17, 15), (21, 16)])
+    high = m.blob(19, 15.5, 2.4, 2.0, '2', rough=0.5, salt=2, force=[(17, 15), (21, 16), (18, 15), (20, 16), (19, 15), (19, 16)])
+    for (x, y) in sorted(low - high):                            # 단 가장자리 몇 칸은 무너져 풀밭 + 돌무더기
+        if (x, y) in ((18, 19), (17, 19), (19, 19), (16, 15), (22, 16)):
+            continue
+        edge = any((x + dx, y + dy) not in low for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+        if edge and m.rnd.random() < 0.22:
+            m.put(x, y, '.')
+            m.obj('prop', x, y, art='iso_rubble', alt='iso_ruin_blocks', block=False)
     m.put(18, 20, '/'); m.put(16, 15, '%'); m.put(22, 16, '%')
     for x, y in ((13, 11), (25, 11), (13, 20), (25, 20), (19, 13), (15, 18), (23, 13), (27, 16), (11, 15)):
         if m.g[y][x] in GROUND:      # 돌 단 위에는 세우지 않는다(글자 물건은 땅 높이에만)
@@ -491,9 +570,12 @@ def start_forest():
         m.prop('iso_stump', x, y, alt='iso_rock')
     m.prop('iso_cart_logs', 15, 54, alt='iso_log')
     m.prop('iso_log', 12, 53, alt='iso_rock')
-    # 절벽 위 풀밭(가운데 동쪽): 흙 절벽 + 계단 두 곳 + 모닥불 쉼터
-    m.rect(38, 39, 52, 47, 'c')
+    # 절벽 위 풀밭(가운데 동쪽): 둔덕(11-27 사각 절벽 → 들쭉날쭉한 언덕) + 계단 두 곳 + 모닥불 쉼터
+    camp = [(x, y) for x in range(43, 49) for y in range(41, 46)] + [(42, 39), (52, 43), (40, 45), (50, 40), (51, 46), (47, 42)]
+    mound = m.blob(45, 43, 7.6, 4.8, 'c', rough=0.5, salt=3, force=camp)
     m.put(42, 38, '/'); m.put(53, 43, '/')
+    m.edge_props(mound, [('iso_bush', False), ('iso_fern', False), ('iso_young_tree', True), ('iso_flowerbush', False)], p=0.3,
+                 avoid=set(camp) | {(42, 39), (52, 43), (41, 39), (43, 39), (52, 42), (52, 44)})
     m.obj('prop', 45, 43, art='iso_campfire', alt='iso_rock', block=True)
     m.obj('rest', 45, 43, id='ch1_rest_campfire')                # 쉬는 곳: 누르면 HP 가득(목격 2와 3 사이)
     for x, y, a in ((44, 42, 'iso_log'), (46, 44, 'iso_log'), (47, 42, 'iso_rock'), (40, 45, 'iso_bush'), (50, 40, 'iso_fir'), (51, 46, 'iso_deadtree')):
@@ -715,7 +797,7 @@ def vine_hollow():
     m.obj('foe', 14, 9, id='ch2_fight_vine', block=False, when='side:sq2_vine')
     m.obj('look', 17, 7, id='ch2_look_vine_stones', art='iso_rock_big', alt='iso_rock')
     m.put(18, 5, 'C')
-    m.rect(6, 3, 12, 6, 'c'); m.rect(8, 13, 14, 16, 'c')
+    m.blob(9, 4.5, 3.8, 2.2, 'c', rough=0.5, salt=4); m.blob(11, 14.5, 3.8, 2.2, 'c', rough=0.5, salt=5)   # 둔덕(사각 → 들쭉날쭉)
     m.pad(FOREST_PAD)
     m.scatter(tree=0.22, margin=1, scale=5.0, props=[('iso_fern', 'iso_bush', 0.08, False), ('iso_bush', 'iso_bush', 0.05, False), ('iso_rock', 'iso_rock', 0.03, True)])
     return m

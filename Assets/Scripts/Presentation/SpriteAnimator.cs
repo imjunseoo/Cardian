@@ -81,7 +81,7 @@ namespace Cardian
         {
             if (_clip == null || _finished) return;
             if (!_worldKnown) { _world = GetComponent<SpriteRenderer>() != null; _worldKnown = true; }
-            _timer += Time.deltaTime * Speed * (_world ? WorldTime.Scale : 1f); // 월드 그림만 슬로우(UI 초상 등은 실제 시간)
+            _timer += Time.deltaTime * Speed * (_world ? WorldTime.Eff : 1f); // 월드 그림만 슬로우(UI 초상 등은 실제 시간)
             float dur = FrameDuration(_frame);
             while (_timer >= dur)
             {

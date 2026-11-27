@@ -1437,6 +1437,8 @@ namespace Cardian
             if (!_busy && !talking && !_dlgWas && !_decor) { MoveHero(); CheckExit(); }
             else if (!_busy) PlayHero(false);
             _dlgWas = talking;
+            // R = 길 안내 목표까지 알아서 걷기(11-27). 다른 지도면 그쪽 출구까지.
+            if (!_titleMode && !_busy && !talking && !_decor && kbd != null && kbd.rKey.wasPressedThisFrame) AutoWalkToGuide();
             // G = 길 안내 켜고 끄기
             if (!_titleMode && !_busy && !talking && !_decor && kbd != null && kbd.gKey.wasPressedThisFrame)
             {
@@ -1450,6 +1452,7 @@ namespace Cardian
             PlaceHero();
             UpdateGuide(_decor || _hud.CardOpen || _deck.IsOpen || _menus.TitleOpen, talking); // PlaceHero가 카메라를 옮긴 뒤라 UI 좌표가 이 프레임 것
             UpdateHints(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
+            UpdateLooks(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
         }
 
         /// <summary>지역 이름(들어왔을 때 한 번).</summary>
@@ -1514,7 +1517,7 @@ namespace Cardian
                 StopPath();
                 // 화면 속도를 프레임당 정수 px에 맞춘다(가로 60px/s = 1px/프레임, 세로는 절반). 대각선 = 아이소메트릭 축 방향.
                 // 이전에는 52px/s + 정규화라 프레임마다 0px·1px이 불규칙하게 섞여 끊겨 보였다.
-                float k = (_run ? 2f : 1f) * Time.deltaTime;
+                float k = MoveMul * Time.deltaTime;
                 float dsx = ix * 60f * k, dsy = -iy * SpeedY * k;
                 float dgx = _top ? dsx / 16f : (dsx / 16f + dsy / 8f) / 2f, dgy = _top ? dsy / 16f : (dsy / 8f - dsx / 16f) / 2f;
                 _useAfterWalk = -1;
@@ -1576,9 +1579,15 @@ namespace Cardian
             if (mouse == null) return;
             float wheel = mouse.scroll.ReadValue().y;
             if (wheel > 0.01f) StepZoom(+1); else if (wheel < -0.01f) StepZoom(-1);
-            if (!PickTile(mouse.position.ReadValue(), out int gx, out int gy)) { _cursor.enabled = false; return; }
+            var mpos = mouse.position.ReadValue();
+            bool tile = PickTile(mpos, out int gx, out int gy);
+            bool tileThing = tile && (_things.ContainsKey(gy * _w + gx) || FoeAt(gx, gy) != null);
+            if (!tileThing && LookAbove(mpos, out int lx, out int ly)) { gx = lx; gy = ly; tile = true; } // 벽·간판 그림 위
+            if (!tile) { _cursor.enabled = false; return; }
             PlaceMarker(_cursor, gx, gy);
-            _cursor.color = _things.ContainsKey(gy * _w + gx) || FoeAt(gx, gy) != null ? (Color)Palette.K('h') : Color.white; // 상호작용할 수 있는 칸은 금색
+            bool look = _things.TryGetValue(gy * _w + gx, out var hov) && (hov.Kind == 'l' || hov.Kind == 't');
+            if (!_top) _cursor.sprite = look ? IsoArt.CornerDiamond("cursor_look", Palette.A('W', 1f)) : IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false);
+            _cursor.color = look ? new Color(1f, 0.86f, 0.55f) : _things.ContainsKey(gy * _w + gx) || FoeAt(gx, gy) != null ? (Color)Palette.K('h') : Color.white; // 조사 칸 = 따뜻한 겨냥, 사람·물건 = 금색
             // 우클릭 = 이동(누르고 있으면 0.2초마다 다시 찾아 따라감), 좌클릭 = 상호작용
             bool press = mouse.rightButton.wasPressedThisFrame;
             if (press || (mouse.rightButton.isPressed && Time.unscaledTime >= _repathAt))
@@ -2192,6 +2201,7 @@ namespace Cardian
                 {
                     var th = kv.Value;
                     if (!Usable(th)) continue;
+                    if (th.Kind == 'l' || th.Kind == 't') continue;          // 조사 칸·흔적: 별 대신 바닥에서 티끌이 피어오른다(UpdateLooks)
                     int gx = kv.Key % _w, gy = kv.Key / _w;
                     if ((new Vector2(gx, gy) - _pos).sqrMagnitude > HintRange * HintRange) continue;
                     if (kv.Key == guideCell) continue;                       // 길 안내 목표: 화살표가 대신
@@ -2218,6 +2228,123 @@ namespace Cardian
                 }
             }
             for (int i = used; i < _hintPool.Count; i++) _hintPool[i].enabled = false;
+        }
+
+        // ───────────────────────── 조사 칸(11-27 사용자 "칸과 상호작용하듯, 건물 입구와 구별되게, 필드에 녹아들게") ─────────────────────────
+        // 표지판을 세우지 않는다. 조사할 칸 바닥에서 1px 티끌이 가끔 피어오르고(읽은 곳은 드물게·흐리게), 리에트가 1.6칸 안에 오면 머리 위 "…",
+        // 마우스를 올리면 마름모 꼭짓점만 있는 따뜻한 겨냥 커서. 벽에 붙은 것(창문·간판·지도)은 칸 위 44px 벽 그림을 눌러도 된다.
+        // 출구 = 꽉 찬 마름모 + 화살표(그대로).
+
+        sealed class Mote { public SpriteRenderer Sr; public Vector2 From; public float Born, Life, Drift; }
+        readonly List<Mote> _motes = new List<Mote>();
+        readonly Dictionary<int, float> _moteNext = new Dictionary<int, float>();
+        SpriteRenderer _ponder;
+        static Sprite _px1, _dots3, _plus;
+
+        /// <summary>3×3 십자 반짝(가운데 흰색, 팔은 반투명).</summary>
+        static Sprite PlusSprite()
+        {
+            if (_plus != null) return _plus;
+            var t = new Texture2D(3, 3) { filterMode = FilterMode.Point };
+            for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) t.SetPixel(x, y, new Color(1f, 1f, 1f, 0f));
+            t.SetPixel(1, 1, Color.white);
+            foreach (var p in new[] { (0, 1), (2, 1), (1, 0), (1, 2) }) t.SetPixel(p.Item1, p.Item2, new Color(1f, 1f, 1f, 0.55f));
+            t.Apply();
+            return _plus = Sprite.Create(t, new Rect(0, 0, 3, 3), new Vector2(0.5f, 0.5f), PPU);
+        }
+
+        static Sprite PxSprite(ref Sprite cache, int w, params int[] xs)
+        {
+            if (cache != null) return cache;
+            var t = new Texture2D(w, 1) { filterMode = FilterMode.Point };
+            for (int x = 0; x < w; x++) t.SetPixel(x, 0, new Color(1f, 1f, 1f, 0f));
+            foreach (int x in xs) t.SetPixel(x, 0, Color.white);
+            t.Apply();
+            return cache = Sprite.Create(t, new Rect(0, 0, w, 1), new Vector2(0.5f, 0.5f), PPU);
+        }
+
+        bool LookUnread(Thing th) => th.Kind == 'l' ? !State.Has(LookedPrefix + th.Id) : th.Kind == 't' && !State.Has(th.Id);
+
+        void UpdateLooks(bool hidden)
+        {
+            float now = Time.time;
+            var px = PxSprite(ref _px1, 1, 0);
+            Thing near = null; float nearD = 1.6f * 1.6f;
+            if (!hidden && !_top)
+            {
+                foreach (var kv in _things)
+                {
+                    var th = kv.Value;
+                    if (th.Kind != 'l' && th.Kind != 't') continue;
+                    int gx = kv.Key % _w, gy = kv.Key / _w;
+                    float d = (new Vector2(gx, gy) - _pos).sqrMagnitude;
+                    if (d > 64f) continue;
+                    bool unread = LookUnread(th);
+                    if (unread && d < nearD) { nearD = d; near = th; }
+                    if (!_moteNext.TryGetValue(kv.Key, out float at)) { _moteNext[kv.Key] = now + UnityEngine.Random.Range(0f, 1.2f); continue; }
+                    if (now < at) continue;
+                    _moteNext[kv.Key] = now + (unread ? UnityEngine.Random.Range(0.35f, 0.7f) : UnityEngine.Random.Range(1.8f, 2.8f));
+                    Mote m = null;
+                    foreach (var o in _motes) if (!o.Sr.enabled) { m = o; break; }
+                    if (m == null) { m = new Mote { Sr = Put("Mote", px, Vector2.zero, 0) }; _motes.Add(m); }
+                    int hh = Mathf.Max(0, GroundHeight(gx, gy));
+                    m.From = ToScreen(gx, gy) + new Vector2(UnityEngine.Random.Range(-6, 7), UnityEngine.Random.Range(-2, 3) + hh * 8);
+                    m.Born = now; m.Life = UnityEngine.Random.Range(1.0f, 1.5f); m.Drift = UnityEngine.Random.Range(-2f, 2f);
+                    m.Sr.sortingOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 7;
+                    var col = th.Kind == 't' ? new Color(1f, 0.85f, 0.4f) : new Color(1f, 0.97f, 0.82f);
+                    m.Sr.color = new Color(col.r, col.g, col.b, 0f);
+                    bool glint = unread && UnityEngine.Random.value < 0.3f;   // 셋에 하나는 십자 반짝
+                    m.Sr.sprite = glint ? PlusSprite() : px;
+                    m.Sr.transform.localScale = new Vector3(1f, !glint && UnityEngine.Random.value < 0.4f ? 2f : 1f, 1f);
+                    m.Sr.enabled = true;
+                }
+            }
+            foreach (var m in _motes)
+            {
+                if (!m.Sr.enabled) continue;
+                float k = (now - m.Born) / m.Life;
+                if (k >= 1f || hidden) { m.Sr.enabled = false; continue; }
+                m.Sr.transform.localPosition = Px(m.From + new Vector2(m.Drift * k, 18f * k));
+                var c = m.Sr.color;
+                float alpha = k < 0.2f ? k / 0.2f : 1f - (k - 0.2f) / 0.8f;
+                m.Sr.color = new Color(c.r, c.g, c.b, 0.9f * alpha);
+            }
+            // 리에트 머리 위 "…"(아직 안 본 조사 칸·흔적이 1.6칸 안)
+            if (_ponder == null) { _ponder = Put("Ponder", PxSprite(ref _dots3, 5, 0, 2, 4), Vector2.zero, 9000); _ponder.color = new Color(1f, 0.97f, 0.85f); }
+            _ponder.enabled = near != null && !hidden && _path.Count == 0;
+            if (_ponder.enabled)
+            {
+                var top = TopOf(_heroSr, Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y));
+                int bob = (int)(Time.unscaledTime / 0.4f) % 2 == 0 ? 0 : 1;
+                _ponder.transform.localPosition = Px(top + new Vector2(0, 4 + bob));
+            }
+        }
+
+        /// <summary>마우스가 벽에 붙은 조사 칸 위 벽 그림(칸 중심에서 위로 44px, 좌우 10px)에 있으면 그 칸.</summary>
+        bool LookAbove(Vector2 mouse, out int gx, out int gy)
+        {
+            gx = gy = 0;
+            if (_top) return false;
+            float s = _scaler.scaleFactor;
+            float px = Layout.UiW * s / ViewW;
+            float vx = (mouse.x - (UnityEngine.Screen.width - Layout.UiW * s) / 2f) / px;
+            float vy = (mouse.y - (UnityEngine.Screen.height - Layout.UiH * s) / 2f) / px;
+            if (vx < 0 || vy < 0 || vx >= ViewW || vy >= ViewH) return false;
+            Vector3 cam = _cam.transform.localPosition * PPU;
+            var w = new Vector2(cam.x + vx - ViewW / 2f, cam.y + vy - ViewH / 2f);
+            float best = 999f; bool found = false;
+            foreach (var kv in _things)
+            {
+                var th = kv.Value;
+                if (th.Kind != 'l' || th.Sr != null) continue; // 그림이 있는 대상은 그림·칸으로 집힌다
+                int x = kv.Key % _w, y = kv.Key / _w;
+                var c = ToScreen(x, y) + new Vector2(0, Mathf.Max(0, GroundHeight(x, y)) * 8);
+                float dx = w.x - c.x, dy = w.y - c.y;
+                if (Mathf.Abs(dx) > 10f || dy < -4f || dy > 44f) continue;
+                float d = Mathf.Abs(dx) + Mathf.Abs(dy) * 0.25f;
+                if (d < best) { best = d; gx = x; gy = y; found = true; }
+            }
+            return found;
         }
 
         // ───────────────────────── 길 안내(UI_SPEC 14-1) ─────────────────────────
@@ -2304,6 +2431,15 @@ namespace Cardian
             if (wp != null) return wp;
             foreach (var q in Ch2.Sides) { var w = Ch2.SideWaypoint(State, q); if (w != null) return w; }
             return null;
+        }
+
+        /// <summary>R: 길 안내가 가리키는 칸(또는 가장 가까운 갈 수 있는 칸)까지 걷는다. 안내가 꺼져 있어도 목표는 계산한다.</summary>
+        void AutoWalkToGuide()
+        {
+            if (_top || !ResolveGuide(out var cell, out _)) { AudioManager.SfxOr("sfx_ui_error", "sfx_card_return", 0.6f); return; }
+            int tx = Mathf.RoundToInt(cell.x), ty = Mathf.RoundToInt(cell.y);
+            if (SetGoal(tx, ty)) AudioManager.SfxOr("sfx_ui_click", "sfx_card_place", 0.5f);
+            else AudioManager.SfxOr("sfx_ui_error", "sfx_card_return", 0.6f);
         }
 
         void HideGuide()
@@ -2423,6 +2559,9 @@ namespace Cardian
         }
 
         const float CardinalSpeedX = 90f, CardinalSpeedY = 60f; // 화면 좌우·상하로 걸을 때의 속도(px/s)
+        /// <summary>걷기 배율(11-27 사용자 "이동이 너무 번거롭다"): ×1.5 = 프레임당 1.5px(1·2px 번갈아, 고르게 보임). Shift 달리기는 그 위에 ×2.</summary>
+        const float WalkMul = 1.5f;
+        float MoveMul => WalkMul * (_run ? 2f : 1f);
 
         void FollowPath()
         {
@@ -2439,7 +2578,7 @@ namespace Cardian
                     // → 좌우 90px/s(한 칸 0.36초), 상하 60px/s(한 칸 0.27초). 프레임당 1.5px·1px이라 걸음이 고르게 보인다. 달리기는 2배.
                     bool flatX = !_top && Mathf.Abs(d.y) < 0.5f, flatY = !_top && Mathf.Abs(d.x) < 0.5f;
                     _segDur = (flatX ? Mathf.Abs(d.x) / CardinalSpeedX : flatY ? Mathf.Abs(d.y) / CardinalSpeedY
-                                     : Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / SpeedY)) / (_run ? 2f : 1f);
+                                     : Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / SpeedY)) / MoveMul;
                     _segT = 0f;
                     Face(d);
                     if (_segDur <= 0.0001f) { _pos = target; _path.RemoveAt(0); _segDur = 0f; continue; }
@@ -2457,6 +2596,7 @@ namespace Cardian
 
         void PlayHero(bool moving)
         {
+            if (_heroAnim != null) _heroAnim.Speed = moving ? (_run ? 1.9f : 1.35f) : 1f; // 빨라진 걸음에 발을 맞춤(미끄러져 보이지 않게)
             if (_topArt)
             {
                 // 탑다운 4방향: 아래·위·옆(오른쪽 그림, 왼쪽은 반전)
@@ -2805,6 +2945,26 @@ namespace Cardian
         }
 
         /// <summary>칸 표시용 마름모 32×16: 테두리만, 또는 안쪽을 반투명으로 채움.</summary>
+        /// <summary>조사 칸 커서: 마름모 테두리를 네 꼭짓점 둘레만 남긴 "겨냥" 모양(출구·이동 커서의 꽉 찬 테두리와 구별).</summary>
+        public static Sprite CornerDiamond(string name, Color32 color)
+        {
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(32, 16);
+            bool In(int x, int y) { if (y < 0 || y > 15) return false; int half = y < 8 ? 2 * (y + 1) : 2 * (16 - y); return x >= 16 - half && x < 16 + half; }
+            Vector2[] corners = { new Vector2(0, 7.5f), new Vector2(31, 7.5f), new Vector2(15.5f, 0), new Vector2(15.5f, 15) };
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                if (!In(x, y)) continue;
+                bool edge = !In(x - 2, y) || !In(x + 2, y) || !In(x, y - 1) || !In(x, y + 1);
+                if (!edge) continue;
+                float best = 99f;
+                foreach (var k in corners) best = Mathf.Min(best, Mathf.Abs(x - k.x) / 2f + Mathf.Abs(y - k.y));
+                if (best <= 3.6f) p.Set(x, y, color);
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
         public static Sprite Diamond(string name, Color32 color, bool fill)
         {
             if (Cache.TryGetValue(name, out var c) && c != null) return c;

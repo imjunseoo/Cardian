@@ -11,7 +11,7 @@ import io, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (대본, 게임 데이터) 쌍. 게임은 Resources/Story 의 모든 json을 읽어 id로 찾는다(뒤 파일이 같은 id를 덮어씀).
-BOOKS = [('04_ch1_script.md', 'ch1.json'), ('06_ch2_script.md', 'ch2.json')]
+BOOKS = [('04_ch1_script.md', 'ch1.json'), ('06_ch2_script.md', 'ch2.json'), ('07_ch3_script.md', 'ch3.json')]
 MAX_COLS = 28
 
 

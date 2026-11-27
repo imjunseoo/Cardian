@@ -31,6 +31,8 @@ namespace Cardian
             f.Sr.sortingOrder = order;
             f.Anim = go.AddComponent<SpriteAnimator>();
             f.Anim.SetSet(set, "idle");
+            var sh = FlashShader;
+            if (sh != null) { f._mat = new Material(sh); f.Sr.sharedMaterial = f._mat; }
             return f;
         }
 
@@ -148,7 +150,72 @@ namespace Cardian
             SetX(x);
         }
 
-        Coroutine _flash;
+        Coroutine _flash, _white;
+        Material _mat;
+        static Shader _flashShader;
+        static bool _flashLooked;
+        static Shader FlashShader
+        {
+            get
+            {
+                if (!_flashLooked) { _flashLooked = true; _flashShader = Resources.Load<Shader>("Shaders/SpriteFlash"); }
+                return _flashShader;
+            }
+        }
+
+        /// <summary>맞는 순간 흰색으로 덮기(11-27 게임 주스). 실제 시간 기준이라 히트스톱 중에도 정해진 길이만 하얗다.</summary>
+        public void WhiteFlash(float seconds, float amount = 1f)
+        {
+            if (_mat == null) { Flash(new Color(1.6f, 1.6f, 1.6f), seconds); return; }
+            if (_white != null) StopCoroutine(_white);
+            _white = StartCoroutine(WhiteCo(seconds, amount));
+        }
+
+        IEnumerator WhiteCo(float d, float amount)
+        {
+            _mat.SetFloat("_Flash", amount);
+            yield return new WaitForSecondsRealtime(d);
+            _mat.SetFloat("_Flash", 0f);
+            _white = null;
+        }
+
+        static Material _ghostMat;
+
+        /// <summary>지금 모습 그대로의 잔상(진한 파랑으로 덮은 실루엣)을 남기고 life초(월드 시간)에 걸쳐 사라지게 한다. 대시용(11-28).</summary>
+        public void Ghost(Color tint, float life)
+        {
+            if (Sr == null || Sr.sprite == null) return;
+            var go = new GameObject("Ghost");
+            go.transform.SetParent(transform.parent, false);
+            go.transform.localPosition = transform.localPosition;
+            go.transform.localScale = transform.localScale;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = Sr.sprite;
+            sr.flipX = Sr.flipX;
+            sr.sortingOrder = Sr.sortingOrder - 1;
+            if (_ghostMat == null && FlashShader != null)
+            {
+                _ghostMat = new Material(FlashShader);
+                _ghostMat.SetColor("_FlashColor", new Color(0.22f, 0.45f, 0.95f, 1f));
+                _ghostMat.SetFloat("_Flash", 0.82f);
+            }
+            if (_ghostMat != null) sr.sharedMaterial = _ghostMat;
+            sr.color = tint;
+            go.AddComponent<GhostFade>().Begin(sr, tint.a, life);
+        }
+
+        sealed class GhostFade : MonoBehaviour
+        {
+            SpriteRenderer _sr; float _a, _life, _t;
+            public void Begin(SpriteRenderer sr, float a, float life) { _sr = sr; _a = a; _life = Mathf.Max(0.01f, life); }
+            void Update()
+            {
+                _t += WorldTime.Dt;
+                float k = _t / _life;
+                if (k >= 1f) { Destroy(gameObject); return; }
+                var c = _sr.color; c.a = _a * (1f - k); _sr.color = c;
+            }
+        }
 
         public void Flash(Color c, float duration)
         {

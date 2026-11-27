@@ -15,7 +15,7 @@ namespace Cardian
     /// </summary>
     public static class GameSettings
     {
-        [Serializable] sealed class Data { public int music = 100, sfx = 100, textSpeed = 1; public bool fullscreen = true, shake = true, guide = true; }
+        [Serializable] sealed class Data { public int music = 100, sfx = 100, textSpeed = 1, battleSpeed = 1; public bool fullscreen = true, shake = true, guide = true; }
 
         public static int Music = 100, Sfx = 100, TextSpeed = 1;
         public static bool Fullscreen = true;
@@ -23,6 +23,9 @@ namespace Cardian
         public static bool Shake = true;
         /// <summary>필드 길 안내(UI_SPEC 14-1, G로 켜고 끔). 세이브가 아니라 설정 파일에 남는다.</summary>
         public static bool Guide = true;
+        /// <summary>전투 배속 단계(0 = ×1, 1 = ×1.5, 2 = ×2, 11-27 "속도감"). 개시 뒤 연출에만, 경합·배치는 늘 ×1.</summary>
+        public static int BattleSpeedStep = 1;
+        public static float BattleSpeed => BattleSpeedStep <= 0 ? 1f : BattleSpeedStep >= 2 ? 2f : 1.5f;
         static bool _loaded;
 
         static string FilePath => Path.Combine(DebugAutomation.Arg("-cdSaveDir") ?? Application.persistentDataPath, "settings.json");
@@ -40,7 +43,7 @@ namespace Cardian
                 if (SaveSystem.Enabled && File.Exists(FilePath))
                 {
                     var d = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
-                    Music = Mathf.Clamp(d.music, 0, 100); Sfx = Mathf.Clamp(d.sfx, 0, 100); TextSpeed = Mathf.Clamp(d.textSpeed, 0, 2); Shake = d.shake; Guide = d.guide;
+                    Music = Mathf.Clamp(d.music, 0, 100); Sfx = Mathf.Clamp(d.sfx, 0, 100); TextSpeed = Mathf.Clamp(d.textSpeed, 0, 2); Shake = d.shake; Guide = d.guide; BattleSpeedStep = Mathf.Clamp(d.battleSpeed, 0, 2);
                 }
             }
             catch (Exception e) { Debug.LogWarning("[Settings] 불러오기 실패: " + e.Message); }
@@ -53,7 +56,7 @@ namespace Cardian
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                File.WriteAllText(FilePath, JsonUtility.ToJson(new Data { music = Music, sfx = Sfx, textSpeed = TextSpeed, fullscreen = Fullscreen, shake = Shake, guide = Guide }, true));
+                File.WriteAllText(FilePath, JsonUtility.ToJson(new Data { music = Music, sfx = Sfx, textSpeed = TextSpeed, fullscreen = Fullscreen, shake = Shake, guide = Guide, battleSpeed = BattleSpeedStep }, true));
             }
             catch (Exception e) { Debug.LogWarning("[Settings] 저장 실패: " + e.Message); }
         }
@@ -283,19 +286,19 @@ namespace Cardian
 
         readonly RectTransform[] _volFill = new RectTransform[2], _volKnob = new RectTransform[2];
         readonly TextMeshProUGUI[] _volNum = new TextMeshProUGUI[2];
-        readonly Button[] _screenBtn = new Button[2], _speedBtn = new Button[3], _shakeBtn = new Button[2];
+        readonly Button[] _screenBtn = new Button[2], _speedBtn = new Button[3], _shakeBtn = new Button[2], _battleBtn = new Button[3];
         Button _tutorialBtn;
         TextMeshProUGUI _tutorialNote;
         bool _tutorialQueued;
-        static readonly int[] RowY = { 164, 194, 228, 262, 296, 330 };
+        static readonly int[] RowY = { 147, 177, 211, 245, 279, 313, 347 };
 
         void BuildSettings()
         {
             _settings = Ui.Rect("Settings", _root).Place(0, 0, Layout.UiW, Layout.UiH);
             Ui.Image(_settings, "Dim", Placeholder.White(), (Color)Palette.A('0', 0.6f), raycast: true).rectTransform.Place(0, 0, Layout.UiW, Layout.UiH);
-            Dialog(_settings, "Box", 300, 118, 360, 304);
-            T(_settings, StoryDb.Text("menu_settings", "설정"), Ui.Big, '7', 300, 132, 360, 14, TextAlignmentOptions.Midline);
-            string[] names = { "배경음", "효과음", "화면", "글자 속도", "화면 흔들림", "튜토리얼" };
+            Dialog(_settings, "Box", 300, 101, 360, 338);
+            T(_settings, StoryDb.Text("menu_settings", "설정"), Ui.Big, '7', 300, 115, 360, 14, TextAlignmentOptions.Midline);
+            string[] names = { "배경음", "효과음", "화면", "글자 속도", "화면 흔들림", "튜토리얼", "전투 속도" };
             for (int i = 0; i < names.Length; i++) T(_settings, names[i], Ui.Small, '5', 324, RowY[i], 80, 12);
             var frame = A.UiSprite("ui_timer_bar", "ui_timer_bar/frame");
             var fill = A.Sprite("ui_timer_bar/fill");
@@ -315,17 +318,21 @@ namespace Cardian
                 drag.Changed = v => SetVolume(k, Mathf.RoundToInt(v * 100f));
                 drag.Wheel = d => SetVolume(k, (k == 0 ? GameSettings.Music : GameSettings.Sfx) + 5 * d); // 휠로 5씩
             }
-            _screenBtn[0] = Btn(_settings, "전체 화면", 420, 223, 88, 22, () => SetScreen(true), Ui.Small);
-            _screenBtn[1] = Btn(_settings, "창", 512, 223, 88, 22, () => SetScreen(false), Ui.Small);
-            _speedBtn[0] = Btn(_settings, "느리게", 420, 257, 56, 22, () => SetSpeed(0), Ui.Small);
-            _speedBtn[1] = Btn(_settings, "보통", 480, 257, 56, 22, () => SetSpeed(1), Ui.Small);
-            _speedBtn[2] = Btn(_settings, "빠르게", 540, 257, 60, 22, () => SetSpeed(2), Ui.Small);
-            _shakeBtn[0] = Btn(_settings, "켜기", 420, 291, 88, 22, () => SetShake(true), Ui.Small);
-            _shakeBtn[1] = Btn(_settings, "끄기", 512, 291, 88, 22, () => SetShake(false), Ui.Small);
-            _tutorialBtn = Btn(_settings, "다시 보기", 420, 325, 88, 22, () => { TutorialReset?.Invoke(); _tutorialQueued = true; RefreshSettings(); }, Ui.Small);
-            _tutorialNote = T(_settings, "다음 전투부터 다시 나와요", Ui.Tiny, 'w', 512, 331, 128, 10);
-            Ui.Image(_settings, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(316, 360, 328, 1);
-            Btn(_settings, "닫기", 430, 376, 100, 26, CloseSettings);
+            _screenBtn[0] = Btn(_settings, "전체 화면", 420, RowY[2] - 5, 88, 22, () => SetScreen(true), Ui.Small);
+            _screenBtn[1] = Btn(_settings, "창", 512, RowY[2] - 5, 88, 22, () => SetScreen(false), Ui.Small);
+            _speedBtn[0] = Btn(_settings, "느리게", 420, RowY[3] - 5, 56, 22, () => SetSpeed(0), Ui.Small);
+            _speedBtn[1] = Btn(_settings, "보통", 480, RowY[3] - 5, 56, 22, () => SetSpeed(1), Ui.Small);
+            _speedBtn[2] = Btn(_settings, "빠르게", 540, RowY[3] - 5, 60, 22, () => SetSpeed(2), Ui.Small);
+            _shakeBtn[0] = Btn(_settings, "켜기", 420, RowY[4] - 5, 88, 22, () => SetShake(true), Ui.Small);
+            _shakeBtn[1] = Btn(_settings, "끄기", 512, RowY[4] - 5, 88, 22, () => SetShake(false), Ui.Small);
+            _tutorialBtn = Btn(_settings, "다시 보기", 420, RowY[5] - 5, 88, 22, () => { TutorialReset?.Invoke(); _tutorialQueued = true; RefreshSettings(); }, Ui.Small);
+            _tutorialNote = T(_settings, "다음 전투부터 다시 나와요", Ui.Tiny, 'w', 512, RowY[5] + 1, 128, 10);
+            _battleBtn[0] = Btn(_settings, "×1", 420, RowY[6] - 5, 56, 22, () => SetBattleSpeed(0), Ui.Small);
+            _battleBtn[1] = Btn(_settings, "×1.5", 480, RowY[6] - 5, 56, 22, () => SetBattleSpeed(1), Ui.Small);
+            _battleBtn[2] = Btn(_settings, "×2", 540, RowY[6] - 5, 60, 22, () => SetBattleSpeed(2), Ui.Small);
+            T(_settings, "전투 중 Space·우클릭을 누르고 있으면 더 빨라져요", Ui.Tiny, 'w', 324, RowY[6] + 18, 300, 10);
+            Ui.Image(_settings, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(316, 391, 328, 1);
+            Btn(_settings, "닫기", 430, 403, 100, 26, CloseSettings);
             _settings.gameObject.SetActive(false);
         }
 
@@ -351,6 +358,8 @@ namespace Cardian
 
         void SetShake(bool on) { GameSettings.Shake = on; GameSettings.Save(); RefreshSettings(); }
 
+        void SetBattleSpeed(int s) { GameSettings.BattleSpeedStep = s; GameSettings.Save(); RefreshSettings(); }
+
         void RefreshSettings()
         {
             var hover = A.UiSprite("ui_button", "ui_button/hover");
@@ -373,6 +382,7 @@ namespace Cardian
             for (int i = 0; i < 3; i++) _speedBtn[i].GetComponent<Image>().sprite = GameSettings.TextSpeed == i ? hover : normal;
             _shakeBtn[0].GetComponent<Image>().sprite = GameSettings.Shake ? hover : normal;
             _shakeBtn[1].GetComponent<Image>().sprite = GameSettings.Shake ? normal : hover;
+            for (int i = 0; i < 3; i++) _battleBtn[i].GetComponent<Image>().sprite = GameSettings.BattleSpeedStep == i ? hover : normal;
         }
 
         public void OpenSettings()

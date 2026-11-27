@@ -103,6 +103,9 @@ namespace Cardian
             AnyOk = any;
         }
 
+        /// <summary>완벽 패링: 보통 경합(돌 묶음 아님)을 시간의 반 이상 남기고 성공.</summary>
+        public bool Perfect => State == ClashState.Success && GroupStart == null && TimeLeft >= TimeLimit * Stats.PerfectLeft;
+
         /// <summary>무리 가운데 하나라도 성공했는가(보통 경합에선 Success와 같다).</summary>
         public bool AnyOk { get; private set; }
     }

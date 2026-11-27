@@ -131,6 +131,7 @@ namespace Cardian.Tests
             Assert.AreEqual(Phase.ParryClash, m.Phase);
             var c = m.Clash;
             Assert.That(c.Keys.Length, Is.InRange(Stats.ClashMinKeys, Stats.ClashMaxKeys));
+            c.Tick(c.TimeLimit * 0.6f); // 시간을 반 넘게 써서 보통 성공(완벽 패링 아님)
             foreach (var k in c.Keys) Assert.IsTrue(c.Press(k));
             Assert.AreEqual(ClashState.Success, c.State);
             int hp = m.EnemyHp;
@@ -165,6 +166,22 @@ namespace Cardian.Tests
             Assert.AreEqual(ClashState.Running, t.State);
             t.Tick(0.5f);
             Assert.AreEqual(ClashState.Failed, t.State);
+        }
+
+        [Test]
+        public void Clash_FastFinish_IsPerfect()
+        {
+            var fast = new Clash(new[] { 'W', 'A', 'S', 'D' }, 3f);
+            fast.Tick(1.0f);
+            foreach (var k in "WASD") fast.Press(k);
+            Assert.IsTrue(fast.Perfect, "시간을 반 넘게 남기고 끝냄");
+
+            var slow = new Clash(new[] { 'W', 'A', 'S', 'D' }, 3f);
+            slow.Tick(1.8f);
+            foreach (var k in "WASD") slow.Press(k);
+            Assert.AreEqual(ClashState.Success, slow.State);
+            Assert.IsFalse(slow.Perfect, "반 넘게 써서 성공은 보통");
+            Assert.AreEqual(9, (int)System.Math.Ceiling(6 * Stats.PerfectMul), "반격 ×1.5 올림");
         }
 
         [Test]

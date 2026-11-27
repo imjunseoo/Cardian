@@ -19,6 +19,11 @@ namespace Cardian
         float _freezeUntil;
         bool _freezing;
         int _push;
+        /// <summary>빨리 감기를 받는 구간(개시 ~ 다음 배치 전, 경합·안내 제외).</summary>
+        bool _fast, _inClash;
+        /// <summary>지금 발동 중인 칸(0~2, 아니면 −1): 1→2→3칸으로 갈수록 타격이 세진다.</summary>
+        int _slotNow = -1;
+        int _filledBefore;
 
         /// <summary>자동 검증용: 배치 단계에 들어오면 호출.</summary>
         public static Action<BattleModel, BattleUi> OnPlanStarted;
@@ -53,6 +58,10 @@ namespace Cardian
             Time.timeScale = 1f;
             _m = m; _w = w; _ui = ui;
             WorldTime.Scale = 1f;
+            WorldTime.Frozen = false;
+            _fast = _inClash = false;
+            _slotNow = -1;
+            _filledBefore = 0;
             ClearBossFx();
             _sayDeflect = false;
             _ui.CommitRequested -= OnCommit;
@@ -72,9 +81,15 @@ namespace Cardian
         {
             StopAllCoroutines();
             FighterView.Frozen = false;
+            WorldTime.Frozen = false;
             _freezing = false;
+            _fast = _inClash = false;
+            Time.timeScale = 1f;
+            WorldTime.Scale = 1f;
             _m = null;
         }
+
+        void OnDisable() { Time.timeScale = 1f; WorldTime.Frozen = false; WorldTime.Scale = 1f; }
 
         void OnCommit() { if (_m != null && _m.Phase == Phase.Plan) _commit = true; }
 
@@ -111,17 +126,38 @@ namespace Cardian
         {
             if (_m != null && _m.Phase == Phase.Plan && _ui.PlanEnabled && !_ui.TipOpen && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
                 _commit = true;
+            // 빨리 감기(11-27): 설정 배속(×1·×1.5·×2) × Space 또는 마우스 오른쪽을 누르는 동안 ×2(최대 ×3). 경합·안내·배치 중에는 ×1.
+            float want = 1f;
+            if (_m != null && _fast && !_inClash && !_ui.TipOpen)
+            {
+                want = GameSettings.BattleSpeed;
+                bool hold = (Keyboard.current != null && Keyboard.current.spaceKey.isPressed) || (Mouse.current != null && Mouse.current.rightButton.isPressed)
+                            || DebugAutomation.Flag("-cdFast");
+                if (hold) want = Mathf.Min(3f, want * 2f);
+            }
+            if (!Mathf.Approximately(Time.timeScale, want)) Time.timeScale = want;
+            if (_ui != null) _ui.FastMark(want > GameSettings.BattleSpeed + 0.01f ? want : 1f); // 설정 배속은 늘 그대로라 표시 안 함, 눌러서 더 빠를 때만
+            // 세 칸이 다 차면: 리에트가 자세를 다잡고 [전투 개시]가 숨 쉰다
+            if (_m != null && _m.Phase == Phase.Plan && _ui.PlanEnabled)
+            {
+                int filled = 0;
+                for (int i = 0; i < Stats.SlotCount; i++) if (_m.Slots[i] != null) filled++;
+                if (filled == Stats.SlotCount && _filledBefore < Stats.SlotCount) { Hero.Play("ready", next: "stance"); AudioManager.SfxOr("sfx_ui_equip", "sfx_card_place", 0.6f); }
+                _ui.PulseStart(filled == Stats.SlotCount);
+                _filledBefore = filled;
+            }
+            else if (_ui != null) _ui.PulseStart(false);
         }
 
         static IEnumerator Ms(float ms) { if (ms > 0f) yield return new WaitForSeconds(ms / 1000f); }
 
         void Signal(Phase p) => OnPhase?.Invoke(p);
 
-        // ── 히트스톱: 캐릭터 애니·이동만 멈춤, 겹치면 긴 쪽 하나 ──
+        // ── 히트스톱(11-27 게임 주스): 캐릭터·이펙트·날아가는 돌까지 월드 전체가 멈춤, 겹치면 긴 쪽 하나. UI·흔들림·경합 타이머는 계속 ──
 
         void Stop(int ms)
         {
-            float until = Time.unscaledTime + ms / 1000f;
+            float until = Time.unscaledTime + ms / 1000f / Mathf.Max(1f, Time.timeScale);
             if (until > _freezeUntil) _freezeUntil = until;
             if (!_freezing) StartCoroutine(FreezeCo());
         }
@@ -130,8 +166,10 @@ namespace Cardian
         {
             _freezing = true;
             FighterView.Frozen = true;
+            WorldTime.Frozen = true;
             while (Time.unscaledTime < _freezeUntil) yield return null;
             FighterView.Frozen = false;
+            WorldTime.Frozen = false;
             _freezing = false;
         }
 
@@ -182,6 +220,8 @@ namespace Cardian
                 yield return FoeArrivals(); // 2장: 보스 울음 · 졸개 등장
                 yield return Tips("plan");
                 _commit = false;
+                _fast = false;
+                _filledBefore = 0;
                 _ui.SetPlanEnabled(true);
                 Signal(Phase.Plan);
                 OnPlanStarted?.Invoke(_m, _ui);
@@ -191,8 +231,10 @@ namespace Cardian
                 _ui.HideBanner();
                 AudioManager.Sfx("sfx_commit");
                 var plan = _m.Commit();
+                _ui.PulseStart(false);
+                _fast = true;
                 yield return _ui.CommitGlow();
-                yield return Ms(300);
+                yield return Ms(180);
 
                 // 1-3·1-4 PlayerAttack
                 Signal(Phase.PlayerAttack);
@@ -202,6 +244,7 @@ namespace Cardian
                     if (_m.IsOver) break;
                     yield return PlayAction(a);
                 }
+                _slotNow = -1;
                 if (_m.IsOver) break;
 
                 // 1-5 EnemyAttack ~ 1-11
@@ -210,7 +253,8 @@ namespace Cardian
 
                 yield return _ui.DiscardCo(); // 쓴 카드 → 버린 더미
                 _m.EndTurn();
-                yield return Ms(240);
+                _fast = false;
+                yield return Ms(160);
             }
 
             _ui.SetPlanEnabled(false);
@@ -221,13 +265,52 @@ namespace Cardian
 
         // ───────────────────────── 1-3·1-4 내 카드 발동 ─────────────────────────
 
+        // 베기 1프레임(칼을 치켜든 자세)의 칼끝, 발 기준(heroine 64×48, 발 = (32, 47))
+        static readonly Vector2 SlashRaiseTip = new Vector2(6, 28);
+        static readonly Color GhostTint = new Color(1f, 1f, 1f, 0.75f); // 잔상 색은 FighterView.Ghost의 진한 파랑(안개 낀 배경에 묻히지 않게)
+
+        /// <summary>
+        /// 근접 돌진 전 숨 고르기(11-28): 월드가 0.3배로 느려지고, 리에트가 칼을 치켜들며(베기 1프레임) 4px 물러난 뒤 칼끝이 반짝 → 원래 속도로.
+        /// 게임 시간 약 0.24초 + 슬로우 드나듦 0.09초(실제).
+        /// </summary>
+        IEnumerator Windup(Vector2 tip)
+        {
+            Hero.ShowFrame("slash", 1, hold: true);
+            AudioManager.SfxOr("sfx_slow_in", "sfx_parry", 0.4f, 1.3f);
+            StartCoroutine(SlowTo(0.3f, 0.04f));
+            StartCoroutine(Hero.MoveTo(Hero.X - 4, 0.05f));
+            yield return Ms(80);
+            _w.Fx("fx_hit_spark", tip, 61, "play", false, Palette.White, 8);
+            yield return Ms(160);
+            yield return SlowTo(1f, 0.05f);
+        }
+
+        /// <summary>빠른 돌진(ease-out) + 14px마다 잔상(파란 실루엣, 0.2초에 사라짐).</summary>
+        IEnumerator DashTo(FighterView f, float x, float dur)
+        {
+            float from = f.X, t = 0f, lastX = float.MinValue;
+            while (t < dur)
+            {
+                if (FighterView.Frozen) { yield return null; continue; }
+                if (Mathf.Abs(f.X - lastX) >= 14f) { f.Ghost(GhostTint, 0.2f); lastX = f.X; }
+                t += WorldTime.Dt;
+                float k = Mathf.Clamp01(t / dur);
+                f.SetX(Mathf.Lerp(from, x, 1f - (1f - k) * (1f - k)));
+                yield return null;
+            }
+            f.SetX(x);
+        }
+
         IEnumerator PlayAction(SlotAction a)
         {
-            _ui.FireSlot(a.Slot);
             _cur = View(_m.Focus); // 앞 칸에서 지목한 적이 쓰러졌으면 다음 적으로 넘어가 있다
             _m.HitSlot = a.Slot;
-            yield return Ms(120);
+            _slotNow = a.Slot;
             string id = a.Card.Id;
+            if (id == "arcane_slash") yield return _ui.CutInCo(a.Card.Name); // 강한 카드: 리에트 눈매 컷인
+            yield return _ui.CastCo(a.Slot, a.Card, H(0, 16));
+            Hero.WhiteFlash(0.04f, 0.35f); // 카드 힘이 리에트에게 들어감
+            yield return Ms(40);
 
             if (a.Card.Kind == CardKind.Attack)
             {
@@ -236,20 +319,25 @@ namespace Cardian
                 else if (id == "arcane_slash") yield return ArcaneSlash(a);
                 else
                 {
-                    // 근접: 적 앞 E.x − 24까지 대시 120ms(칼끝 +19가 고블린 몸 앞에 닿는 거리)
+                    // 근접(11-28 사용자 "적 앞으로 가기 전에 살짝 슬로우 후 대시"):
+                    // ① 숨 고르기(Windup) ② 베기 2프레임(칼을 뒤로 뺀 자세)으로 적 앞 E.x − 24까지 잔상 대시 90ms
+                    // ③ 도착하자마자 3프레임(휘두름)부터 → 4프레임에 명중(칼끝 +19가 고블린 몸 앞에 닿는 거리)
+                    yield return Windup(H(SlashRaiseTip.x, SlashRaiseTip.y));
                     Dust(H(-6, 4), false);
-                    yield return Hero.MoveTo(Enemy.X - 24, 0.12f, easeOut: true);
-                    Hero.Play("slash");
+                    AudioManager.SfxOr("sfx_chain_dash", "sfx_slash", 0.6f, 1.2f);
+                    Hero.ShowFrame("slash", 2, hold: true);
+                    yield return DashTo(Hero, Enemy.X - 24, 0.09f);
+                    Hero.ShowFrame("slash", 3, hold: false);
                     AudioManager.Sfx("sfx_slash");
-                    yield return Ms(180);
+                    yield return Ms(60);
                     _w.Fx("fx_slash", H(12, 15), 60, "play", false, Palette.White, 24);
                     _w.Fx("fx_hit_spark", E(-5 + UnityEngine.Random.Range(-1, 2), 10 + UnityEngine.Random.Range(-1, 2)), 61, "play", false, Palette.Gold, 12);
-                    yield return HitEnemy(a.DamagePerHit, 60, 2, 100);
+                    yield return HitEnemy(a.DamagePerHit, 50, 2, 90);
                     yield return WaitAnimEnd(Hero);
                 }
                 if (!_m.IsOver)
                 {
-                    yield return Ms(200);
+                    yield return Ms(130);
                     Hero.Loop("stance");
                     if (Mathf.Abs(Hero.X - Hero.HomeX) > 0.5f) // 제자리 기술(마력 베기)은 돌아올 필요 없음
                     {
@@ -293,10 +381,10 @@ namespace Cardian
                     break;
                 default: // parry: 발동 없음, 대기 표시만
                     _ui.SlotGlow(a.Slot);
-                    yield return Ms(150);
+                    yield return Ms(100);
                     yield break;
             }
-            yield return Ms(200);
+            yield return Ms(140);
         }
 
         /// <summary>
@@ -322,7 +410,11 @@ namespace Cardian
             AudioManager.Sfx("sfx_hit_enemy", 0.45f, 1.3f);
             StartCoroutine(Enemy.Jitter(0.08f, 1));
             _ui.Shake(1, 60, +1);
-            yield return Ms(110);
+            // 팽팽해지는 한 박자 = 슬로우(11-28 "가기 전에 살짝 슬로우 후 대시")
+            StartCoroutine(SlowTo(0.3f, 0.04f));
+            AudioManager.SfxOr("sfx_slow_in", "sfx_parry", 0.35f, 1.4f);
+            yield return Ms(150);
+            yield return SlowTo(1f, 0.05f);
 
             // ③ 잡아당기며 날아감
             AudioManager.Sfx("sfx_chain_dash");
@@ -333,9 +425,11 @@ namespace Cardian
             float target = Enemy.X - 24, start = Hero.X;
             bool pose4 = false;
             int handX = pull ? 15 : 11;
+            float lastGhost = float.MinValue;
             yield return Hero.FlyTo(target, 0.16f, pull ? 3 : 5, x =>
             {
                 if (chain != null) chain.ConsumeBefore(x + handX);
+                if (Mathf.Abs(x - lastGhost) >= 12f) { Hero.Ghost(GhostTint, 0.2f); lastGhost = x; }
                 if (!pull && !pose4 && x > (start + target) / 2f) { pose4 = true; Hero.ShowFrame(tag, 4, hold: true); }
             });
 
@@ -378,11 +472,13 @@ namespace Cardian
             _w.Dim(0.45f, 0.08f);
             if (hasCharge) Hero.Loop("arcane_charge"); else Hero.ShowFrame(tag, 2, hold: true);
             AudioManager.SfxOr("sfx_arcane_charge", "sfx_buff", 1f, 1.2f);
-            if (art.Anim("fx_arcane_charge") != null) _w.Fx("fx_arcane_charge", H(ArcaneChargeAt.x, ArcaneChargeAt.y), 60);
+            GameObject chargeFx = null;
+            if (art.Anim("fx_arcane_charge") != null) chargeFx = _w.FxObject("fx_arcane_charge", H(ArcaneChargeAt.x, ArcaneChargeAt.y), 60, "play", loop: true); // 모으는 내내 돈다
             else _w.Fx("fx_buff", H(7, 16), 60, "play", false, Palette.Cyan, 24, ArcaneTint);
-            yield return Ms(300);
-            Hero.Flash(ArcaneTint, 0.06f);
-            yield return Ms(60);
+            yield return Ms(480); // 11-28 "너무 빨리 지나감": 300 → 480
+            Hero.Flash(ArcaneTint, 0.08f);
+            yield return Ms(80);
+            if (chargeFx != null) Destroy(chargeFx);
 
             // ② 방출: 방출 프레임에 검기가 칼끝에서 나간다
             int startFrame = hasCharge ? 1 : 3;
@@ -390,19 +486,23 @@ namespace Cardian
             yield return Ms((Hero.TimeToFrame(tag, ArcaneReleaseFrame) - Hero.TimeToFrame(tag, startFrame)) * 1000f);
             AudioManager.SfxOr("sfx_arcane_wave", "sfx_slash", 1f, 0.85f);
             _ui.Shake(1, 60, +1);
-            // 검기 중심: 칼끝 T → E(−10, T.y) 등속 120ms(앞날이 중심 +10이라 도착 때 적 몸에 닿음), 높이 고정
+            // 검기 중심: 칼끝 T → E(−10, T.y) 등속(앞날이 중심 +10이라 도착 때 적 몸에 닿음), 높이 고정.
+            // 11-28 "너무 빨리 지나감": 나가는 순간 50ms 멈칫 → 월드 0.55배 슬로우 속에서 0.2초(월드 시간) 날아간다(전엔 120ms 그냥)
             Vector2 from = H(ArcaneTip.x, ArcaneTip.y), to = new Vector2(Enemy.Feet.x - 10, from.y);
             if (art.Anim("fx_arcane_charge")?.Get("release") != null) _w.Fx("fx_arcane_charge", from, 61, "release");
             bool hasWave = art.Anim("fx_arcane_wave") != null;
             var wave = hasWave ? _w.FxObject("fx_arcane_wave", from, 62, "fly", loop: true)
                                : _w.FxObject("fx_slash", from, 62, "play", loop: false, tint: ArcaneTint);
-            const float fly = 0.12f;
-            for (float t = 0f; t < fly && wave != null; t += Time.deltaTime)
+            yield return StopWait(50);
+            StartCoroutine(SlowTo(0.55f, 0.03f));
+            const float fly = 0.2f;
+            for (float t = 0f; t < fly && wave != null; t += WorldTime.Dt)
             {
                 WorldView.MoveFx(wave, Vector2.Lerp(from, to, t / fly));
                 yield return null;
             }
             if (wave != null) Destroy(wave);
+            WorldTime.Scale = 1f;
 
             // ③ 명중
             AudioManager.Sfx("sfx_arcane");
@@ -411,6 +511,7 @@ namespace Cardian
             bool bonus = a.Slot == 2; // 3번 칸(마무리) 보너스 "마력 폭발"
             if (!bonus) _w.Dim(0f, 0.15f);
             yield return HitEnemy(a.DamagePerHit, 110, 4, 200);
+            if (!bonus && !_m.IsOver) StartCoroutine(SlowPulse(0.4f, 0.16f)); // 폭발 여운
 
             // ④ 보너스 폭발: 피해는 모델이 한 번에 넣었으므로 숫자는 하나, 폭발·스톱·흔들림만 한 번 더(명중 +120ms)
             _w.Dim(0f, 0.15f);
@@ -438,12 +539,16 @@ namespace Cardian
             var view = Enemy;
             _m.HitEnemy(dmg);
             _hitFoeAlive = foe.Alive;
-            AudioManager.Sfx("sfx_hit_enemy", 0.9f);
+            // 1→2→3칸으로 갈수록: 스톱 +15ms씩, 3칸은 흔들림 +1, 타격음이 반음씩 올라감(11-27 "3칸이 마무리처럼")
+            int slot = Mathf.Clamp(_slotNow, 0, 2);
+            stopMs += 15 * slot;
+            if (slot == 2) shakeA += 1;
+            AudioManager.Sfx("sfx_hit_enemy", 0.9f, 1f + 0.06f * slot);
             if (dmg >= 12) { stopMs += 20; shakeA += 1; }
             if (_m.IsOver) { stopMs = Mathf.Max(stopMs, 200); shakeA = Mathf.Max(shakeA, 4); shakeMs = Mathf.Max(shakeMs, 300); }
             else if (!foe.Alive) { stopMs = Mathf.Max(stopMs, 140); shakeA = Mathf.Max(shakeA, 3); }
             view.Play("hurt", next: foe.Alive ? "stance" : null);
-            view.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
+            view.WhiteFlash(0.05f);
             _ui.Shake(shakeA, shakeMs, +1);
             yield return StopWait(stopMs);
             _ui.Float(view.Feet, dmg.ToString(), FloatKind.EnemyDamage);
@@ -653,6 +758,7 @@ namespace Cardian
             StartCoroutine(SlowTo(0.05f, 0.15f));
             _w.Dim(0.3f, 0.15f);
             _ui.SlowBands(true);
+            _inClash = true;
             AudioManager.SfxOr("sfx_slow_in", "sfx_parry", 0.6f);
             Hero.ShowFrame(deflect, 2, hold: true);
             _ui.Portrait("focus");
@@ -690,6 +796,7 @@ namespace Cardian
             StartCoroutine(SlowTo(1f, 0.08f));
             _w.Dim(0f, 0.15f);
             _ui.SlowBands(false);
+            _inClash = false;
             _ui.HideClashAfter(0.5f);
 
             int okN = 0;
@@ -772,6 +879,14 @@ namespace Cardian
         }
 
         /// <summary>월드 시간 배율을 실제 시간 dur 동안 옮김(들어갈 때 ease-out, 나올 때 ease-in).</summary>
+        /// <summary>잠깐 슬로우: 40ms에 target까지 내려가 hold초 머문 뒤 200ms에 돌아온다(실제 시간).</summary>
+        IEnumerator SlowPulse(float target, float hold)
+        {
+            yield return SlowTo(target, 0.04f);
+            yield return new WaitForSecondsRealtime(hold);
+            yield return SlowTo(1f, 0.2f);
+        }
+
         IEnumerator SlowTo(float target, float dur)
         {
             float a = WorldTime.Scale;
@@ -814,10 +929,13 @@ namespace Cardian
             // 1-6 Parry
             Signal(Phase.ParryClash);
             AudioManager.Sfx("sfx_parry");
+            _inClash = true;
             _w.Fx("fx_clash_spark", H(12, 12), 70, "play_3", false, Palette.White, 24);
+            _w.Flash(Color.white, 0.35f, 0.05f);
+            Hero.WhiteFlash(0.05f); Enemy.WhiteFlash(0.05f);
             _ui.Shake(2, 120);
             _ui.Portrait("focus");
-            yield return StopWait(120);
+            yield return StopWait(150);
             Dust(H(-6, 4), false);
             Dust(E(6, 4), true);
             StartCoroutine(Enemy.MoveTo(Layout.ClashEnemyX, 0.15f));
@@ -842,23 +960,33 @@ namespace Cardian
                     if (ok && c.State == ClashState.Running) ClashBeat(idx + 1);
                 }
                 int before = c.Index;
-                c.Tick(Time.deltaTime);
+                c.Tick(Time.unscaledDeltaTime); // 경합 타이머는 실제 시간(빨리 감기·슬로우와 무관)
                 if (c.State == ClashState.Failed && !key.HasValue) _ui.ClashTimeout(before);
                 _ui.UpdateClash(c);
                 yield return null;
             }
             _ui.UpdateClash(c);
+            _inClash = false;
+            bool perfect = c.Perfect;
 
             if (c.State == ClashState.Success)
             {
-                // 1-8 경합 성공
+                // 1-8 경합 성공: 마지막 키 = 가장 큰 순간(스톱 200, 완벽이면 240 + 화면 번쩍), 그다음 잠깐 슬로우로 밀려나는 적을 보여 준다
                 AudioManager.Sfx("sfx_clash_key_" + Mathf.Clamp(c.Keys.Length, 1, 6));
                 AudioManager.Sfx("sfx_parry_success");
                 _w.Fx("fx_clash_spark", H(12, 17), 70, "play_3", false, Palette.White, 28);
                 _w.Fx("fx_parry_flash", H(12, 17), 71, "play", false, Palette.Cyan, 32);
-                _ui.Shake(4, 200);
+                Enemy.WhiteFlash(0.06f);
+                if (perfect)
+                {
+                    _w.Flash(Color.white, 0.55f, 0.06f);
+                    _ui.Banner(Tx("battle_perfect", "완벽한 패링!"), 'B', 0.7f);
+                    AudioManager.Sfx("sfx_parry_success", 0.8f, 1.25f);
+                }
+                _ui.Shake(perfect ? 5 : 4, perfect ? 260 : 200);
                 _ui.HideClashAfter(0.4f); // H2: 결과를 읽을 시간
-                yield return StopWait(160);
+                yield return StopWait(perfect ? 240 : 200);
+                StartCoroutine(SlowPulse(0.3f, 0.22f));
                 Hero.OffsetX = Enemy.OffsetX = 0;
                 Hero.SetX(Hero.X); Enemy.SetX(Enemy.X);
                 Enemy.Play("stagger");
@@ -878,7 +1006,7 @@ namespace Cardian
                 // 1-11 Counter
                 int dmg = _m.FinishClash();
                 Signal(Phase.Counter);
-                _ui.Banner("반격!", 'B', 0.4f);
+                _ui.Banner(perfect ? Tx("battle_perfect_counter", "완벽 반격!") : "반격!", 'B', 0.4f);
                 Hero.Play("counter");
                 AudioManager.Sfx("sfx_counter");
                 StartCoroutine(Hero.MoveTo(Enemy.X - 22, 0.15f, easeOut: false));
@@ -890,10 +1018,11 @@ namespace Cardian
                 AudioManager.Sfx("sfx_hit_enemy");
                 bool down = !_m.Cur.Alive; // 반격에 쓰러짐(다른 적이 남았으면 싸움은 이어진다)
                 Enemy.Play("hurt", next: down ? null : "stance");
-                Enemy.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
+                Enemy.WhiteFlash(0.06f);
                 bool fatal = _m.IsOver;
+                if (fatal || perfect) _w.Flash(Color.white, 0.4f, 0.05f);
                 _ui.Shake(5, fatal ? 300 : 240, +1);
-                yield return StopWait(fatal ? 200 : 140);
+                yield return StopWait(fatal ? 220 : perfect ? 180 : 150);
                 _ui.Float(Enemy.Feet, dmg.ToString(), FloatKind.Counter);
                 yield return WaitAnimEnd(Hero);
                 yield return Ms(200);
@@ -980,7 +1109,8 @@ namespace Cardian
                 if (r.Blocked > 0) { _w.Fx("fx_guard", H(14, 16), 61, "play", false, Palette.Sky, 24); AudioManager.Sfx("sfx_guard"); stop = 90; a = 2; t = 120; }
                 else { stop = 90; a = 3; t = 160; }
                 Hero.Play("hurt", next: fatal ? null : "stance");
-                Hero.Flash(new Color(1f, 0.7f, 0.7f), 0.04f);
+                Hero.WhiteFlash(0.04f);
+                Hero.Flash(new Color(1f, 0.6f, 0.6f), 0.12f);
                 AudioManager.Sfx("sfx_hit_player");
                 _ui.Portrait("hurt");
             }
@@ -1005,7 +1135,7 @@ namespace Cardian
         IEnumerator EnemyReturn()
         {
             if (_m.IsOver) yield break;
-            yield return Ms(120);
+            yield return Ms(90);
             Enemy.Loop("stance");
             Dust(E(-6, 4), false);
             yield return Enemy.MoveTo(Enemy.HomeX, 0.16f);
@@ -1025,11 +1155,12 @@ namespace Cardian
                 yield return Ms(60);
                 _w.SetVisible(Enemy, false);
             }
-            yield return Ms(620);
+            yield return Ms(450);
             Hero.Play("victory", next: "idle");
             _ui.Portrait("smile");
             AudioManager.Sfx("sfx_victory");
             yield return Ms(600);
+            _fast = false;
             _ui.ShowResult(true);
         }
 
@@ -1044,6 +1175,7 @@ namespace Cardian
             Dust(H(8, 4), true);
             _ui.Shake(2, 150);
             yield return Ms(300);
+            _fast = false;
             _ui.ShowResult(false);
         }
     }

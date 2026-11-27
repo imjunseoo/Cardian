@@ -1165,7 +1165,7 @@ namespace Cardian
             if (!PlanEnabled || _selectedHand < 0) return;
             int h = _selectedHand;
             _selectedHand = -1;
-            if (_m.Place(h, slot)) { AudioManager.Sfx("sfx_card_place"); UiFx("fx_card_place", _slot[slot]); }
+            if (_m.Place(h, slot)) { AudioManager.Sfx("sfx_card_place"); UiFx("fx_card_place", _slot[slot]); StartCoroutine(DropIn(slot)); }
         }
 
         public void Drop(CardWidget w, Vector2 screen)
@@ -1179,7 +1179,7 @@ namespace Cardian
                 if (s >= 0)
                 {
                     changed = w.SlotIndex >= 0 ? _m.MoveSlot(w.SlotIndex, s) : _m.Place(w.HandIndex, s);
-                    if (changed) { AudioManager.Sfx("sfx_card_place"); UiFx("fx_card_place", _slot[s]); }
+                    if (changed) { AudioManager.Sfx("sfx_card_place"); UiFx("fx_card_place", _slot[s]); StartCoroutine(DropIn(s)); }
                 }
                 else if (w.SlotIndex >= 0 && OverInventory(screen))
                 {
@@ -1552,6 +1552,201 @@ namespace Cardian
         public void SlotGlow(int k) { if (k >= 0 && k < Stats.SlotCount) UiFx("fx_card_place", _slot[k]); }
 
         public void FireSlot(int slot) => UiFx("fx_slot_fire", _slot[slot]);
+
+        // ───────────── 카드 놓기·쓰기 연출(11-27 사용자 "카드 장착·사용 연출") ─────────────
+
+        CardWidget SlotCard(int slot)
+        {
+            foreach (var c in _cards) if (c != null && c.SlotIndex == slot) return c;
+            return null;
+        }
+
+        /// <summary>칸에 놓는 순간 "철컥": 카드가 10px 위에서 70ms에 떨어져 박히고, 칸이 아래로 2px 눌렸다 1px 튄다.</summary>
+        IEnumerator DropIn(int slot)
+        {
+            yield return null; // 모델 알림으로 다시 만든 카드를 잡는다
+            var w = SlotCard(slot);
+            if (w == null) yield break;
+            var rt = w.Rt;
+            Vector2 at = rt.anchoredPosition;
+            for (float t = 0f; t < 0.07f; t += Time.unscaledDeltaTime)
+            {
+                if (rt == null) yield break;
+                float k = t / 0.07f;
+                rt.anchoredPosition = at + new Vector2(0, Mathf.Round(10f * (1f - k * k)));
+                yield return null;
+            }
+            if (rt == null) yield break;
+            rt.anchoredPosition = at;
+            var srt = _slot[slot];
+            Vector2 sa = srt.anchoredPosition;
+            srt.anchoredPosition = sa + new Vector2(0, -2);
+            yield return new WaitForSecondsRealtime(0.04f);
+            srt.anchoredPosition = sa + new Vector2(0, 1);
+            yield return new WaitForSecondsRealtime(0.04f);
+            srt.anchoredPosition = sa;
+        }
+
+        bool _startPulse;
+        float _startPulseAt;
+
+        /// <summary>세 칸이 다 차면 [전투 개시]가 숨 쉬듯 밝아졌다 어두워진다(놓기 끝 → 개시 유도).</summary>
+        public void PulseStart(bool on) { if (on && !_startPulse) _startPulseAt = Time.unscaledTime; _startPulse = on; }
+
+        void LateUpdate()
+        {
+            if (_start == null) return;
+            var img = _start.GetComponent<Image>();
+            if (_startPulse && PlanEnabled)
+            {
+                float k = 0.5f + 0.5f * Mathf.Sin((Time.unscaledTime - _startPulseAt) * 6f);
+                img.color = Color.Lerp(Color.white, new Color(1f, 0.93f, 0.6f), k);
+            }
+            else img.color = Color.white;
+        }
+
+        static Color KindColor(CardKind k) => k == CardKind.Attack ? new Color(1f, 0.82f, 0.38f) : k == CardKind.Defense ? new Color(0.55f, 0.85f, 1f) : new Color(0.62f, 1f, 0.7f);
+
+        /// <summary>
+        /// 칸 발동: ① 카드가 8px 떠오르며 하얗게 빛남(60ms) ② 카드 이름이 칸 위로 크게 튀어나옴 ③ 빛줄기가 칸에서 리에트 가슴으로 날아감(110ms)
+        /// ④ 카드는 흐려져 제자리(썼음). heroWorld = 리에트 가슴(월드 px). 다 날아가면 끝.
+        /// </summary>
+        public IEnumerator CastCo(int slot, CardDef def, Vector2 heroWorld)
+        {
+            FireSlot(slot);
+            var w = SlotCard(slot);
+            RectTransform rt = w != null ? w.Rt : null;
+            Vector2 at = rt != null ? rt.anchoredPosition : Vector2.zero;
+            Image glow = null;
+            if (rt != null)
+            {
+                glow = Ui.Image(rt, "CastGlow", Placeholder.White(), new Color(1f, 1f, 1f, 0f));
+                glow.rectTransform.Place(0, 0, CardWidget.W, CardWidget.H);
+            }
+            StartCoroutine(NamePop(slot, def));
+            for (float t = 0f; t < 0.06f; t += Time.deltaTime)
+            {
+                float k = t / 0.06f;
+                if (rt != null) rt.anchoredPosition = at + new Vector2(0, Mathf.Round(8f * k));
+                if (glow != null) glow.color = new Color(1f, 1f, 1f, 0.7f * k);
+                yield return null;
+            }
+            Vector2 from = TopLeft(_slot[slot]) + new Vector2(6 + CardWidget.W / 2, 6 + CardWidget.H / 2 - 8);
+            Vector2 to = Layout.WorldToUiPos(heroWorld);
+            yield return Streak(from, to, KindColor(def.Kind), 0.11f);
+            if (glow != null) Destroy(glow.gameObject);
+            if (rt != null) { rt.anchoredPosition = at; var cg = rt.GetComponent<CanvasGroup>(); if (cg != null) cg.alpha = 0.55f; }
+        }
+
+        IEnumerator NamePop(int slot, CardDef def)
+        {
+            var root = Ui.Rect("CastName", DragLayer);
+            root.anchorMin = root.anchorMax = new Vector2(0f, 1f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(160, 18);
+            var cg = root.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false;
+            var tl = TopLeft(_slot[slot]);
+            Vector2 c = new Vector2(tl.x + 6 + CardWidget.W / 2, tl.y - 4);
+            var t = Ui.Outline8(T(root, def.Name, Ui.Big, '7', 0, 0, 160, 18, TextAlignmentOptions.Midline));
+            t.color = KindColor(def.Kind);
+            for (float e = 0f; e < 0.7f; e += Time.deltaTime)
+            {
+                if (root == null) yield break;
+                // 0~80ms 아래에서 튀어 오름(+2 넘침), 그다음 천천히 4px 더 오르며 450ms부터 사라짐
+                float y = e < 0.08f ? Mathf.Lerp(-6f, 14f, e / 0.08f) : e < 0.13f ? Mathf.Lerp(14f, 12f, (e - 0.08f) / 0.05f) : 12f + 4f * (e - 0.13f) / 0.57f;
+                root.anchoredPosition = new Vector2(Mathf.Round(c.x), -Mathf.Round(c.y - y));
+                cg.alpha = e < 0.45f ? 1f : 1f - (e - 0.45f) / 0.25f;
+                yield return null;
+            }
+            if (root != null) Destroy(root.gameObject);
+        }
+
+        /// <summary>빛줄기: 머리(6px) + 꼬리 4개가 위로 볼록한 호를 그리며 날아간다. DragLayer 좌표(왼쪽 위 원점, y 아래로).</summary>
+        IEnumerator Streak(Vector2 from, Vector2 to, Color col, float dur)
+        {
+            const int N = 5;
+            var parts = new RectTransform[N];
+            for (int i = 0; i < N; i++)
+            {
+                int s = i == 0 ? 10 : 9 - i;
+                var img = Ui.Image(DragLayer, "Streak", Placeholder.White(), i == 0 ? Color.white : new Color(col.r, col.g, col.b, 1f - 0.18f * i));
+                parts[i] = img.rectTransform;
+                parts[i].anchorMin = parts[i].anchorMax = new Vector2(0f, 1f);
+                parts[i].pivot = new Vector2(0.5f, 0.5f);
+                parts[i].sizeDelta = new Vector2(s, s);
+                parts[i].gameObject.SetActive(false);
+            }
+            Vector2 P(float k) => Vector2.Lerp(from, to, k) - new Vector2(0, Mathf.Sin(k * Mathf.PI) * 60f);
+            for (float t = 0f; t < dur + 0.05f; t += Time.deltaTime)
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    float k = Mathf.Clamp01((t - 0.012f * i) / dur);
+                    k = k * k; // 빨려 들어가듯 가속
+                    var p = P(k);
+                    parts[i].anchoredPosition = new Vector2(Mathf.Round(p.x), -Mathf.Round(p.y));
+                    parts[i].gameObject.SetActive(t >= 0.012f * i && (t - 0.012f * i) < dur);
+                }
+                yield return null;
+            }
+            foreach (var p in parts) if (p != null) Destroy(p.gameObject);
+        }
+
+        /// <summary>강한 카드 컷인: 화면 가운데를 가로지르는 띠에 리에트 눈매가 오른쪽에서 미끄러져 들어와 머문 뒤 왼쪽으로 빠진다(실제 시간 1.0초, 11-28 "너무 빨리 지나감" 520ms → 1.0초).</summary>
+        public IEnumerator CutInCo(string title)
+        {
+            var band = Ui.Rect("CutIn", _overlay).Place(0, 150, 720, 64);
+            Ui.Image(band, "Bg", Placeholder.White(), new Color(0.04f, 0.05f, 0.1f, 0.92f)).rectTransform.Place(0, 0, 720, 64);
+            var mask = Ui.Rect("Mask", band).Place(0, 2, 720, 60);
+            mask.gameObject.AddComponent<RectMask2D>();
+            var set = A.Anim("portrait_heroine");
+            var clip = set != null ? (set.Get("focus") ?? set.Get("neutral")) : null;
+            var face = Ui.Image(mask, "Face", clip != null && clip.frames.Length > 0 ? clip.frames[0] : set != null ? set.defaultSprite : Placeholder.Portrait());
+            var frt = face.rectTransform;
+            Ui.Image(band, "LineT", Placeholder.White(), new Color(0.55f, 0.95f, 1f, 1f)).rectTransform.Place(0, 0, 720, 2);
+            Ui.Image(band, "LineB", Placeholder.White(), new Color(0.55f, 0.95f, 1f, 1f)).rectTransform.Place(0, 62, 720, 2);
+            var name = Ui.Outline8(T(band, title, Ui.Big, '7', 0, 24, 220, 18, TextAlignmentOptions.MidlineRight));
+            name.color = new Color(0.55f, 0.95f, 1f);
+            var nrt = name.rectTransform;
+            // 얼굴 112×112를 3배(336): 눈 줄(초상 y≈CutInEyeY)이 띠 가운데(30)에 오게
+            const int S = 336;
+            int faceY = 30 - CutInEyeY * 3;
+            float inT = 0.16f, hold = 0.66f, outT = 0.18f;
+            for (float t = 0f; t < inT + hold + outT; t += Time.unscaledDeltaTime)
+            {
+                float x;
+                // 눈(초상 x≈85 → 3배 255)이 띠 가운데쯤(≈430)에 머물게: 얼굴 x 720 → 180, 머무는 동안 156까지 밀림, 그다음 왼쪽으로 빠짐
+                if (t < inT) x = Mathf.Lerp(720f, 180f, 1f - Mathf.Pow(1f - t / inT, 3f));
+                else if (t < inT + hold) x = 180f - 30f * (t - inT) / hold;
+                else x = Mathf.Lerp(150f, -400f, Mathf.Pow((t - inT - hold) / outT, 2f));
+                frt.Place(Mathf.RoundToInt(x), faceY, S, S);
+                nrt.Place(Mathf.RoundToInt(x) - 150, 22, 140, 18);
+                yield return null;
+            }
+            Destroy(band.gameObject);
+        }
+
+        /// <summary>컷인에서 눈 줄 높이(초상 112px 안, 위에서).</summary>
+        public static int CutInEyeY = 60;
+
+        RectTransform _fastMark;
+        TextMeshProUGUI _fastText;
+
+        /// <summary>빨리 감기 표시(게임 화면 오른쪽 위 ">> ×2").</summary>
+        public void FastMark(float speed)
+        {
+            bool on = speed > 1.01f;
+            if (_fastMark == null)
+            {
+                if (!on) return;
+                _fastMark = Ui.Rect("Fast", _overlay).Place(80, 11, 72, 18);
+                Ui.Panel(_fastMark, "Bg", dark: true).rectTransform.Place(0, 0, 72, 18);
+                _fastText = T(_fastMark, "", Ui.Small, '7', 0, 3, 72, 12, TextAlignmentOptions.Midline);
+            }
+            _fastMark.gameObject.SetActive(on);
+            if (on) _fastText.text = speed >= 2.5f ? ">> ×3" : speed >= 1.9f ? ">> ×2" : ">> ×1.5";
+        }
 
         /// <summary>적이 노린 칸 공개(ui_slot/target).</summary>
         /// <summary>적이 노린 칸을 드러낸다: 칸 틀이 target으로 바뀌고 칸 위 가운데에 공격하는 적의 표식이 붙는다. 그 적의 머리 위 표식은 한 번 튄다.</summary>

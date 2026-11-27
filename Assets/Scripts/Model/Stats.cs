@@ -23,6 +23,9 @@ namespace Cardian
 
         // 패링 경합
         public const float ClashTime = 3f;
+        /// <summary>완벽 패링(11-27 "잘하는 사람이 보상받는 구간"): 보통 경합을 제한 시간의 이 비율 이상 남기고 끝내면 반격 피해 ×PerfectMul(올림).</summary>
+        public const float PerfectLeft = 0.5f;
+        public const float PerfectMul = 1.5f;
         public const int ClashMinKeys = 4;
         public const int ClashMaxKeys = 6;
         public const int CounterBase = 6;
