@@ -1,0 +1,24 @@
+{
+"area": "ch1_area_home",
+"edge": "indoor",
+"objects": [
+{
+"kind": "exit",
+"x": 8,
+"y": 3,
+"id": "",
+"art": "",
+"alt": "",
+"to": "mornhill",
+"toX": 32,
+"toY": 11,
+"altX": -1,
+"altY": -1,
+"w": 1,
+"d": 1,
+"gate": false,
+"block": false,
+"far": false
+}
+]
+}

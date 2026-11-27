@@ -17,6 +17,7 @@ namespace Cardian
         public const float Big = 12f, Small = 10f, Tiny = 8f;
 
         static TMP_FontAsset _devFont;
+        static readonly System.Collections.Generic.HashSet<TMP_FontAsset> _primed = new System.Collections.Generic.HashSet<TMP_FontAsset>();
 
         public static bool HasPixelFont => GameAssets.Instance.font != null;
 
@@ -29,6 +30,8 @@ namespace Cardian
             else if (size <= 10.5f && a.fontSmall != null) { f = a.fontSmall; snapped = 10f; }
             else { f = a.font; snapped = 12f; }
             if (f.atlasTextures != null) foreach (var t in f.atlasTextures) if (t != null && t.filterMode != FilterMode.Point) t.filterMode = FilterMode.Point;
+            // 동적 아틀라스: TextSnap 보정의 기준 글자('가'·'0')가 아직 안 그려졌으면 보정을 건너뛴다 → 미리 넣어 둠(검수 #17b U4)
+            if (_primed.Add(f)) f.TryAddCharacters("가0");
             return f;
         }
 

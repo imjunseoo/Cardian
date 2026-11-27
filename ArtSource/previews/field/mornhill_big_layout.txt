@@ -1,0 +1,168 @@
+; mornhill BIG proposal (dot session) — row = gy, column = gx. Letters: see mornhill_big.py
+; size 48 x 36. Copy into Tools/build_maps.py (main) if adopted.
+TTTTTTTTTTTTTTTTTTTTTTTTRTTTTTRTTTTTTTTT~~..d...
+TT....TTTTTRTRTT.T.TTT.TTTTTT.T.R.,.TT.T~~..d...
+TT........,........,.............,,...,.~~..d...
+T.......,....,......WWW............,,...~~..d.TT
+T...................WWW............,....~~..d.TT
+TT...........,..,..pppppp...............~~..d.TT
+T.................ppppppppppp..,..,.....~~..d.TT
+T.......WW........ppppppppppp.,........,~~..d..T
+T.......WW....,...ppppppppppp.........,.~~..d.TT
+TT..............,.pppppppppppdddddddddddbbddd.TT
+T..dddddddddddddddppppppppppp.........,.~~.....T
+R.....d....,,.....ppppppppppp......,WW..~~....TT
+T.WW.,d....,......ppppppppppp.......WW..~~....RT
+TTWW..d..WW....,,.ppppppppppp.........,.~~.....T
+T.....d,.WW........,....d..,...~~~~~~~~~~~....RT
+RT....d,...........,....d,.....~~~~~~~~~~~.,..TT
+TT....d.......,....,....d......~~dddd.......,..T
+TT....d.................d......~~...d...,.....TT
+TTWW..d.........,.WW....d.WW....~~..d.........,T
+T.WW..d.....WW....WW....d.WW....~~..d..........T
+TT.,..d.....WW..,.......d......,~~..d,........TT
+RR....d.............,...d.......~~..d.........TT
+T,....ddddddddddddddddddd.......~~..d.WW,......T
+TT,...d.,...........,...d.......~~..d.WW.......T
+T,....d.WW..............d....,.~~.,,d..........T
+T....,d.WW........,.....d...,..~~...d...,..WW.TT
+TTWW..d.............WW.,d......~~...d......WW..T
+TTWW..d.............WW..d....,.~~...d..........T
+T.....d.................dddddddBBBddddddddd...TT
+T,..,.d.................d......~~.........,....T
+TT....d......,,.........d.......~~...........,.T
+T...,...........,.......d,......~~............TT
+TT....,...,.,...........d......,~~............TT
+TT....,..........,,.....d,....,.~~.........,,.TT
+TTTTTT..TTTT..TTTT.TRTRTdTTTT..T~~.T..TTTTTT.T,R
+TTTTRTTRTTTTTTTTTTTTTRTTTTTTTTTR~~TTTTTTTTTTTTTR
+
+; buildings: art gx0 gy0 w d   (gx0, gy0 = back cell; footprint cells are W in the grid)
+iso_guild 20 3 3 2
+iso_inn 8 7 2 2
+iso_mill 36 11 2 2
+iso_house_a 2 12 2 2
+iso_house_b 9 13 2 2
+iso_house_c 2 18 2 2
+iso_house_d 12 19 2 2
+iso_house_a 18 18 2 2
+iso_house_c 26 18 2 2
+iso_house_b 8 24 2 2
+iso_house_d 2 26 2 2
+iso_house_c 20 26 2 2
+iso_house_a 38 22 2 2
+iso_house_d 43 25 2 2
+iso_gate 43 0 3 1
+
+; objects (1 cell): art gx gy
+iso_well 23 9
+iso_questboard 24 4
+iso_lamp 18 6
+iso_lamp 28 6
+iso_lamp 18 13
+iso_lamp 28 13
+iso_stall 20 14
+iso_stall 22 14
+iso_stall 26 14
+iso_barrels 27 15
+iso_crate 19 15
+iso_bench 21 12
+iso_bench 26 12
+iso_signpost 30 8
+iso_signpost 45 3
+iso_signpost 7 9
+iso_crate 10 6
+iso_barrels 7 6
+iso_cart 39 13
+iso_crate 35 10
+iso_fence 36 1
+iso_fence 37 1
+iso_fence 38 1
+iso_fence 39 1
+iso_fence 42 1
+iso_fence 46 1
+iso_fence 26 31
+iso_fence 27 31
+iso_fence 28 31
+iso_fence 29 31
+iso_fence 30 31
+iso_fence_b 25 29
+iso_fence_b 25 30
+iso_fence 37 31
+iso_fence 38 31
+iso_fence 39 31
+iso_fence 40 31
+iso_fence 41 31
+iso_fence 42 31
+iso_fence 43 31
+iso_fence 44 31
+iso_fence 45 31
+iso_haystack 27 30
+iso_haystack 29 29
+iso_haystack 28 32
+iso_haystack 39 29
+iso_haystack 41 30
+iso_haystack 43 29
+iso_haystack 14 31
+iso_haystack 16 33
+iso_cart 30 32
+iso_cart 15 29
+iso_crate 4 23
+iso_barrels 13 17
+iso_bench 5 16
+iso_crate 4 15
+iso_crate 21 21
+iso_lamp 27 21
+iso_crate 11 27
+iso_lamp 23 29
+iso_lamp 40 25
+iso_crate 46 27
+iso_young_tree 38 33
+iso_rock 4 24
+iso_fern 2 6
+iso_rock 16 8
+iso_young_tree 43 11
+iso_fir 28 33
+iso_bush 35 7
+iso_fir 9 20
+iso_fir 5 8
+iso_rock 38 4
+iso_young_tree 2 2
+iso_young_tree 37 2
+iso_fern 14 13
+iso_mushrooms 14 28
+iso_bush 12 8
+iso_rock 12 33
+iso_deadtree 5 2
+iso_fir 11 17
+iso_young_tree 3 5
+iso_rock 27 4
+iso_bush 17 16
+iso_fir 12 13
+iso_young_tree 2 31
+iso_young_tree 33 6
+iso_rock 45 16
+iso_young_tree 33 3
+iso_fir 12 24
+iso_young_tree 13 2
+iso_bush 27 25
+iso_fir 9 29
+iso_young_tree 29 4
+iso_rock 37 30
+iso_fir 15 27
+iso_fern 21 32
+iso_rock 15 16
+iso_stump 18 30
+iso_deadtree 26 3
+iso_ruin_arch 44 18
+iso_campfire 42 19
+iso_log 43 20
+
+; npcs: name gx gy (art npc_<name>)
+moa 24 6
+dowin 26 8
+torben 35 13
+mina 10 9
+villager_a 21 15
+
+; start 23 11

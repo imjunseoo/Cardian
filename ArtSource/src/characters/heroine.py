@@ -286,12 +286,38 @@ def arcane_tags():
 
 
 ORDER = ["idle", "walk_in", "ready", "stance", "slash", "chain_thrust", "chain_pull", "arcane_charge", "arcane_slash", "buff", "guard",
-         "potion", "parry", "clash", "clash_push", "counter", "hurt", "death", "victory"]
+         "potion", "parry", "deflect", "deflect_2", "clash", "clash_push", "counter", "hurt", "death", "victory"]
+
+# New tags drawn by the "도트 초기 제작" session (2026-11-26 split of work) come in as frames, never as edits of
+# the .aseprite (this script rebuilds the whole file): ArtSource/incoming/heroine/<tag>/f1.png, f2.png, ...
+# (64x48, Cardian palette, feet = bottom centre (32, 47), facing right) + ms.txt (one number: ms per frame).
+# First: `deflect` (FX session 2026-11-26: parrying a thrown stone, 5 x 60), `deflect_2` (two stones in a row,
+# 7 x 60, hit frames 3 and 5). A tag that is not in ORDER is ignored — add new names to ORDER.
+INCOMING = os.path.join(ROOT, "ArtSource", "incoming", "heroine")
+
+
+def incoming_tags():
+    import glob
+    from PIL import Image
+    from pl_import import to_index
+    out = []
+    if not os.path.isdir(INCOMING):
+        return out
+    for d in sorted(os.listdir(INCOMING)):
+        files = sorted(glob.glob(os.path.join(INCOMING, d, "f*.png")), key=lambda p: int(os.path.basename(p)[1:-4]))
+        if not files:
+            continue
+        frames = [to_index(Image.open(p)) for p in files]
+        assert all(f.shape == (48, 64) for f in frames), (d, [f.shape for f in frames])
+        msf = os.path.join(INCOMING, d, "ms.txt")
+        ms = int(open(msf).read().strip()) if os.path.exists(msf) else 60
+        out.append((d, frames, ms))
+    return out
 
 
 def build_tags(outline=True):
     from outline_fix import unify_outline
-    d = {n: (f, ms) for n, f, ms in core_tags() + more_tags()}
+    d = {n: (f, ms) for n, f, ms in core_tags() + more_tags() + incoming_tags()}
     out = [(n, d[n][0], d[n][1]) for n in ORDER if n in d]
     if outline:  # one outer outline colour (ink 0) on every frame, same as the goblin and UI frames
         out = [(n, [unify_outline(f) for f in fr], ms) for n, fr, ms in out]

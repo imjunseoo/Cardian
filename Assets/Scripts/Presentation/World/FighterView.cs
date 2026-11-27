@@ -16,6 +16,8 @@ namespace Cardian
         public int OffsetX; // 경합 밀어붙이기 등 일시 오프셋(월드 px)
         public int OffsetY; // 공중에 뜬 높이(월드 px)
         public bool Hold;   // 연출이 특정 프레임에 멈춰 둠
+        /// <summary>평소 색(전용 그림이 아직 없는 적은 색으로 구분). 번쩍임이 끝나면 이 색으로 돌아온다.</summary>
+        public Color BaseTint = Color.white;
 
         /// <summary>히트스톱: 캐릭터 애니·이동만 멈춤(이펙트는 계속, FX_LOG 0절).</summary>
         public static bool Frozen;
@@ -61,7 +63,7 @@ namespace Cardian
             while (t < duration)
             {
                 if (Frozen) { yield return null; continue; }
-                t += Time.deltaTime;
+                t += WorldTime.Dt;
                 float k = Mathf.Clamp01(t / duration);
                 OffsetY = Mathf.RoundToInt(Mathf.Sin(k * Mathf.PI) * arcPx);
                 SetX(Mathf.Lerp(from, x, k * k));
@@ -82,6 +84,7 @@ namespace Cardian
             ("stance", "idle"), ("ready", "stance"), ("walk_in", "idle"), ("clash_push", "clash"), ("clash", "stance"),
             ("parry", "guard"), ("guard", "stance"), ("stagger", "hurt"), ("counter", "slash"), ("chain_thrust", "slash"),
             ("arcane_slash", "slash"), ("buff", "stance"), ("potion", "stance"), ("victory", "idle"), ("attack", "slash"),
+            ("deflect_2", "deflect"), ("deflect", "parry"), ("attack_big", "attack"), ("wind", "stance"), ("jammed", "stance"), ("call", "stance"), ("throw", "attack"),
         };
 
         public string Resolve(string tag)
@@ -110,7 +113,7 @@ namespace Cardian
         /// <summary>마지막 한 번 재생(Play) 애니가 끝나기까지 남은 시간(히트스톱 동안은 줄지 않음). 대체 태그가 루프여도 한 바퀴 기준.</summary>
         public float OnceRemaining => _onceTag == null ? 0f : _onceLeft;
 
-        void Update() { if (_onceLeft > 0f && !Frozen && !Hold) _onceLeft -= Time.deltaTime; }
+        void Update() { if (_onceLeft > 0f && !Frozen && !Hold) _onceLeft -= WorldTime.Dt; }
 
         public void Loop(string tag) { Hold = false; Anim.Play(Resolve(tag), loop: true); }
 
@@ -136,7 +139,7 @@ namespace Cardian
             while (t < duration)
             {
                 if (Frozen) { yield return null; continue; }
-                t += Time.deltaTime;
+                t += WorldTime.Dt;
                 float k = Mathf.Clamp01(t / duration);
                 k = easeOut ? 1f - (1f - k) * (1f - k) : k * k;
                 SetX(Mathf.Lerp(from, x, k));
@@ -157,7 +160,7 @@ namespace Cardian
         {
             Sr.color = c;
             yield return new WaitForSeconds(d);
-            Sr.color = Color.white;
+            Sr.color = BaseTint;
             _flash = null;
         }
 

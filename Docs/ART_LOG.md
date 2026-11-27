@@ -222,6 +222,390 @@
 - UI 세션 요청(황혼 보라 배경에서 어두운 머리·옷이 묻히지 않게): 모아 머리는 중간 갈색 + 검은 외곽선, 도윈은 밀짚색이라 문제없음. 확인 그림 `ArtSource/previews/portraits/npc_portraits_on_bg.png`(UI의 `ui_portrait_bg` 위에 얹음).
 - PixelLab 20 사용. **남은 크레딧 약 52**(12월 20일 충전).
 
+## 1장 오브젝트 추가 + 큰 모른힐 배치안 (2026-11-25, 사용자: "맵이 지금 너무 작은데, 훨씬 더 크게, 배치되는 오브젝트도 많이 추가하고싶음")
+- 출처는 같음(PixelLab pixflux 장당 1, 아이소메트릭, Cardian 팔레트 → 바닥판 잘라 냄). 기준점 규칙도 같음(건물 = 차지 칸 앞 꼭짓점, 소품 = 발).
+- **건물(`village.py` BUILD)**:
+  | 파일 | 크기 | 차지 W×D | 메모 |
+  |---|---|---|---|
+  | `iso_mill` | 84×86 | 2×2 | 방앗간. **물레방아는 왼쪽 벽(+gy 쪽)** → 그쪽 칸에 물(`~`)을 두면 바퀴가 물에 잠긴 듯 보임(바퀴 아래는 땅선에서 자름) |
+  | `iso_inn` | 102×105 | 2×2 | 여관 「졸린 물레」: 초승달 걸이 간판, 노란 창, **문 앞 의자(왼쪽 벽 앞)**와 등잔. 벽이 2×2보다 살짝(약 0.3칸) 넓음 |
+  | `iso_house_c` | 72×73 | 2×2 | 초가지붕 흰 돌집 |
+  | `iso_house_d` | 70×78 | 2×2 | 푸른 슬레이트 지붕 2층 집, 창 화분 |
+- **마을 소품(1칸)**: `iso_stall` 42×36(줄무늬 차양 시장 좌판, 깔개 잘라 냄) · `iso_haystack` 26×20 · `iso_cart` 48×31(곡식 자루 손수레) · `iso_barrels` 28×24(통 셋) · `iso_bench` 22×22.
+- **숲 소품(1칸, `forest.py`)**: `iso_fir` 24×56(전나무) · `iso_young_tree` 22×48(가는 어린 나무) · `iso_deadtree` 30×48(고목) · `iso_stump` 26×25(그루터기, 이끼 둘레) · `iso_mushrooms` 22×28 · `iso_fern` 30×26(고사리) · `iso_ruin_arch` 60×54(무너진 돌 아치, gy 방향으로 약 2칸 — 옆 칸도 막기). 연두 이끼는 청록으로.
+- **NPC 필드 그림 추가**: `npc_torben`(방앗간 주인: 밀짚·회색 머리, 수염, 앞치마, 밀가루 자루), `npc_mina`(여관 주인: 적갈 머리 + 머릿수건, 붉은 옷 + 앞치마). 태그 `idle_se`·`idle_ne` 4×150. 캐릭터 id 토르벤 `7f4d4ddd…`, 미나 `8fb7df81…`. 떨어진 점 한 개는 `clean_blobs`로 정리.
+- **큰 모른힐 배치안(게임 데이터 아님, 메인용 제안)**: `ArtSource/src/field/mornhill_big.py` → `ArtSource/previews/field/mornhill_big_layout.txt`(메인 `mornhill.txt`와 같은 글자 규칙의 48×36 격자 + 건물 15채·오브젝트 약 100개·NPC 5명 위치), 렌더 `ArtSource/previews/field/mornhill_big.png`.
+  - 북쪽 가운데 길드 + 광장(우물·가로등·벤치·게시판), 광장 남쪽 시장 좌판, 서쪽 여관과 집들, 동쪽 개울(북→남, 방앗간 아래에서 서쪽으로 꺾임)과 방앗간, 돌다리(`b` = `iso_bridge_stone`)를 건너 북동쪽 끝 숲 문(`iso_gate`, 가운데 칸 44,0이 출구), 남쪽 농가(건초·손수레·울타리)와 나무다리(`B`), 동쪽 강가 폐허 아치·모닥불.
+  - 새 글자는 `b`(돌다리)와 `W`(건물 자리, 메인이 이미 벽으로 쓰는 글자) 두 개뿐. 나무는 테두리 `T`/`R` + 안쪽은 오브젝트(덤불·어린 나무·전나무·바위·고사리·그루터기·버섯·통나무·고목).
+- PixelLab: 이번에 24 사용(마을 9, 숲 7, NPC 8). **남은 크레딧 약 28**(12월 20일 충전).
+- **문·물레 방향 (메인이 큰 지도(모른힐 56×44, 숲 84×64)에서 문·물레를 +gx 쪽으로 놓음)**: `iso_mill`은 물레가 **+gy**(왼쪽 벽) 쪽이고 문은 +gx 쪽. `iso_house_c`·`iso_house_d`는 문이 **+gy**(왼쪽 벽) 쪽. → 좌우 반전본 `iso_mill_b`(물레 +gx, 문 +gy), `iso_house_c_b`·`iso_house_d_b`(문 +gx)를 추가함. 크기·2×2·기준점은 같고, 반전본만 빛이 오른쪽 위에서 옴. 다른 건물(길드·house_a·house_b·inn)은 문이 +gx 쪽.
+- **흩뿌리기용 추가(메인 요청: 그루터기·꽃덤불·큰 바위·부서진 수레·유적 조각)**: `iso_flowerbush` 28×25(덤불 + 분홍·흰 꽃, 손그림) · `iso_rock_big` 36×33(이끼 큰 바위) · `iso_cart_logs` 34×27(부서진 수레를 요청했으나 통나무 실은 수레로 나옴 — 숲 벌목 자리용) · `iso_ruin_pillar` 26×35(부러진 룬 기둥 + 받침돌) · `iso_ruin_blocks` 28×22(무너진 돌덩이 더미). 기존 `iso_stump`·`iso_fern`·`iso_young_tree`·`iso_ruin_arch`(gy 방향 약 2칸)도 흩뿌리기에 쓸 수 있음. PixelLab 4 사용, **남은 크레딧 약 24**.
+
+## 필드 상하좌우 방향 추가 (2026-11-25, 메인 요청 — 사용자: "캐릭터 회전할 때마다 어색하다, 방향을 더 늘려야 할 듯")
+- 이동은 8방향인데 그림이 대각선(se·ne)뿐이라 똑바로 옆·위·아래로 걸을 때 어색했음 → 같은 파일에 태그 추가(기존 태그·프레임은 그대로, 32×32, 발 = 아래 가운데). 서쪽(w)은 게임이 e를 좌우 반전.
+- **리에트 `heroine_field`**: `idle_e` 4×150 · `walk_e` 6×100(옆모습, 화면 오른쪽) · `idle_s`/`walk_s`(정면) · `idle_n`/`walk_n`(뒷모습). 탑다운 시험판 클립(`ArtSource/pixellab/field/top/h_*`)을 그대로 씀 — 같은 PixelLab 캐릭터·시점·캔버스이고 칼은 오른손에 낮게(정면에서는 그림 왼쪽, 뒷모습에서는 그림 오른쪽). 정면 걷기는 손이 바뀌던 걸 고친 `h_walk_down2`. 태그 10개·50프레임.
+- **이끼 고블린 `moss_goblin_field`**, **NPC `npc_moa`·`npc_dowin`·`npc_mina`·`npc_torben`·`npc_villager_a`**: `idle_s`·`idle_e`·`idle_n` 4×150. 각 캐릭터의 PixelLab 회전 그림(정면·동·북) 한 장에 숨쉬기를 직접 만듦(`field_chars.breathe()`: 2·3프레임에 가슴선 위를 1px 들어 올림, PixelLab 숨쉬기 템플릿과 같은 움직임).
+- PixelLab 0 사용(남은 약 24).
+
+## 리에트 필드 서쪽 3방향 + 머리핀·칼 손 점검 (2026-11-25, 메인 요청 — 사용자: "따로 그리고")
+- 설정: **머리핀 = 리에트의 오른쪽 머리, 칼 = 오른손**. 그쪽이 화면 뒤로 가면 안 그림. 좌우 반전으로 서쪽을 쓰면 둘 다 왼쪽으로 가서, 서쪽을 따로 만듦.
+- `heroine_field` 태그 16개·80프레임(모두 32×32, 발 = 아래 가운데): 기존 se·ne·e·s·n + **`idle_w`/`walk_w`, `idle_sw`/`walk_sw`, `idle_nw`/`walk_nw`**(4×150 / 6×100). 서쪽은 이제 반전 없이 씀.
+- 점검(`ArtSource/src/field/heroine_dirs.py`, PixelLab 회전 그림 기준):
+  - 맞음: 정면(S) · 옆(E) · 북동(NE) · 뒷모습(N) · 남서(SW).
+  - **틀렸던 것 → 고침**:
+    - **남동(SE)**: 칼이 먼 손(왼손)에 있었음(기존 `idle_se`·`walk_se`도). → 가까운 오른손에 쥐고 칼끝이 왼쪽 아래(정면과 같은 방향)를 향함. `idle_se` = 고친 정지 그림 + 숨쉬기, `walk_se` = 새로 뽑음(`heroine/walk3_se`).
+    - **북서(NW)**: AI 회전 그림이 북동을 뒤집은 것(핀·칼 모두 왼쪽) → 핀을 머리 오른쪽 끝으로, 칼은 오른손에서 오른쪽 아래로(뒷모습과 같은 방향).
+    - **서(W)**: AI 회전 그림은 칼을 앞손(왼손)에 쥐었음 → 앞손은 비우고, 칼날이 몸 뒤(오른손)에서 뒤쪽 아래로 보이게 그림(북서와 이어짐). 칼날을 앞에 둔 첫 시도는 걷기에서 다시 앞손에 쥐어져 버렸음.
+    - **뒷모습 대기(`idle_n`)**: 머리핀이 빠져 있었음(걷기에는 있음) → 머리 오른쪽에 다시 찍음.
+  - 서쪽 3방향과 남동의 대기 = 고친 정지 그림 + `breathe()`, 걷기 = PixelLab v3(고친 정지 그림을 시작 프레임으로, 방향당 1) → `ArtSource/pixellab/field/heroine/walk_w2`, `walk_sw`, `walk_nw`, `walk3_se`. 고친 정지 그림은 `heroine/fixed/`.
+- 확인 그림 `ArtSource/previews/field/heroine_field_8dir.png`(8방향 대기·걷기 1장씩).
+- PixelLab 5 사용(걷기 4 + 서쪽 다시 1). **남은 크레딧 약 19**.
+
+## 리에트 필드 대기 북·북동·동 다시 (2026-11-25, 메인 요청 — 사용자: "12시방향 ..., 1시~3시방향을 바라보는 모습의 Idle모션이 어색함")
+- 원인: 세 방향 대기만 PixelLab 숨쉬기 템플릿을 그대로 쓰고 있었음.
+  - 북동 `idle_ne`: 3·4번째 프레임에서 몸 전체가 왼쪽·위로 1px 밀렸다 돌아옴(발이 들림).
+  - 동 `idle_e`: 손·칼·코트 자락을 프레임마다 다르게 그리고 흰 점이 튐.
+  - 북 `idle_n`: 먼 팔과 머리핀 자리가 흔들림.
+  - 지적 없는 남동·서·남서·북서는 "한 장 + `breathe()`"(2·3번째 프레임에 가슴 위 1px)라 박자가 달랐음.
+- 고침: 세 방향도 **캐릭터 회전 그림 한 장(`pixellab/field/heroine/rot/north|north-east|east`) + `breathe()`, 4×150**. 발 위치 고정, 움직임 폭·박자가 남동과 같음. 핀(오른쪽 머리)·칼(오른손)은 회전 그림에 이미 맞게 있음.
+- 전/후 비교 `ArtSource/previews/field/heroine_idle_fix_before_after.gif`(움직임) · `.png`(첫 프레임). 위 = 전, 아래 = 후, 오른쪽 두 칸은 기준(남동·남).
+- PixelLab 0.
+- **추가(같은 날, 사용자: "6시를 바라보는 캐릭터도 좀 어색하네") — 남쪽 `idle_s`·`walk_s`**:
+  - `idle_s`도 템플릿이라 프레임마다 얼굴(눈·앞머리)과 코트가 다시 그려져 흔들렸음 → 다른 일곱 방향과 같이 **정면 회전 그림 한 장 + 숨쉬기**.
+  - `walk_s`는 다리·칼은 괜찮았지만 머리가 **두 눈이 다 보이는 얼굴**(설정·초상은 앞머리가 오른쪽 눈 = 화면 왼쪽 눈을 덮음)이고 대기보다 머리가 1줄 짧았음 → 프레임마다 정면 그림의 머리를 그 프레임의 턱 위치에 얹음(걸음의 위아래 흔들림은 그대로, 몸·다리·칼은 걷기 그대로).
+  - 여덟 방향 대기 확인: 발 31줄 모두 같음, 머리 꼭대기 4줄(정면·남동·남서)·5줄(나머지, 옆·뒤 각도라 1px 낮음), 키 27~28px, 숨쉬기 = 모두 2·3번째 프레임에 가슴 위 1px, 4×150. 머리핀은 오른쪽 머리(서·남서에서는 가려짐), 칼은 오른손.
+  - 확인 그림: `ArtSource/previews/field/heroine_idle_8dir.gif`·`.png`(여덟 방향 대기 나란히, 빨간 줄 = 머리 4줄, 파란 줄 = 발), `heroine_south_fix_before_after.gif`·`.png`(위 = 전, 아래 = 후, 남쪽 대기·걷기 + 기준 남동·남서).
+
+## 적: Admurin 「Enemy Galore I」 — **크기 확정** (2026-11-26, 메인 요청 — 사용자가 받은 무료 에셋) — `ArtSource/src/enemies/admurin_drafts.py`
+- **확정(11-26, 사용자)**: 쥐만 x2, 나머지는 x1이에요. 정본은 `Assets/Art/Enemies/`에 있고 모두 64×48이에요.
+  - `adm_gear_rat` (x2)
+  - `adm_moss_slime`, `adm_rust_golem`, `adm_moss_wolf`, `adm_frost_wolf` (x1)
+  - 쓰지 않는 배율(`adm_gear_rat_x1`, 나머지 `_x2`)은 Unity에 안 들어가게 `ArtSource/drafts/admurin/`에 따로 빌드해요(스크립트의 `SCALE`).
+  - Assets의 `adm_*_x1.aseprite` 5개는 지웠어요. Unity가 만든 짝 `.meta` 5개는 도트 세션 규칙상 손대지 않았어요. Unity가 다음 새로고침 때 주인 없는 .meta로 알아서 지워요.
+  - 게임 연결은 2장 전투를 넣을 때 메인이 해요.
+- 아래는 시안 단계 기록이에요(크기 이야기는 확정 전 판단).
+- **원본**: `ArtSource/third_party/admurin_enemy_galore_1/`. 조건은 `LICENSE_NOTE.md`에 있어요.
+  - 상업적 사용 OK, 크레딧은 필요 없어요.
+  - **AI 학습 금지**예요. 그래서 PixelLab이나 다른 생성 도구에 넣지 않았어요. 이 스크립트는 색 바꾸기, 2배 키우기, 손 덧그리기만 해요.
+- **짝지은 것** (파일은 `Assets/Art/Enemies/adm_*.aseprite`, 레이어 `body`)
+
+  | 시안 | 원본 | 쓸 곳 | 손본 것 |
+  |---|---|---|---|
+  | `adm_gear_rat` | Rat | 2장 톱니쥐 | 꼬리는 놋쇠(g/h)로 바꾸고 등에 놋쇠 톱니바퀴를 덧그렸어요(프레임마다 반 톱니씩 돎). 귀·코는 분홍(9/8)이에요. 몸은 옛 톱니쥐와 같은 보라회색 3/4/5예요. |
+  | `adm_moss_slime` | Slime_Spiked | 2장 덩굴 골짜기 같은 곳의 잡몹 제안 | 청록 o~x |
+  | `adm_rust_golem` | Golem (갑옷 없음, 떠 있는 손) | 녹슨 이빨 보조 | 녹슨 쇠빛(0/1/2, i, v, j, g, h) |
+  | `adm_moss_wolf` | Canine Gray | 4장 이끼 늑대 | 어두운 청록에 등을 따라 이끼 뭉치(z/y), 눈은 h. 처음에는 이끼를 한 줄로 이었더니 도마뱀 볏처럼 보여서 뭉치로 나눴어요. |
+  | `adm_frost_wolf` | Canine White | 9장 서리 늑대 | 남색·은색 단계, 눈은 시안 B |
+
+- **크기**: 요청대로 x2(Scale2x)로 만들고, x1 대안(`_x1`, 64×48)도 같이 만들었어요.
+  - **우리 캐릭터는 생각보다 작아요.** 리에트와 고블린 키가 28px 정도예요. Admurin은 원래 크기(x1)가 이미 우리와 같은 픽셀 밀도예요.
+  - x2로 하면 늑대 키 46px(달릴 때 길이 90px), 골렘 키 56px가 돼요. 녹슨 이빨(보스, 61px)과 비슷하거나 더 넓어요. 픽셀도 2×2 덩어리라 리에트 옆에서 거칠어 보여요.
+  - 쥐만 x2(30×22)가 지금 톱니쥐(35×16)와 크기가 맞아요. x1 쥐는 15px밖에 안 돼요.
+  - **제안**: 쥐는 x2, 늑대·골렘·슬라임은 x1이에요.
+- **캔버스**
+  - x2: 쥐 64×48, 슬라임 72×56, 골렘 72×64, 늑대 112×56
+  - x1: 모두 64×48
+  - 발은 아래 가운데에 있고 모두 왼쪽을 봐요(쥐·슬라임·골렘은 뒤집었어요).
+  - Admurin에는 외곽선이 없어서 우리 1px 잉크 외곽선(0)을 둘렀어요. 1px 틈(다리 사이, 떠 있는 손)은 `fill_slits`로 메웠어요.
+- **태그**: 우리 적과 같은 10개, 프레임 수·ms도 같아요.
+  - idle 6×130, walk_in 6×100, ready 4×90, stance 4×150, attack 8×70(**타격 5번째**), clash 4×80, clash_push 3×50, stagger 4×80, hurt 4×70, death 8×90
+  - 원본 동작을 골라 엮었어요(스크립트 `CREATURES`의 tags 순서 문자열).
+    - idle: 원본 4장을 왕복
+    - 쥐: stance = 뒷발로 선 경계 자세(Ability), attack 5번째 = 뛰어 물기
+    - 슬라임: attack = 점프해서 내려 덮치는 Jump, 5번째가 납작 착지
+    - 골렘: attack = 손 휘두르기(AttackB), stance = 손을 모은 AttackA 앞부분
+    - 늑대: stance = 몸을 낮춘 으르렁 자세(Attack 뒷부분), attack 5번째 = 날아든 물기
+    - stagger = hit를 1~2px씩 뒤로 밀며
+    - 원본 효과(*_FX.png)는 쓰지 않았어요. 효과는 FX 세션 몫이에요.
+- verify: 10개 모두 OK(SPEC과 IMPACT 등록), 1px 틈 없음.
+- 확인 그림(`ArtSource/previews/enemies/admurin/`)
+  - `compare_current.png`
+    - 1줄: 리에트와 지금 적
+    - 2~3줄: x2 idle과 attack 5번째
+    - 4~5줄: x1 idle과 attack 5번째
+    - 각 줄 아래 선이 발 위치예요.
+  - `<이름>_tags.png`: 태그별 전체 프레임, 타격 프레임은 빨간 틀이에요.
+
+## 필드 바닥·소품 scrabling — **확정** (2026-11-26, 메인 요청 — 사용자: "숲이랑 마을 전부 다시 칠해봐, 얼마나 퀄리티 차이가 나는지 궁금해서" → 시험판을 보고 "그대로 쓰자") — `ArtSource/src/field/scrabling_swap.py`
+- **확정(11-26)**: 아래 시험판을 사용자가 그대로 쓰기로 했어요. 이제 이 그림이 정본이에요.
+  - 옛 그림은 `Backups/field_before_scrabling_20261126/`에 기록으로만 남아 있어요.
+  - 크레딧은 `Docs/CREDITS.md`(메인이 정리)에 있어요.
+  - 게임 안 전후 캡처는 `Docs/shots/scrabling_after/cmp_*.png`(village, forest, forest_far)이고, 전 캡처는 `Docs/shots/scrabling_before/`에 있어요.
+  - 이 이름들을 고칠 때는 `iso_tiles.py`·`village.py`·`forest.py`가 아니라 `scrabling_swap.py`를 고쳐요(옛 스크립트를 다시 돌리면 덮이니 그 뒤에 이 스크립트를 한 번 더).
+- **원본**: 무료 에셋 scrabling 「32x32 Pixel Isometric Tiles」. 상업적 사용과 수정은 되지만 단독 재배포는 안 되고, 크레딧 "scrabling"이 필요해요. 파일은 `ArtSource/third_party/scrabling_iso/src/isometric tileset/separated images/tile_NNN.png`이고, 번호표는 `compare.png`에 있어요.
+- **되돌리기**: `Backups/field_before_scrabling_20261126/Assets_Art_Field/`에서 같은 이름 파일을 복사해 오면 돼요.
+- **이름·규격은 그대로**예요. 바닥은 32×32, 레이어 `tile`, 윗면 마름모 0~15줄, 옆면 16px(`stone_half` 8px)이고 verify의 블록 모양과 딱 맞아요.
+  - scrabling 블록은 **반 블록**이에요(마름모 8~23줄, 옆면 8px). 그래서 우리 16px 옆면은 그 타일 자기 옆면 8px 아래에 다른 scrabling 옆면 8px을 붙였어요. scrabling 블록 둘을 쌓은 모양이에요.
+- **색**: scrabling 색을 재료마다 표를 만들어 손으로 우리 40색에 맞췄어요(스크립트의 `GRASS`, `DIRT_TOP`, `EARTH`, `STONE`, `WATER`, `FOLIAGE`, `FLOWERS`, `WOOD`, `ROCK`).
+  - 풀: 라임 → 마을의 차분한 청록 `r`
+  - 흙길: 갈색 → 놋쇠흙 `g`, 얼룩은 `j`
+  - 돌: 회청 → 라벤더 `6`(본체) / `7` / `5` / `4`
+  - 물: 옅은 하늘색 → 우리 강물 `A`, 반짝임 `C`
+- 모양이 달라서 빈 픽셀은 같은 면의 가장 가까운 픽셀로 채웠어요.
+- **바꾼 바닥 14개**
+  - `iso_grass` / `_b` / `_c` ← 22 / 23 / 24, 옆면 아래쪽 8px은 3번 흙 옆면.
+    - 첫 시험에서 scrabling 풀 윗면 가장자리의 풀잎 술이, 칸을 이어 깔면 앞쪽 가장자리마다 점선처럼 줄을 그었어요.
+    - 그래서 윗면은 평평한 `r`로 두고, 그 술 모양(`q` 2~3px 잎)을 칸마다 0~3개 안쪽에 흩었어요.
+    - 술 자체는 옆면 위쪽(가장자리에 걸친 풀)에 남아 있어요.
+  - `iso_grass_flower` ← 풀 + 47번 바닥 꽃잎. 빨강은 장미색 `9`/`8`, 노랑은 `h`/`n`이에요.
+  - `iso_dirt` / `_b` ← 9 / 5.
+    - scrabling 땅은 밝은 칸에 어두운 얼룩이 있는 조각보 모양이라(`compare.png` 왼쪽) 얼룩은 살렸어요.
+    - 칸 테두리를 따라 그어진 어두운 선(2px)만 지웠어요. 남기면 격자로 보였어요.
+  - `iso_path` ← 61(자갈 블록). `iso_path_b` ← 61의 이음매 두 군데에 청록 이끼를 넣었어요(scrabling에 자갈 블록이 하나뿐).
+  - `iso_plaza` ← 63(큰 판석). `iso_plaza_b` ← 63에 가는 금 하나(아래쪽에 밝은 턱)를 그었어요.
+  - `iso_stone` ← 61 윗면, 옆면은 61 위 + 63 아래. `iso_stone_half` ← 61 그대로예요(scrabling이 반 블록이라 딱 맞음).
+  - `iso_water` / `_2` ← 104(평평한 물) + 반짝임 82·84 / 83·85.
+    - 물결 줄무늬 대신 점 반짝임이 두 장에서 번갈아 켜져요.
+    - scrabling 물 표면은 4px 낮게 그려져 있어서 마름모 위치로 올렸어요. 게임은 원래대로 3px 내려 그려요.
+    - 옆면은 104의 4px 옆면을 아래로 이어 그렸고, 맨 아래 줄은 `a`예요.
+- **바꾼 소품 7개** (레이어 `prop`, 아래 가운데 = 발)
+  - `iso_bush` ← 45 (작은 잎덤불)
+  - `iso_fern` ← 43 (풀잎 무더기)
+  - `iso_flowerbush` ← 44 (분홍 꽃 덤불)
+  - `iso_rock` ← 62 (둥근 돌 무더기)
+  - `iso_rock_big` ← 65 (둥근 바위) 오른쪽 발치에 67(작은 돌 무더기)을 붙였어요.
+  - `iso_log` ← 50 (풀 난 통나무)
+  - `iso_stump` ← 52 (속 빈 그루터기)
+  - **캔버스**: 전과 같은 크기 안에 아래 가운데로 세웠어요. 다만 두 개는 그림이 안 들어가서 넓혔어요. `iso_fern` 30→**31**, `iso_rock` 22→**24**이에요. `Stand()`가 그림의 아래 가운데로 맞추고 피벗을 보지 않아서 코드는 그대로 둬도 돼요.
+  - scrabling 소품은 전보다 작고 어두워요. 잎은 `q` 본체에 `p`·`o` 그늘이고 검은 테두리가 없어요. 밝은 풀 `r` 위에서 그 대비로 보여요.
+- **안 바꾼 것**
+  - `iso_cliff_top` / `_b`, `iso_cliff_face` / `_b` / `_c`:
+    - scrabling에는 절벽 재료가 없어요.
+    - 흙 옆면(0~10)을 쌓아 벽을 만들면 덩어리 줄 + 블록마다 세로 이음이 생겨 **돌담처럼** 보였어요. 모서리 세로줄을 지워 봐도 마찬가지였어요.
+    - 줄무늬 옆면(14~16, 25)은 나무 판자처럼 보였어요.
+    - 시도한 모습은 `ground_before_after.png` 마지막 줄 오른쪽에 있어요. `--cliffs`를 주면 그래도 만들어요.
+  - `iso_mushrooms`: scrabling에 버섯이 없어요.
+  - 나무·울타리·집·폐허·길드 등은 요청대로 그대로예요.
+  - 2장 `iso_stump_axe`는 옛 `iso_stump`에서 만든 그림이라 지금은 옛 그루터기 모양 그대로예요. 맞추려면 `ch2_props.py`를 다시 돌려야 하는데, 도끼 위치를 다시 봐야 해요.
+- **주의**: `iso_tiles.py` / `village.py` / `forest.py`를 다시 돌리면 이 이름들이 옛 그림으로 덮여요. 그 뒤에 이 스크립트를 한 번 더 돌리면 돼요.
+- 확인 그림(`ArtSource/previews/field/scrabling/`)
+  - `ground_before_after.png`: 왼쪽 전, 오른쪽 후, 5×5칸씩. 마지막 줄은 절벽 시도예요.
+  - `props_before_after.png`: 위 전, 아래 후.
+  - `mock_before_after.png`: 숲길·마을 바닥·강을 섞은 작은 모의 화면이에요. 게임 데이터가 아니에요.
+  - `ground_tiles.png`
+- **원본 그대로 시험판** (2026-11-27, 메인 요청 — 사용자가 "에셋 폴더 그대로"와 비교하고 싶어 함): `python ArtSource/src/field/scrabling_swap.py --raw [--preview]`
+  - 위의 21개 이름(바닥 14, 소품 7)을 `ArtSource/third_party/scrabling_iso/raw_test/`에 같은 이름으로 만들어요. Assets는 건드리지 않고, 바꿔 끼우기와 게임 캡처는 메인이 해요.
+  - **원본 그대로인 것**:
+    - 색은 scrabling 원래 색이고, 40색에 하나도 맞추지 않았어요.
+    - 풀 술과 칸 가장자리도 원래대로예요. 평평한 윗면·풀 포기·`seamless`·물 바닥 줄·`_b` 이끼와 금 같은 손질이 없어요.
+    - `iso_path_b`·`iso_plaza_b`는 각각 `iso_path`·`iso_plaza`와 같은 블록이에요.
+  - **유지한 것**: 반 블록 둘을 쌓은 16px 옆면, 캔버스, 기준점, 블록 마스크(verify의 마스크와 똑같음), 꽃잎 47, rock_big(65+67).
+  - **앞쪽 점선**은 원본에서 뚜렷해요.
+    - 풀: 칸마다 앞쪽 두 가장자리의 진한 풀잎 술이 이어져 들판 전체에 한 칸 간격 격자를 그려요. 윗 모서리에는 검은 점이 하나씩 있어요.
+    - 흙: 얼룩 테두리가 칸 경계를 따라 격자처럼 보여요.
+    - 판석: 칸마다 작은 점무늬가 되풀이돼요(약함).
+    - 자갈과 물은 괜찮아요. 물 반짝임은 원본대로 어두운 점이에요.
+  - 확인 그림은 `mock_current_vs_raw.png`예요. 왼쪽이 지금 게임(`Assets/Art/Field`)이고 오른쪽이 원본 그대로예요.
+  - 다시 만들기: `--raw-test` (11-27 뒤로 `--raw`는 아래 정식 판을 만들어요).
+
+## 필드 환경 scrabling 원본 색 — **정식** (2026-11-27, 메인 요청 — 사용자가 게임 안 비교 뒤 "원본 색 쪽")
+- 비교 캡처는 `Docs/shots/scrabling_raw_cmp_village.png`, `scrabling_raw_cmp_forest.png`예요.
+- **되돌리기**: `Backups/field_before_rawcolor_20261127/Assets_Art_Field/`에 바꾸기 직전 필드 148개(.aseprite + .meta)가 있어요. 그때 필드 스크립트는 `ArtSource_src_field/`에 있어요.
+- **색**: `ArtSource/palette/scrabling_apollo.gpl`이에요.
+  - scrabling 타일셋의 색인 Apollo 46색이고, 회색 10 + 파랑·초록·갈색·주황·빨강·보라 6씩이에요.
+  - scrabling 물 타일에만 있는 물거품 4색(`#8fc2c5` `#96d0d5` `#9cd7d9` `#293957`)도 써요.
+  - verify는 `Field/` 파일에 한해 이 색들을 허용해요(`PAL_FIELD`).
+- **만드는 순서**:
+  1. `python ArtSource/src/field/rawcolor_field.py` — 백업의 40색 그림을 다시 칠해요.
+  2. `python ArtSource/src/field/scrabling_swap.py --raw` — 이 단계가 1번 결과(`BANK` 표와 백업)를 읽으니 순서를 지켜요.
+  - 미리보기는 `rawcolor_field.py --preview-only`로 만들어요.
+- **주의**: 옛 스크립트(`iso_tiles.py`·`village.py`·`forest.py`·`cliffs.py`·`ch2_props.py`)를 다시 돌리면 40색 그림으로 덮여요. 그 뒤에는 위 두 줄을 다시 돌려요.
+- **바닥** (`scrabling_swap.py --raw`):
+  - raw_test 21개가 정식이에요.
+  - **풀 블록 4개**(`iso_grass` `_b` `_c` `_flower`)는 고쳤어요. 원본은 칸마다 윗면 가장자리에 풀 술과 모서리 검은 점이 있어서 넓게 깔면 격자가 보였어요.
+    - 윗면은 원본의 평평한 연두 `#a8ca58`만 남기고, 그 술 무늬를 조금씩 안쪽에 흩었어요(`RAW_TUFTS`, 변형마다 자리가 달라요).
+    - **옆면**은 원본 흙 옆면 대신 우리 옛 둔덕의 층진 흙에 풀 턱을 얹은 것을 새 색으로 바꿔 썼어요(`banks()`).
+    - 그래서 한 단 올라간 칸(`iso_cliff_top`/`_b`)과 한 단 꺼진 칸(풀 블록 옆면이 보임)이 같은 모양이에요.
+    - 원본 흙 옆면을 쌓아 절벽을 만들어 보니 블록마다 밝은 이음매가 생겨 벽돌담처럼 보였어요(`raw_cliffs()`, 기록용으로만 남겨 둠).
+  - `iso_cliff_top`/`_b`는 위 풀 블록과 같고, 윗면 술 자리만 `iso_grass`/`_b`와 같아요.
+  - `iso_stump_axe`는 새 그루터기(scrabling 52)에 2장 도끼(`AXE`)를 꽂아 다시 만들었어요.
+  - 흙(`iso_dirt`)과 판석(`iso_plaza`)은 원본 그대로라 칸 경계가 조금 보여요. 고치지 않았어요.
+- **다시 칠한 것** (`rawcolor_field.py`의 `JOBS`): 재료마다 손 색표를 써요(`FOLIAGE` `BARK` `WOOD` `EARTH` `STONE` `DEADWOOD` `WATER` `SILVER` `REDLEAF` `FLOWER` `FIRE` `HAY`).
+  - 나무: `iso_tree` `_red` `iso_fir` `iso_young_tree` `iso_deadtree`
+    - 청록 잎은 초록 6단, 껍질은 보라갈색이 돼요.
+    - 죽은 나무는 풍화된 회색, 단풍은 빨강·주황이에요.
+  - 자연 소품: `iso_mushrooms`(버섯 갓은 연회색), `iso_haystack`, `iso_woodpile`, `iso_rubble`, `iso_stepping_stone`, `iso_campfire`(불꽃도 원본 주황·빨강)
+  - 폐허·옛 회랑: `iso_pillar` `iso_ruin_arch` `iso_ruin_blocks` `iso_ruin_pillar` `iso_col_arch` `_b` `iso_col_pillar` `_broken` `iso_colonnade_floor` `_b` `_broken`
+    - 라벤더 돌은 길·바위와 같은 회녹색 돌이 돼요.
+    - 시안 각인 `A` `B` `C`는 이야기 표시라 그대로 뒀어요(`KEEP_RUNES`).
+  - 둔덕·물: `iso_cliff` `iso_cliff_face` `_b` `_c`(층진 흙), `iso_edge_back_l` `_r` `_stone_l` `_stone_r`, `iso_waterfall` `_b`, `iso_bridge` `iso_bridge_stone` `_b`
+  - 사람이 만든 소품은 식물·물만 바꿨어요(`iso_cart_logs` `iso_lamp` `iso_stall` `iso_well`). 나무·놋쇠·천은 옆 건물과 맞게 40색 그대로예요. 식물이 없는 소품은 파일을 건드리지 않았어요.
+  - 다시 칠한 파일은 레이어·프레임·태그를 그대로 두고 칸 그림만 바꿨어요(Aseprite에서 열어 칠함). 팔레트는 `scrabling_apollo.gpl`이에요.
+- **그대로 둔 것**:
+  - 건물(집·여관·길드·방앗간·오두막·고블린 움막), 실내(`home_*` `iso_floor_*` `iso_wall_*`), `iso_trace_hat`
+  - 탑다운 시험판 `top_*`
+- **어색할 수 있는 건물** (지금 색 그대로):
+  - `iso_house_b`와 `iso_woodcutter_hut`/`_b`의 청록 지붕, `iso_guild`의 짙은 청록 지붕은 필드에 남은 유일한 청록이에요.
+  - `iso_house_b` `iso_house_c` `iso_mill`의 라벤더 돌벽은 회녹색이 된 길·바위·폐허 돌과 색이 달라요.
+- 확인 그림은 `ArtSource/previews/field/scrabling/rawcolor_village_forest.png`예요. 마을이 위, 숲이 아래이고, 왼쪽이 전(40색), 오른쪽이 후예요. 게임 데이터가 아니에요.
+- verify: Field 148/148 통과.
+
+## 2장 E 묶음 — 전투 배경 2장 (2026-11-26, 초기 제작 세션이 그림 → 이 세션이 받아 손질) · 2장 요청 A~E 첫 판 끝
+- `Environment/colonnade_bg.aseprite` · `Environment/cellar_bg.aseprite`: **240×140**, 1프레임, 레이어(아래→위) `sky` `far` `mid` `ground` `front` — `forest_bg`와 같은 구성, `sky` 불투명. **발 줄 = 위에서 116번째 줄**(바닥 윗면은 112줄부터). 가운데(x 40~200)는 세부 없이 비움. `ArtSource/src/ch2/ch2_bg.py`.
+  - 옛 회랑: 라벤더 하늘 + 옅은 구름 / 분홍 안개 숲 + 먼 아치 줄(몇 개 무너짐) / 양 끝 큰 아치·시안 각인 기둥·담쟁이, 부러진 기둥 둘, 낮은 무너진 담 / 판석 바닥 + 돌 기초 / 위 양 모서리 덩굴 + 아래 모서리 돌무더기. 보스전(녹슨 이빨)에 씀.
+  - 여관 지하실: 큰 돌벽 + 등불 빛 / 왼쪽 선반(병·단지)·술통, 오른쪽 술통 셋·궤짝, 쇠사슬 등불 / 돌바닥 / 천장 들보·구석 거미줄·자루. 톱니쥐 싸움에 씀.
+- **손질(이 세션)**: 지하실 벽이 어두워 톱니쥐(짙은 자주)와 리에트 코트가 묻힘 → `cellar()`에서 싸우는 자리 뒤 벽 띠(타원 (124,100), 116×26)를 한 단 밝게, 발밑 바닥에 빛 웅덩이(타원 (124,116), 100×7) 한 단 밝게. 확인 그림 `ArtSource/previews/ch2/E_cellar_fixed.png`(리에트 + 톱니쥐 셋을 발 줄에 세움).
+- 레이어를 따로 움직이면(패럴랙스) `far`의 아치 밑동이 `mid`의 낮은 담 뒤에서 드러남 → `forest_bg`처럼 **정지 배경** 권장.
+- 확인 그림 `ArtSource/previews/ch2/E_backgrounds.png`(손질 전, 배경 + 리에트 + 녹슨 이빨 / 톱니쥐).
+- **2장 요청 첫 판 정리**(초기 제작 세션 공유 노트 `dot_first_ch2.md`): 파일 35개 전부 받아 verify 등록(전체 198/198).
+- **verify 고침**: 임시 폴더 `ArtSource/previews/tmp/_verify`를 세션끼리 같이 써서, 두 세션이 동시에 돌리면 서로의 결과가 섞였음(초기 제작 세션이 발견 — gear_rat이 32×32로 찍힘) → 프로세스마다 `_verify_<pid>`를 쓰고 끝나면 지움. 안 만든 것("있으면" 항목): 필드 `rust_fang_field`, 미렐 `smile`·`surprised`, 나무꾼·할멈 초상. 그리고 FX 세션 요청분(보스 `wind`·`jammed`·`call`, 리에트 `deflect`·`deflect_2`)은 아직.
+
+## 2장 D 묶음 — 집 가구 5종 (2026-11-26, 초기 제작 세션이 그림 → 이 세션이 받음)
+- `ArtSource/src/ch2/ch2_home.py`(home.py의 `Iso` 상자 그대로 → 크기·빛·기준점이 1장 가구와 같음, PixelLab 0). 전부 `Assets/Art/Field/`, 레이어 `prop`, 1프레임, **1×1, 아래 가운데 = 그 칸의 앞 꼭짓점(가구 규칙, `Stand` dy −8)**. 손질 없음.
+
+| 이름 | 크기 | 내용 | 얻는 곳(대본 13-3) |
+|---|---|---|---|
+| `home_wool_rug` | 22×15 | 양털 깔개(크림 털, 들쭉날쭉한 가장자리, 이끼 한 올), 납작 → 깔개처럼 바닥 바로 위 정렬 | 양 찾기 |
+| `home_mill_model` | 24×30 | 받침 탁자 위 물레방앗간 모형(붉은 지붕 + +gy 쪽 벽 물레바퀴) | 각인판 닦기 |
+| `home_gear_chime` | 18×40 | 놋쇠 스탠드에 매달린 작은 톱니 셋. 움직임 없음(흔들림 태그가 필요하면 `CHIME`을 1px 옮긴 프레임 추가) | 구룩의 부탁 |
+| `home_mushroom_pot` | 18×25 | `home_plant`와 같은 테라코타 화분 + 분홍 버섯 | 구룩 가게 |
+| `home_plate_frame` / `_b` | 28×34 | 나무 액자 속 깨진 각인판 조각(시안 문양, 한 귀퉁이가 떨어져 뒤판이 보임). 기본 = 그림 면이 +gy(gy=0 쪽 벽에 기대 세움), `_b` = +gx(gx=0 쪽 벽, 다시 그림) | 구룩 가게 |
+
+- 확인 그림 `ArtSource/previews/ch2/D_home.png`(아랫줄 = 기존 가구 비교), 방 모형(이 세션) `D_mock_room.png`.
+
+## 2장 C 묶음 — 지형·소품 15개 (2026-11-26, 초기 제작 세션이 그림 → 이 세션이 받음)
+- `ArtSource/src/ch2/ch2_props.py`(home.py의 `Iso` 상자 + rig.py, PixelLab 0). 전부 `Assets/Art/Field/`, 1프레임. 손질 없음(블록 모양·팔레트 통과, 아래 모형으로 기준점 확인).
+
+| 이름 | 크기 | 종류·놓는 법 | 내용 |
+|---|---|---|---|
+| `iso_colonnade_floor` `_b` `_broken` | 32×32, `tile` | 바닥 블록(다른 타일과 같음) | 반 갈린 큰 판석(gx 방향 / gy 방향), 금 + 꺼진 앞 모서리 판석. 라벤더 돌(`5`·`6` 톤 = `iso_floor_stone`과 같은 재질 — `iso_stone`(밝은 돌)과 다름, 맞추려면 `ch2_props.py` 맨 위 `ST` 두 줄), 줄눈 이끼, 옆면 = 돌 기초 |
+| `iso_col_pillar` | 24×57, `prop` | 1칸 소품(아래 가운데 = 발) | 받침 + 세로 홈 기둥 + 머리, +gy 면에 시안 각인. 미렐이 올라가는 기둥도 이것: **꼭대기 윗면 중심 = 그림 위에서 약 6줄, 가운데** |
+| `iso_col_pillar_broken` | 30×34 | 1칸 소품 | 부러진 밑동 + 떨어진 조각 둘 |
+| `iso_rubble` | 26×18 | 1칸 소품 | 돌덩이 더미(한 덩이에 시안 각인) |
+| `iso_col_arch` / `_b` | 58×71 | **건물 규칙**(앞 꼭짓점), 2×1 / 1×2 | 양 끝 기둥 + 계단식 아치돌 + 윗돌(한쪽 무너짐, 앞면 시안 각인), 기둥 사이 약 1칸. `_b`는 다시 그림(빛 왼쪽 위) |
+| `iso_woodcutter_hut` / `_b` | 62×67 | 건물 2×2 | 통나무 오두막, 청록 널지붕(용마루 gx 방향), 돌 굴뚝, 문 +gx 쪽(`_b`는 +gy 쪽, 다시 그림), 창 반대 벽 |
+| `iso_goblin_hut` | 64×62 | 건물 2×2 | 나뭇가지 원뿔 + 가죽 덧댐 + 놋쇠 톱니, 입구 +gx 쪽. 아래 5줄쯤 비어 있음(바닥 원이 2×2 마름모 안) |
+| `iso_woodpile` | 28×25 | 1칸 소품 | 장작더미, +gx 쪽에 나이테 단면, 말뚝 둘 |
+| `iso_stump_axe` | 34×32 | 1칸 소품 | `iso_stump` 그대로 + 윗면에 박힌 도끼(흔적 1) |
+| `iso_stepping_stone` | 24×13 | 1칸 소품(물 칸 위) | 납작한 둥근 돌 |
+| `iso_trace_hat` | 13×7 | 1칸 소품 | 붉은 띠 밀짚모자(흔적 2). **돌 위에 얹을 때는 돌 그림 가운데에서 3~4px 위** |
+
+- 확인 그림 `ArtSource/previews/ch2/C_props.png`(괄호 = 기존 그림 비교), 배치 모형(이 세션) `C_mock_colonnade.png`(판석·아치·기둥·돌무더기 + 리에트) · `C_mock_hut.png`(오두막·장작·도끼 그루터기·고블린 오두막·징검돌·모자).
+- 그림체: 기존 PixelLab 건물(`iso_house_a` 등)보다 선이 곧고 단순(상자 쌓기). 2장 새 지역끼리는 맞음.
+
+## 2장 B 묶음 — 인물 (2026-11-26, 초기 제작 세션이 그림 → 이 세션이 받아 손질)
+- **필드** `Characters/npc_mirel` `npc_guruk` `npc_woodcutter` `npc_shepherd` `npc_sheep`: 32×32, 레이어 `body`, 발 = 맨 아래 줄 31·가운데, `idle_se` `idle_ne` `idle_s` `idle_e` `idle_n` 4×150, 모두 한 장 + 숨쉬기. 키 미렐 29 · 구룩 26 · 나무꾼 30 · 할멈 31(지팡이 포함) · 양 15(모아 30).
+  - 그린 법(`ArtSource/src/ch2/ch2_npcs.py`): 머리·몸을 원통으로 보고 다섯 각도에 맞춰 얼굴·안경·앞치마·땋은 머리·등짐 자리를 계산. 생김새는 파일 아래 표(MIREL / GURUK / WOODCUTTER / SHEPHERD)만 바꾸면 다섯 방향이 같이 바뀜.
+  - 미렐: 붉은 갈색 머리 + 등 뒤 땋은 머리(시안 리본), 놋쇠 둥근 안경, 흰 블라우스 + 자줏빛 앞치마 + 청록 치마, 잉크색 손, 등에 나무 각인대(뒤·북동에서 판과 시안 문양). 구룩: 청록 피부·긴 귀·빛 있는 시안 눈, 갈색 조끼 + 흰 앞치마 + 놋쇠 허리띠, 등짐(자루·말이·버섯·놋쇠 톱니). 나무꾼: 납작 모자, 붉은 체크 셔츠, 남색 바지, 수염, 한 점 눈(멍한 얼굴), 도끼 없음. 양치기 할멈: 붉은 머릿수건 + 흰 머리 쪽, 회보라 윗옷 + 흰 앞치마 + 청록 긴 치마, 갈고리 지팡이. 양 솜털이: 흰 털 + 짙은 얼굴·다리, 털에 이끼 몇 올.
+  - **손질(이 세션)**: 생성 그림은 면이 평평해 PixelLab NPC(모아·리에트) 옆에서 붙인 것처럼 보임 → `ArtSource/src/field/polish_npc.py`: 색 덩어리마다 왼쪽·위 가장자리 1px 한 단 밝게, 오른쪽·아래 가장자리 1px 한 단 어둡게(3px 이상 넓은 덩어리만, 외곽선·흰색·시안 빛은 그대로). 숨쉬기 전에 정지 그림에 적용(`ch2_npcs.stills()`에서 부름) → 대기 규칙 그대로. 그래도 PixelLab 그림보다 단순한 그림체 — 따로 다듬거나 PixelLab으로 다시 하려면 사용자 허락(1명 2회).
+- **초상** `Portraits/portrait_mirel` `portrait_guruk`: 112×112, 레이어 `portrait`, 오른쪽을 봄, `neutral` 2프레임(3000/120). 미렐 = 모아 초상을 바탕(헬다·미나와 같은 방식 — 붉은 갈색 머리, 어깨 앞으로 내려오는 땋은 머리 + 시안 리본, 초록 눈, 자줏빛 앞치마 + 각인대 멜빵, 뺨에 잉크 자국, 어깨 뒤 각인대 틀) → 모아와 닮음. 구룩 = 처음부터 그림(큰 귀, 시안 눈, 톱니 핀 모자, 웃는 입 + 작은 엄니, 어깨 뒤 등짐·버섯·톱니). 손질 없음.
+- 안 만든 것("있으면" 항목): 미렐 `smile`·`surprised`, 나무꾼·할멈 초상.
+- 확인 그림 `ArtSource/previews/ch2/B_npcs_field.png`(다섯 방향 + 리에트·모아 키 비교, 손질 전), `B_portraits.png`, 손질 뒤 시트 `previews/ch2/npc_<이름>.png`.
+
+## 2장 A 묶음 — 적 3종 (2026-11-26, 초기 제작 세션이 그림 → 이 세션이 받음)
+- 그린 곳: 초기 제작 세션, 파이썬(`ArtSource/src/ch2/` — `vine_slinger.py` `rust_fang.py` `gear_rat.py`, 공용 `rig.py` `ch2_kit.py`, 확인 시트 `ch2_sheets.py`), PixelLab 0. 확인 그림 `ArtSource/previews/ch2/A_enemies.png`(태그별 시트·GIF는 `previews/ch2/<파일>.png`·`<파일>__<태그>.gif`).
+- 받아서 한 것: `verify.py` SPEC·IMPACT에 등록(초기 제작 세션의 `ch2_check.py` SPEC2 그대로), 전체 verify. 손질 없음(키·반폭 한도, 팔레트, 1px 틈, 필드 대기 모두 통과).
+
+| 파일 | 캔버스 | 태그 | 타격 | 크기·메모 |
+|---|---|---|---|---|
+| `Enemies/vine_slinger` | 64×48, 발 아래 가운데, 왼쪽 봄 | 이끼 고블린과 같은 10개(51프레임) | `attack` 5번째 = 끈을 놓는 순간. **끈 끝(돌이 떠나는 자리) 발 기준 (−25, +13)**(처음 알린 (−28, +11)은 틀림 — 초기 제작 세션 정정) | 몸 = 이끼 고블린 완성 프레임에서 곤봉 뗌. 새로: 덩굴 투석끈(끈+돌받이), 허리 돌주머니, 흐린 회보라 눈. 돌받이의 돌은 `attack` 1~4번째에만(날아가는 돌 = FX). 머리·어깨 이끼를 **붉은 담쟁이(`k` `l`)** 로 바꿔 이끼 고블린과 구별 — `vine_slinger.py`의 `DULL` 표에서 `y` `z` 두 줄을 지우면 원래 이끼색 |
+| `Enemies/vine_slinger_field` | 32×32 | `idle` 4×150 `walk_in` 6×100 `idle_s/e/n` 4×150 | | 이끼 고블린 필드 그림에서 칼을 떼고 작은 투석끈 |
+| `Enemies/rust_fang`(보스) | **64×64**, 발 = 아래 가운데(x 32, 맨 아래 줄 63), 왼쪽 봄 | 10개 + **`attack_big` 10×70** + (FX 요청, 다시 빌드) **`wind` 4×90 루프 · `jammed` 4×120 루프 · `call` 6×90** = 태그 14개 75프레임 | `attack` 5번째 · `attack_big` 7번째. **맞는 점(발 기준, 위가 +): attack 5 = 철퇴 머리 (−20, +10), clash 1 = 철퇴 머리 (−20, +23)**, 철퇴 머리 반지름 약 8. **`attack_big`은 물어뜯기로 바뀜**(FX 1-18c): 턱 톱니 중심 (−20, +19), 맞는 점 (−24, +21) — 처음 알린 "철퇴 (−20, +9)"는 이제 틀림. **턱 톱니 중심**: stance (−16, +36) · idle (−14, +38) · wind (−16, +31) · jammed (−12, +29) · call 2~5번째 (−8, +36) | 섰을 때 키 59, 전 프레임 x 2~56(반폭 30 안)·y 0~63(`call`에서 투구 뿔이 맨 윗줄에 닿음 = 키 64, 한도 그대로) → UI 한도(64·30) 안. 굽은 큰 우두머리, 아래턱 = 녹슨 놋쇠 톱니바퀴(매 프레임 1/3칸 돎, `death` 3번째 뒤 멈춤), 녹슨 투구·어깨 갑옷·이끼, 무기 = 머리가 톱니바퀴인 철퇴. `idle` 철퇴를 지팡이처럼 짚음 / `stance` 앞으로 낮게 / `death` 철퇴 떨구고 무릎(끝 3프레임 유지). 자세는 `rust_fang.py` 자세 표(STANCE, A1~A6, B1~B8…) 숫자로 고침 |
+| `Enemies/gear_rat` | 64×48, 왼쪽 봄 | 10개(51프레임) | `attack` 5번째 = 뛰어올라 물기, **주둥이 끝 발 기준 (−27, +14)**(처음 알린 (−20, +10)은 틀림 — 정정) | 짙은 자주 털, 분홍 꼬리·발, 귀에 놋쇠 톱니(돎). 키 16~17(귀 톱니 포함, 몸만 약 12 — 요청 12~16보다 1 큼) |
+| `Enemies/gear_rat_field` | 32×32 | 필드 적 5개 | | `idle`(왼쪽 옆) · `idle_s`(정면) · `idle_e` · `idle_n`(뒷모습) |
+
+- (추가 2026-11-26) 보스 `wind`·`jammed`·`call`과 턱 위치, 리에트 `deflect`·`deflect_2`는 아래 "리에트 전투 deflect" 항목·위 표에 반영함. 필드 `rust_fang_field`(있으면 항목)는 안 만듦.
+- 메인 쪽: 보스 캔버스가 64×64라 전투 배치 코드가 48 높이를 가정하고 있으면 확인 필요(발 = 아래 가운데는 같음).
+
+## 작업 재개 (2026-11-26): 정리 · 2장 새 그림 넘김 · 자잘한 그림
+- **역할 바뀜(메인)**: 새 그림을 처음 만들거나 통째로 다시 만드는 일은 "Cardian 도트 초기 제작" 세션(`local_022d37cd-edd3-4f48-841c-fc5f71618652`)이 맡음. 이 세션은 받아서 손질·verify·ART_LOG·메인 보고 + 기존 그림 수정·자잘한 고침.
+- **정리**: 취소한 소지품 아이콘 `Assets/Art/Items/ui_items.aseprite`(+ `.meta`, 폴더 `Items` + `Items.meta`)를 지움(메인 허락, `.meta`는 이번만 예외). UI 세션의 `Assets/Art/UI/ui_items.aseprite`만 남음. `verify.py`의 `Items/ui_items` 줄도 뺌. `ArtSource/src/items/items.py`는 참고용으로 두되 실행하면 멈추게 함.
+- **2장 새 그림 요청서** `ArtSource/requests/ch2_new_art.md`를 초기 제작 세션에 보냄(규칙·공통 규격·급한 순서). 적 덩굴 투석 고블린 `vine_slinger`(전투+필드) · 녹슨 이빨 `rust_fang`(전투 64×64, 키 ≤ 64·반폭 ≤ 30, `attack_big`) · 톱니쥐 `gear_rat` / 인물 미렐·구룩(필드+초상)·나무꾼·양치기 할멈·양 / 옛 회랑(바닥·각인 기둥·아치·돌무더기)·벌목지 오두막·장작더미·도끼 박힌 그루터기·징검돌·모자·고블린 오두막 / 집 가구 5개(대본 13-3) / (있으면) 전투 배경 `colonnade_bg`·`cellar_bg`. 받으면 이 세션이 verify·기록.
+- **이 세션이 직접 한 것**:
+  - `home_trunk_c` `_d`(자물쇠가 뒤로 — 보이는 면은 경첩 둘 달린 뒷면), `home_shelf_c` `_d`(선반을 돌려 세운 것 — 널빤지 뒷판, 책은 안 보임). `_c` = −gy를 봄, `_d` = −gx를 봄(의자 `_c`·`_d`와 같은 규칙). 크기는 기본과 같음(26×27, 32×51). 확인 그림 `ArtSource/previews/field/home_trunk_shelf_4dir.png`(기본·`_b`·`_c`·`_d` 순).
+  - **서 있는 놈(바쿠)** `Enemies/stander.aseprite`(전투 64×48, 이끼 고블린과 같은 태그 10개·타격 5번째) + `stander_field.aseprite`(필드 32×32, 태그 5개): 이끼 고블린 그림에서 피부를 한 단 어둡게, 고글 빛을 줄이고, 머리·어깨·팔·곤봉의 위쪽 가장자리마다 이끼 2줄(실루엣을 따라가서 프레임 사이에 깜빡이지 않음). **필드 대기는 숨도 안 쉼**(네 프레임이 같은 그림 — 대본: 몇 달째 서 있다가 맞으면 깨어남). `goblin_variants.py`.
+  - **마른 우물** `Field/iso_well_dry`(빈 고블린 마을): `iso_well`과 같은 캔버스·발, 물 대신 어두운 우물 속 + 낙엽 몇 장. 확인 그림 `ArtSource/previews/field/well_dry_cmp.png`.
+- PixelLab 0.
+- **리에트 전투 `deflect`(투석 돌 튕겨내기, 5×60, FX 세션 요청 → 초기 제작 세션이 그림)**: `heroine.aseprite`는 `heroine.py`가 통째로 다시 쓰므로, 초기 제작 세션은 프레임만 `ArtSource/incoming/heroine/deflect/f1..f5.png`(+ `ms.txt`)로 넘기고 이 세션이 `parry` 다음에 붙여 빌드함(`heroine.incoming_tags()` — 폴더가 없으면 아무것도 안 함). **받아서 붙임(2026-11-26)**: `heroine.aseprite` 태그 21개 119프레임(`parry` 다음에 `deflect` 5×60, `deflect_2` 7×60). verify `HEROINE`·IMPACT(둘 다 3번째) 등록.
+    - 만든 법: 초기 제작 세션 `ArtSource/src/ch2/heroine_deflect.py` — 리에트의 완성 프레임을 새 순서로 엮음(다시 그린 것 아님). `deflect` = parry 1 → counter 2 → counter 3 → slash 3 → counter 7. `deflect_2` = parry 1 → counter 2 → counter 3 → slash 3 → slash 4(칼날 2px 줄임) → slash 5 → slash 7. 확인 그림 `ArtSource/previews/ch2/heroine_deflect.png`.
+    - **칼끝(가장 오른쪽 픽셀, 발 (32,47) 기준, 위가 +) — 이 세션이 빌드된 그림에서 다시 잼**: `deflect` **3번째 (+16, +15)**, 4번째 (+13, +24) / `deflect_2` **3번째 (+16, +15)**, **5번째 (+17, +9)**. FX_LOG 1-18b가 쓰는 값.
+    - 주의: `heroine_deflect.py`는 빌드된 `heroine.aseprite`의 parry·counter·slash를 읽음 → 그 태그를 고치면 `heroine_deflect.py`를 다시 돌린 뒤 `heroine.py`를 빌드.
+  - 추가(FX 세션 2026-11-26, 튕겨내기 확정 = WASD 경합 + 슬로우모션): **`deflect_2`**(7×60, 돌 2개 연속, 3·5번째 = 맞는 프레임)도 같은 방식(`incoming/heroine/deflect_2/`, `heroine.py` ORDER에 넣어 둠, verify `deflect_2: (7, 60)`). 보스 `rust_fang`에 **`wind`(루프 4×90) · `jammed`(루프 4×120) · `call`(6×90)** 추가 — 받으면 태그마다 턱(톱니) 위치와 `attack_big` 타격 프레임·맞는 점을 여기에 적기. 요청서 `ArtSource/requests/ch2_new_art.md` A-2·F에 반영함.
+
+## 소지품 물건 그림 `ui_items` (2026-11-25, 메인 요청 — UI_SPEC 13-1) — **취소됨**
+- **취소(메인 2026-11-25)**: UI 세션이 이미 `Assets/Art/UI/ui_items.aseprite`를 그려 둠. 아래 도트 쪽 `Assets/Art/Items/ui_items.aseprite`는 **같은 이름이 둘**이 되므로 지워야 함(Unity가 `.meta`까지 만들어 둠 — 폴더째 지우는 건 메인/사용자 확인 후). 지우면 `ArtSource/tools/verify.py`의 `Items/ui_items` 줄도 같이 뺄 것.
+- `Assets/Art/Items/ui_items.aseprite`: **32×32, 1프레임, 레이어 = 물건**(이름 = 대본 id에서 `item_` 뺀 것), 팔레트 40색, 외곽선 `0`, 가운데 맞춤. 파이썬으로 그림(`ArtSource/src/items/items.py`, PixelLab 0). 생김새는 UI 목업의 임시 그림을 따름.
+  - `blank_card`: 세운 은빛 카드, 가운데 빈 홈(위·왼쪽 그늘, 아래·오른쪽 빛), 오른쪽 위 얼음빛 반짝.
+  - `dowin_bullet`: 놋쇠 탄피(밝은 줄·홈·뇌관) + 검은 부싯돌 탄두에 시안 각인.
+  - `torben_box`: 나무 연장 상자, 쇠 손잡이·모서리 쇠붙이·걸쇠, 흐린 이름판(글자 일부가 지워진 듯 옅음).
+  - `dew_mushroom`: 분홍 갓 + 흰 점, 아래 주름, 크림색 대, 갓 오른쪽 끝에 이슬 한 방울, 발치에 이끼.
+- **놓은 곳이 UI 폴더가 아님**: 도트 세션은 `Assets/Art/UI/`(UI 세션 폴더)를 건드리지 않아 `Assets/Art/Items/`에 둠. 이름이 `ui_items`라 `AssetWiring`이 그대로 찾음. 다만 코드가 `ui_items/<레이어>`로 찾으므로 **임포터가 레이어를 나눠야 함** — 지금 `AsepriteImportDefaults`는 `/UI/ui_icons.aseprite`만 Individual Layers라, `ui_items.aseprite`도 같은 규칙(Individual Layers · Canvas 피벗 · Center)에 넣어야 함(메인 몫). UI 폴더로 옮기는 쪽이 낫다면 옮겨도 됨.
+- 확인 그림 `ArtSource/previews/items/ui_items.png`(위 6배, 아래 2배 = 창에서 보이는 크기, 칸 색 바탕).
+
+## NPC·고블린 대기 자글거림 + 리에트 북쪽 걷기 (2026-11-25, 메인 요청 — 사용자: "NPC들 Idle모션도 너무 자글자글거리는데, 오류난거같아" / "메인 캐릭터가 12시방향으로 걸어가는 모션도 어색해")
+- **원인(대기)**: NPC의 `idle_se`·`idle_ne`와 필드 고블린 `idle`이 PixelLab 숨쉬기 템플릿 그대로였음 — 프레임마다 머리·얼굴·옷을 새로 그려서 100~220px가 바뀜 = 지글거림. 또 `breathe()`를 자리 잡기 전(36px 원본)에 해서 머리가 맨 윗줄에 닿은 도윈은 `idle_s/e/n`이 아예 안 움직였음. 작은·큰 고블린은 숨쉬기 프레임을 하나씩 키우고 줄여서 1px 들림이 0~2px로 고르지 않게 다시 그려졌음.
+- **고침**: 대기는 모두 **한 장 + 숨쉬기**(2·3번째 프레임에 가슴 위 1px, 4×150), 자리 잡은 뒤에 숨쉬기.
+  - NPC(`npc_moa` `dowin` `villager_a` `torben` `mina` `stall`, 헬다는 이미 그랬음): 한 장 = 그 방향의 회전 그림(모아는 5방향 다 있음), 회전 그림이 없는 남동·북동은 템플릿 첫 프레임.
+  - 고블린 `moss_goblin_field` `idle` = 템플릿 첫 프레임 + 숨쉬기(나머지 `idle_s/e/n`은 원래 한 장). 작은·큰(전투 `idle`·`stance` 포함)은 첫 프레임만 키우고 줄인 뒤 원본과 같은 방식으로 다시 숨쉬기.
+  - 이제 대기 프레임 사이에 바뀌는 픽셀 = 1px 들림이 만드는 것뿐(그림마다 80~165px: 모자 챙·머리 윤곽이 큰 NPC일수록 많음, 2→3·4→1 프레임은 0).
+- **verify에 검사 추가** `idle_report()`: 필드 캐릭터·적(32×32)의 `idle*` 태그는 모든 프레임이 첫 프레임과 같거나 "어느 줄 위를 정확히 1px 들어 올린 것"이어야 통과. 다시 그린 프레임이 있으면 `IDLE … frames [..] are redrawn` 으로 실패.
+- **리에트 `walk_n`(뒷모습 걷기)**: 원래 PixelLab 걷기는 긴 코트 밑 두 부츠가 거의 안 움직여(프레임 사이 40~79px) 미끄러지듯 보였고 머리 윤곽도 프레임마다 다시 그려졌음. → 북쪽 정지 그림으로 다시 만듦(`field_chars.walk_back`): 부츠가 번갈아 1 → 2 → 1px 들리고(들린 부츠는 코트 밑으로 덜 보임), 발이 가장 높을 때 몸이 1px 오르고, 코트 자락 아래 4줄이 들린 다리 쪽으로 1px 흔들림. 머리·핀·칼은 정지 그림 그대로라 깜빡임 없음. 6×100.
+  - `walk_ne`(템플릿 계열)·`walk_nw`(고친 정지 그림에서 뽑음)는 다리가 보이게 걸어서 그대로 둠.
+- 확인 그림: `ArtSource/previews/field/npc_idle_fix_before_after.gif`·`.png`(줄 = 남동 전·후, 북동 전·후 / 칸 = 모아·도윈·마을사람A·토르벤·미나·보로·고블린), `heroine_walk_n_before_after.gif`·`.png`(북쪽 걷기 전·후 + 기준 남동 걷기).
+- PixelLab 0.
+
+## 헬다·초상 4장·마을 절벽·폭포 (2026-11-25, 메인 요청 — 작업 재개, PixelLab 없이)
+- PixelLab 0. 남은 크레딧이 19.65라 기존 PixelLab 그림을 고쳐서 만듦 → **모아·도윈과 닮은 친척처럼 보임**. 따로 생긴 얼굴이 필요하면 PixelLab 비용은 아래 "PixelLab으로 다시 할 때" 참고(사용자 허락 필요).
+- **`npc_helda`**(`Characters/`, `npc_field.py`): 모아의 몸(회전 그림 5방향)에서 머리 → 백발, 옷 전부 → 지부장의 긴 남색 코트, 장부·도장 지움, **왼손 없음**(소매만 남음 — 정면·남동에서 보임). 태그는 다른 NPC와 같은 5개(`idle_se` `idle_ne` `idle_s` `idle_e` `idle_n` 4×150), 다섯 방향 모두 한 장 + 숨쉬기(리에트 고친 대기와 같은 박자). 얼굴 칼자국은 32px에서 안 보여 초상에만 있음.
+- **초상**(`Portraits/`, `ArtSource/src/portraits/portrait_more.py`, 112×112, `neutral` 2프레임 3000/120 — 모아·도윈과 같음):
+  - `portrait_helda` ← 모아: 백발, 안경 벗김, 칼자국, 눈가·입가 주름, 남색 코트. **고침(스토리 세션 설명 "짧은 백발, 이마에서 광대까지 칼자국, 왼쪽 소매를 접어 핀으로 고정한 외팔")**: 모아의 뒤 올림머리·귀 앞 긴 머리를 잘라 **짧은 머리**(목덜미·귀 아래에서 끝남), 칼자국을 **이마 → 가까운 눈 안쪽 옆 → 광대**로 옮김, 먼 쪽(왼쪽) 셔츠 소매에 접힌 줄 + 놋쇠 핀. 필드 `npc_helda`도 올림머리를 지우고(목덜미가 보임) 왼쪽 소매를 팔꿈치 높이로 접어 놋쇠 핀 1px(정면·남동·북동·북에서 보임).
+  - `portrait_mina` ← 모아: 생강빛 머리, 안경 벗김, 웃는 입꼬리·볼 홍조, 붉은 조끼.
+  - `portrait_torben` ← 도윈(아들과 닮은 게 맞음): 금빛 수염(웃는 입은 열림), 눈가 주름, 밀가루 묻은 앞치마.
+  - `portrait_boro` ← 도윈: 회색 머리 + 빨간 모자(필드 그림과 같은 색), 입을 덮는 회색 수염, 미간 주름, 청록 셔츠.
+  - 확인 그림 `ArtSource/previews/portraits/npc_portraits_more.png`(위 = 뜬 눈, 아래 = 깜빡임).
+- **마을 절벽**(`ArtSource/src/field/cliffs.py`, 32×32 iso 블록, 레이어 `tile` — 다른 바닥 타일과 똑같이 놓음):
+  - `iso_cliff_top` `iso_cliff_top_b`: 풀 윗면 + 가장자리에 늘어진 풀 + 뿌리 몇 가닥 + 흙 면. **절벽 칸의 맨 위 블록**(`c` 높이 2 = 이것 한 장, `k` 높이 4 = 위 블록).
+  - `iso_cliff_face` `_b` `_c`: 흙 면만(윗면은 가려지므로 풀). **맨 위 아래에 쌓는 블록 전부**(`k`의 아래 블록). 칸마다 해시로 셋 중 하나.
+  - 흙 면 무늬는 아래로 16px·옆으로 16px마다 이어지게 그려서(지층이 살짝 물결, 블록 경계에 어두운 줄 없음) 위아래로 쌓아도, 옆 칸과 붙여도 이음매가 안 보임. 변형은 돌·금 자리만 다름.
+- **폭포** `iso_waterfall`(+gy 쪽, 왼쪽 옆면으로 떨어짐) · `iso_waterfall_b`(+gx 쪽, 오른쪽 옆면): **32×56**, 레이어 `water`, 태그 **`fall` 4×100**.
+  - **맞추는 법: 그림 왼쪽 위 = 그 물 칸 타일 그림의 왼쪽 위**(물처럼 3px 내려간 자리 그대로). 위 32줄은 물 타일과 겹치고(가장자리 거품), 물줄기가 옆면을 덮고 24px 더 내려가 물보라로 흩어짐. 물 타일 바로 위 순서로 그림. Unity 피벗으로 쓰면 (0.5, 40/56).
+  - 모른힐에서는 개울이 지도 앞쪽(gy 끝)으로 나가므로 맨 아랫줄 물 칸 2개에 `iso_waterfall`.
+- 확인 그림 `ArtSource/previews/field/cliff_edge_mock.png`(k·c 두 단 절벽 + 앞으로 떨어지는 개울).
+- **뒤쪽 변 덧그림**(UI 세션 요청, UI_SPEC 14-3 v2.4.1 — 높은 윗면의 옆면이 안 보이는 뒤쪽 변): `iso_edge_back_l` `iso_edge_back_r`(풀 윗면용) + `iso_edge_back_stone_l` `_r`(돌 윗면 `#` 칸용). **32×20**, 레이어 `edge`, 1프레임(`cliffs.py`).
+  - **맞추는 법: 그림 왼쪽 위 = 그 높은 칸 맨 위 타일 그림의 왼쪽 위에서 4px 위(x 같음)**. 즉 그림 4번째 줄 = 타일 0번째 줄. `_l` = 뒤 왼쪽 변(윗꼭짓점 → 왼꼭짓점, gx−1 이웃이 낮을 때), `_r` = 뒤 오른쪽 변(윗꼭짓점 → 오른꼭짓점, gy−1 이웃이 낮을 때). 둘 다 낮으면 둘 다 얹음(윗꼭짓점에서 이어짐). 타일 위 순서로.
+  - 풀: 윗면 가장자리 줄에 밝은 테 `w` 1px, 그 바로 바깥(낮은 쪽)에 어두운 선 `p` 1px(풀 위에서 0 α0.5와 비슷한 밝기), 변 너머로 삐죽한 풀잎 3개(높이 2·3·2px, `q` 몸 + `p` 끝 = 앞쪽 `iso_cliff_top` 풀 턱과 같은 색).
+  - 돌: 테 `7` + 선 `2`, 풀잎 없음.
+  - 확인 그림 `ArtSource/previews/field/edge_back_mock.png`(풀 둔덕 c + 돌 단 #, 낮은 풀밭 위).
+- **PixelLab으로 다시 할 때(쓰지 않음, 참고용)**: 필드 NPC = `create_character`(32px, 8방향) 1명 2회. 초상 = `create_image_pixflux` 112px 1장 1회(후보 2장이면 2회), 모아·도윈과 같은 품질(`create_image_pro`)이면 1명 10회.
+
+## 리에트의 집 안: 바닥·벽·가구 (2026-11-25, 메인 요청 — CH1_PLAN 5-5, 사용자: "커스터마이징 가능한 집으로")
+- 전부 파이썬으로 직접 그림(`ArtSource/src/field/home.py`, PixelLab 0). 폴더 `Assets/Art/Field/`, 1프레임(난로만 애니).
+- **바닥** `iso_floor_wood`(밝은 마루) `iso_floor_dark`(짙은 마루) `iso_floor_stone`(돌판) `iso_floor_mat`(밝은 마루 + 가운데 붉은 깔개): 32×32, 레이어 `tile`, 기존 iso 블록과 같은 모양(윗면 마름모 16 + 옆면 16). 윗면은 칸마다 같은 그림이 반복되므로 눈에 띄는 무늬 없이 차분하게(널 4장/칸·이음 줄은 연하게, 돌판 2×2/칸). 옆면(방 앞쪽 가장자리에 보임) = 바닥 두께 2줄 + 돌 기초.
+- **벽** `iso_wall_<plaster|wood|stone>_<l|r>` + 창 `…_l_win` `…_r_win`(12장): **32×48**, 레이어 `wall`, 높이 40px.
+  - **맞추는 법: 벽 그림의 왼쪽 위 = 그 칸 바닥 타일 그림의 왼쪽 위에서 40px 위(x 같음).** 즉 칸의 윗꼭짓점(타일 그림의 (16, 0)) = 벽 그림의 **(16, 40)**(왼쪽 위 기준 px). Unity 피벗으로 쓰면 (0.5, 8/48) = 아래에서 8px, 가운데.
+  - `_l` = 왼쪽 열 0~15에만 그림(윗꼭짓점 → 왼꼭짓점, gx=0 쪽 변), `_r` = 오른쪽 열 16~31(윗꼭짓점 → 오른꼭짓점, gy=0 쪽 변). 그림 모양은 바닥 마름모의 뒤쪽 가장자리 줄 **위에** 서도록(그 줄을 덮음) → 칸마다 이어 붙이면 계단 없이 이어짐. 빛은 왼쪽 위: `_r`(+gy를 봄)이 밝고 `_l`(+gx를 봄)이 한 단 어두움.
+  - 회벽 = 아래 나무 판벽(높이 12) + 띠 + 흰 회벽 + 위 들보. 나무 = 가로 널빤지. 돌 = 엇갈려 쌓은 돌. 창 = 나무 틀 + 십자 창살 + 하늘빛 유리 + 창턱.
+- **가구** `home_*`: 레이어 `prop`. **기준점이 1칸 소품과 다름(스펙과 다른 점)**: 그림의 **아래 가운데 = 차지한 칸 묶음의 앞(가장 아래) 꼭짓점** — 건물과 같은 규칙(코드 `Stand(..., dy=-8)`). 납작한 깔개와 1×2 침대가 칸을 정확히 덮어야 해서. 소품 규칙(칸 중심 + 3px)으로 놓으면 5px 아래로 내려가 보임.
+  - `_b` = gx·gy를 바꾼 방향을 **다시 그림**(좌우 반전 아님) → 돌려도 빛은 왼쪽 위 그대로.
+
+| 이름 | 칸(gx×gy) | 캔버스 | 내용 |
+|---|---|---|---|
+| `home_bed` / `_b` | 1×2 / 2×1 | 64×47 | 짙은 나무 침대, 머리판은 뒤쪽(gy=0 / gx=0 끝), 흰 베개·시트 + 남색 누비 이불(놋쇠 바느질) |
+| `home_table` | 1×1 | 28×28 | 밝은 나무 탁자 + 찻잔 |
+| `home_chair` / `_b` | 1×1 | 20×35 | 등받이 의자. 기본은 +gy(화면 왼쪽 아래)를 봄, `_b`는 +gx |
+| `home_chair_c` / `_d` | 1×1 | 20×32 | (v0.6.0 캡처 보고 추가) 등받이가 보는 사람 쪽: `_c`는 −gy(화면 오른쪽 위), `_d`는 −gx(화면 왼쪽 위)를 봄. 탁자의 +gx 쪽에 놓은 의자가 `_b`로는 탁자를 등져서 → 4방향이면 어느 쪽에 놓아도 탁자를 볼 수 있음. 확인 그림 `home_chairs4.png`(탁자 둘레 4방향) |
+| `home_trunk` / `_b` | 1×1 | 26×27 | 놋쇠 띠·자물쇠 나무 궤짝, 앞(자물쇠)이 +gy / +gx |
+| `home_shelf` / `_b` | 1×1 | 32×51 | 책·병 선반, 등이 gy=0 벽 / gx=0 벽에 붙음 |
+| `home_desk` / `_b` | 2×1 / 1×2 | 58×39 | 책상(오른쪽 서랍 2칸) + 펼친 책·잉크병·깃펜·초 |
+| `home_stove` | 1×1 | 24×57 | 무쇠 난로 + 연통, 놋쇠 문 안에 불. 태그 **`burn` 4×120**(모닥불과 같음) |
+| `home_plant` | 1×1 | 18×28 | 테라코타 화분 + 잎 |
+| `home_lamp` | 1×1 | 12×35 | 놋쇠 스탠드 등 |
+| `home_rug` | 2×2 | 54×31 | 붉은 깔개(놋쇠 테두리·가운데 마름모 무늬), 납작 |
+| `home_rug_small` | 1×1 | 22×15 | 둥근 청록 땋은 깔개, 납작 |
+
+- 확인 그림: `ArtSource/previews/field/home_start.png`(시작 가구 4개 + 리에트), `home_plaster.png` `home_wood.png` `home_stone.png`(벽·바닥 3종에 가구 전부, 돌린 그림 포함), `home_furniture_sheet.png`(가구 낱장 4배).
+
+## 작은·큰 고블린, 노점 주인, 꿈 배경 (2026-11-25, 같은 요청)
+- **고블린 변형**(`ArtSource/src/enemies/goblin_variants.py`, PixelLab 0): 이끼 고블린의 완성 프레임을 그대로 키우고 줄임 → **태그·프레임 수·ms·캔버스·발 위치 모두 원본과 같음**(전투 64×48 태그 10개 51프레임, 공격 타격 5번째 / 필드 32×32 태그 5개 22프레임).
+  - `moss_goblin_small` · `moss_goblin_small_field`: 폭 0.78 · 키 0.84(전투 키 약 23px), 몸이 한 단 밝은 초록 → 마르고 작은 놈.
+  - `moss_goblin_big` · `moss_goblin_big_field`: 폭 1.30 · 키 1.16(전투 키 약 31px), 몸 초록 한 단 짙게 + 머리 이끼를 녹슨 갈색으로 → 어깨 넓은 큰 놈. 몸통에서 12px 넘게 뻗은 곳(곤봉 끝·쓰러진 몸)은 폭을 늘리지 않아 캔버스 밖으로 안 나감.
+  - 크기 바꾸는 법: Scale2x 3번(8배, 사선이 깨지지 않게) → 발(아래 가운데) 기준으로 다시 찍기 → 끊긴 외곽선 메움.
+  - UI 한도(UI_SPEC 13-5: 보통 적 키 ≤ 53px, 보스 ≤ 64px·반폭 ≤ 30) 대조(2026-11-25, 전 프레임): 이끼 고블린 섰을 때 키 27·반폭 15 / 가장 큰 프레임(공격) 키 39·반폭 28, 작은 23·12 / 33·22, 큰 32·20 / 45·31 — **모두 53 안**(캔버스가 48이라 넘을 수 없음). 반폭 최대는 공격 때 곤봉 끝. 2장 보스(녹슨 이빨)는 키 64·반폭 30 안으로 그릴 것. 확인 그림 `ArtSource/previews/enemies/goblin_variants_cmp.png`(위부터 보통·작은·큰).
+- **노점 주인 `npc_stall`**(`Characters/`, `npc_field.py`): `npc_villager_a`를 다시 칠한 것(빨간 모자·청록 셔츠, 얼굴·수염·장화는 그대로). 태그는 다른 NPC와 같은 5개(`idle_se` `idle_ne` `idle_s` `idle_e` `idle_n` 4×150). 몸 모양이 마을 사람 A와 같으니 둘을 나란히 세우면 닮아 보임 — 따로 생긴 사람이 필요하면 PixelLab(1~2 크레딧, 사용자 허락 필요)으로 새로 뽑을 수 있음.
+- **꿈 배경 `dream_bg`**(`Assets/Art/Environment/dream_bg.aseprite`, `ArtSource/src/environment/dream_bg.py`): **320×180**, 1프레임. 대본(04_ch1_script 8-1)이 "검은 화면 + 하얀 글자, 붉은 잎만 붉게, 1장에서는 설명하지 않음"이라 **어두운 그림**으로 그림 — 거의 검은 바탕, 아래쪽 옅은 안개, 왼쪽 1/3에 어두운 붉은 나무(뿌리 사이에 작은 흰 싸개, 얼굴 없음), 오른쪽 멀리 남색 코트 자락(위는 어둠에 묻힘), 차가운 흰 점 몇 개, 가운데 위쪽에 **밝은 붉은 잎 하나**. 가운데(x 120~230, y 60~120)는 글자 자리로 비움.
+  - 레이어 6개 `sky` `fog` `tree` `coat` `snow` `leaf` — Merge Frame으로 들이면 한 장, Individual Layers로 들이면 줄마다 하나씩 켜는 연출 가능(예: dream_2에 `leaf`, dream_3에 `tree`, dream_4에 `snow`, dream_5에 `coat`).
+- PixelLab 0 사용(남은 약 19).
+
 ## 탑다운 필드 시험 세트 (2026-11-24, 메인 요청 — 사용자: "포켓몬식 탑다운도 시험판으로 만들어봐")
 아이소메트릭 시험판과 **같은 지도**를 비스듬히 내려다본 탑다운(바닥은 위에서, 서 있는 것은 3/4 앞모습)으로 비교하기 위한 최소 세트.
 - 비교: `ArtSource/previews/field/top_vs_iso.png`(왼쪽 아이소 / 오른쪽 탑다운, 같은 지도·같은 규칙으로 배치), 화면 크기(320×180) 확대: `top_closeup.png`. 배치 미리보기 `ArtSource/tools/top_preview.py`(칸 16×16, 높은 칸은 윗면을 높이×8px 올리고 `top_wall`을 그 아래에 쌓음, 줄 순서대로 그리고 그 줄의 서 있는 것을 바로 뒤에).

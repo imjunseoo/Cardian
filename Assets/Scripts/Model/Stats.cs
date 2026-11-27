@@ -27,6 +27,13 @@ namespace Cardian
         public const int ClashMaxKeys = 6;
         public const int CounterBase = 6;
         public const int CounterPerKey = 2;
+        /// <summary>튕겨내기 경합(UI_SPEC 15-3): 돌 하나마다 키 3개 · 2.0초. 돌이 여럿이면 무리로 이어 붙인다.</summary>
+        public const int StoneKeys = 3;
+        public const float StoneTime = 2f;
+        /// <summary>사슬 찌르기로 투석 고블린을 지목하면 끌어당겨 한 대마다 +2(06 6절).</summary>
+        public const int ChainPullFlat = 2;
+        /// <summary>녹슨 이빨 물어뜯기 = 피해 ×2(06 15절 안 A).</summary>
+        public const int BiteMult = 2;
 
         public static readonly string[] SlotNames = { "선제", "연계", "마무리" };
 
@@ -37,12 +44,28 @@ namespace Cardian
         public static int CounterDamage(int keys) => CounterBase + CounterPerKey * keys;
     }
 
+    /// <summary>적이 노릴 칸을 고르는 버릇(「결 보기」 0단계의 힌트, GDD 6-1). None = 매 턴 무작위.</summary>
+    /// <summary>
+    /// None = 매 턴 무작위(톱니쥐: 두 마리가 같은 칸도) · RepeatHit = 맞은 칸 다시 · FirstSlot = 늘 1칸(투석) ·
+    /// IdleFirst = 첫 턴엔 안 치고 그 뒤 RepeatHit(서 있는 놈) · Boss = 1→2→3 → 감기 → 물기(녹슨 이빨, 06 15절).
+    /// </summary>
+    public enum EnemyHabit { None, RepeatHit, FirstSlot, IdleFirst, Boss }
+
     public sealed class EnemyDef
     {
+        /// <summary>RepeatHit: 직전 턴에 자기를 마지막으로 때린 칸을 다시 노린다("고블린은 맞았던 데를 또 친대").</summary>
+        public EnemyHabit Habit;
         public readonly string Id, Name;
         public readonly int MaxHp, AtkMin, AtkMax;
         /// <summary>쓰러뜨리면 주는 은화(닢) 범위. 잡몹 보상은 은화만.</summary>
         public readonly int SilverMin, SilverMax;
+        /// <summary>그림 이름(전투). 아직 없으면 ArtAlt로 대신하고 Tint로 구분한다.</summary>
+        public string Art, ArtAlt;
+        public float TintR = 1f, TintG = 1f, TintB = 1f;
+        /// <summary>멀리서 던지는 적(투석): 다른 적보다 먼저 공격, 패링하면 튕겨내기 경합, 사슬 찌르기 +2.</summary>
+        public bool Ranged;
+        /// <summary>경합 키 수(0 = 보통 4~6). 녹슨 이빨 = 5.</summary>
+        public int ClashKeys;
 
         public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax, int silverMin = 0, int silverMax = 0)
         {
@@ -53,6 +76,64 @@ namespace Cardian
 
     public static class Enemies
     {
-        public static readonly EnemyDef MossGoblin = new EnemyDef("moss_goblin", "이끼 고블린", 30, 7, 9, 6, 10);
+        public static readonly EnemyDef MossGoblin = new EnemyDef("moss_goblin", "이끼 고블린", 30, 7, 9, 6, 10) { Habit = EnemyHabit.RepeatHit, Art = "moss_goblin" };
+        /// <summary>무리에 섞여 나오는 작은 놈·큰 놈(1장 목격 2·3, CH1_PLAN 5-2절 임시 수치). 버릇은 같다.</summary>
+        public static readonly EnemyDef MossGoblinSmall = new EnemyDef("moss_goblin_small", "작은 이끼 고블린", 14, 3, 5, 2, 4)
+            { Habit = EnemyHabit.RepeatHit, Art = "moss_goblin_small", ArtAlt = "moss_goblin", TintR = 0.82f, TintG = 1f, TintB = 0.86f };
+        public static readonly EnemyDef MossGoblinBig = new EnemyDef("moss_goblin_big", "큰 이끼 고블린", 38, 8, 10, 10, 14)
+            { Habit = EnemyHabit.RepeatHit, Art = "moss_goblin_big", ArtAlt = "moss_goblin", TintR = 1f, TintG = 0.84f, TintB = 0.74f };
+
+        // ── 2장 (06 5절·13-1, 수치는 메인 임시) ──
+        public static readonly EnemyDef SlingGoblin = new EnemyDef("sling_goblin", "투석 고블린", 18, 5, 7, 4, 7)
+            { Habit = EnemyHabit.FirstSlot, Ranged = true, Art = "vine_slinger", ArtAlt = "moss_goblin_small" };
+        public static readonly EnemyDef GearRat = new EnemyDef("gear_rat", "톱니쥐", 10, 3, 4, 2, 3)
+            { Habit = EnemyHabit.None, Art = "adm_gear_rat", ArtAlt = "gear_rat" };
+        public static readonly EnemyDef Stander = new EnemyDef("stander", "서 있는 놈", 34, 7, 9, 0, 0)
+            { Habit = EnemyHabit.IdleFirst, Art = "stander", ArtAlt = "moss_goblin_big" };
+        public static readonly EnemyDef RustTooth = new EnemyDef("rusttooth", "녹슨 이빨", 90, 8, 10, 30, 40)
+            { Habit = EnemyHabit.Boss, ClashKeys = 5, Art = "rust_fang", ArtAlt = "moss_goblin_big" };
+    }
+
+    /// <summary>필드에서 닿으면 벌어지는 싸움 한 판: 적 1~3마리(앞에서부터).</summary>
+    public sealed class EncounterDef
+    {
+        public readonly string Id;
+        public readonly EnemyDef[] Foes;
+        /// <summary>1장 의뢰의 목격 지점 순서(1~3). 0 = 의뢰와 무관한 외톨이.</summary>
+        public readonly int Sight;
+
+        public EncounterDef(string id, int sight, params EnemyDef[] foes) { Id = id; Sight = sight; Foes = foes; }
+        public string Title
+        {
+            get
+            {
+                if (Foes.Length == 1) return Foes[0].Name;
+                foreach (var f in Foes) if (f.Name != Foes[0].Name && !f.Name.Contains("이끼 고블린")) return $"{Foes[0].Name} 외 {Foes.Length - 1}마리";
+                return Foes[0].Id.StartsWith("moss_goblin") ? $"이끼 고블린 {Foes.Length}마리" : $"{Foes[0].Name} {Foes.Length}마리";
+            }
+        }
+    }
+
+    public static class Encounters
+    {
+        public static readonly EncounterDef Lone = new EncounterDef("lone_goblin", 0, Enemies.MossGoblin);
+        public static readonly EncounterDef Sight1 = new EncounterDef("ch1_sight_1", 1, Enemies.MossGoblin);
+        public static readonly EncounterDef Sight2 = new EncounterDef("ch1_sight_2", 2, Enemies.MossGoblin, Enemies.MossGoblinSmall);
+        public static readonly EncounterDef Sight3 = new EncounterDef("ch1_sight_3", 3, Enemies.MossGoblinSmall, Enemies.MossGoblinBig, Enemies.MossGoblinSmall);
+        // 2장(06 5절)
+        public static readonly EncounterDef Trace1 = new EncounterDef("ch2_fight_trace1", 0, Enemies.MossGoblin, Enemies.MossGoblin);
+        public static readonly EncounterDef Trace2 = new EncounterDef("ch2_fight_trace2", 0, Enemies.MossGoblin, Enemies.SlingGoblin);
+        public static readonly EncounterDef Vine = new EncounterDef("ch2_fight_vine", 0, Enemies.SlingGoblin, Enemies.MossGoblinSmall, Enemies.SlingGoblin);
+        public static readonly EncounterDef Cellar = new EncounterDef("ch2_fight_cellar", 0, Enemies.GearRat, Enemies.GearRat, Enemies.GearRat);
+        public static readonly EncounterDef StanderFight = new EncounterDef("ch2_fight_stander", 0, Enemies.Stander);
+        public static readonly EncounterDef Colonnade = new EncounterDef("ch2_fight_colonnade", 0, Enemies.MossGoblin, Enemies.SlingGoblin, Enemies.MossGoblin);
+        public static readonly EncounterDef Boss = new EncounterDef("ch2_boss_rusttooth", 0, Enemies.RustTooth, Enemies.MossGoblin);
+        public static readonly EncounterDef[] All = { Lone, Sight1, Sight2, Sight3, Trace1, Trace2, Vine, Cellar, StanderFight, Colonnade, Boss };
+
+        public static EncounterDef Get(string id)
+        {
+            foreach (var e in All) if (e.Id == id) return e;
+            return null;
+        }
     }
 }

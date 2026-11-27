@@ -28,7 +28,8 @@ from nb.measure import analyze
 ROOT = Path(__file__).resolve().parent.parent
 AUD = ROOT / "Assets" / "Audio"
 REP = Path(__file__).resolve().parent / "report"
-LOOPS = ("bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field")
+LOOPS = ("bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field", "bgm_home", "bgm_dream", "bgm_title",
+         "bgm_ruin_field", "bgm_boss")
 
 
 def spec_ax(ax, x, title, nper=1024, fmax=16000):

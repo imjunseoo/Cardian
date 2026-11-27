@@ -129,7 +129,7 @@ ScriptedImporter:
   animatedSpriteImportData:
   - name: iso_log
     originalName: 
-    pivot: {x: 0.516129, y: 0.5}
+    pivot: {x: 0.5, y: 0.5833333}
     alignment: 9
     border: {x: 0, y: 0, z: 0, w: 0}
     customData: 
@@ -137,8 +137,8 @@ ScriptedImporter:
       serializedVersion: 2
       x: 4
       y: 4
-      width: 31
-      height: 21
+      width: 30
+      height: 18
     spriteID: 1938e77da1acc39488dd52b443a7f7c7
     spriteBone: []
     spriteOutline: []
@@ -147,7 +147,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 4, y: 4}
+    uvTransform: {x: 3, y: 4}
   spriteSheetImportData: []
   tileSetImportData: []
   asepriteLayers:

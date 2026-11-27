@@ -35,6 +35,7 @@ namespace Cardian
         {
             Set = set;
             _clip = null;
+            CurrentTag = null; // 세트가 바뀌면 같은 태그라도 새 세트의 첫 프레임부터(대화 초상이 앞 화자 얼굴로 남던 문제)
             if (set == null) return;
             if (startTag != null && set.Get(startTag) != null) Play(startTag, loop: true);
             else if (set.defaultSprite != null) Apply(set.defaultSprite);
@@ -74,10 +75,13 @@ namespace Cardian
             Apply(_clip.frames[_frame]);
         }
 
+        bool _world, _worldKnown;
+
         void Update()
         {
             if (_clip == null || _finished) return;
-            _timer += Time.deltaTime * Speed;
+            if (!_worldKnown) { _world = GetComponent<SpriteRenderer>() != null; _worldKnown = true; }
+            _timer += Time.deltaTime * Speed * (_world ? WorldTime.Scale : 1f); // 월드 그림만 슬로우(UI 초상 등은 실제 시간)
             float dur = FrameDuration(_frame);
             while (_timer >= dur)
             {

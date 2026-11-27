@@ -22,6 +22,8 @@ namespace Cardian
         public RectTransform Root { get; private set; }
         public RectTransform DragLayer { get; private set; }
         public bool PlanEnabled { get; private set; }
+        /// <summary>전투 가방(16-4): 손패 머리띠의 [가방] 버튼.</summary>
+        public BattleBag Bag { get; private set; }
         public bool DebugRevealTarget;
 
         BattleModel _m;
@@ -126,6 +128,7 @@ namespace Cardian
             _clash = Ui.Rect("Clash", _overlay).Place(0, 0, 720, 420);
             _clash.gameObject.SetActive(false);
             BuildResult();
+            BuildTip(); // 강조·안내 상자는 다른 것 위에
             DragLayer = Ui.Rect("DragLayer", Root).Place(0, 0, Layout.UiW, Layout.UiH);
         }
 
@@ -158,11 +161,14 @@ namespace Cardian
             _dDesc = T(_inventory, "", Ui.Small, '7', 12, 248, 216, 26, TextAlignmentOptions.TopLeft);
             _dDesc.textWrappingMode = TextWrappingModes.Normal;
             _dBonus = T(_inventory, "", Ui.Small, '5', 12, 275, 216, 12);
+            _hBadge = Ui.Image(_inventory, "HabitBadge", null);
+            _hBadge.enabled = false;
             _dEmpty = T(_inventory, "카드를 끌어 칸에 놓으세요", Ui.Small, '5', 12, 254, 216, 12, TextAlignmentOptions.Midline);
             _dEmpty2 = T(_inventory, "클릭: 선택 → 칸 클릭", Ui.Small, '5', 12, 267, 216, 12, TextAlignmentOptions.Midline);
             _hand = Ui.Rect("Hand", _inventory).Place(0, 0, 240, 300);
             box.SetAsFirstSibling();
             _inventory.GetComponent<Image>().transform.SetAsFirstSibling();
+            Bag = BattleBag.Create(_inventory, Root, this);
         }
 
         void BuildPortrait()
@@ -221,6 +227,154 @@ namespace Cardian
             _enemyName = T(_overlay, "", Ui.Big, '7', 512, 13, 120, 14);
             _enemyHp = T(_overlay, "", Ui.Small, '7', 632, 14, 72, 12, TextAlignmentOptions.MidlineRight);
             _enemyBar = HpBar.Create(_overlay, "ui_hp_bar", "fill_enemy", 512, 32, 192, Palette.Moss);
+
+            // 여러 마리 싸움(UI_SPEC 12-1): 적마다 누르는 칸 + 머리 위 작은 HP 막대 + 표식(◆●▲) + 지목 화살표. 한 마리일 때는 안 보인다.
+            // 자식 좌표는 "머리 기준 상자"(가운데 = 적 중심 x, 위 = 머리 위 26px) 안에서: 상자 폭 68.
+            var miniFrame = A.Bordered(A.Sprite("ui_hp_mini/frame"), new Vector4(1, 1, 1, 1));
+            var fill = A.Sprite("ui_hp_mini/fill");
+            var arrow = A.Sprite("ui_target/target");
+            _enemyMark = Ui.Image(_overlay, "EnemyMark", null);
+            _enemyMark.rectTransform.Place(512, 14, 12, 12);
+            _enemyMark.enabled = false;
+            for (int i = 0; i < _foeHit.Length; i++)
+            {
+                int foe = i;
+                var hit = Ui.Image(_overlay, "Foe" + (i + 1), Placeholder.White(), new Color(1f, 1f, 1f, 0f), raycast: true);
+                _foeHit[i] = hit.rectTransform.Place(0, 0, 68, 120);
+                var b = hit.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None;
+                b.onClick.AddListener(() => ClickFoe(foe));
+                // 작은 HP 막대: (cx − 18, headY − 12, 36, 5)
+                _foeCg[i] = hit.gameObject.AddComponent<CanvasGroup>();
+                var over = hit.gameObject.AddComponent<UiClick>();
+                over.Hover = on => { if (on) _foeHover = foe; else if (_foeHover == foe) _foeHover = -1; };
+                var bg = Ui.Image(_foeHit[i], "BarBg", miniFrame != null ? miniFrame : Placeholder.White(), miniFrame != null ? (Color?)null : (Color)Palette.K('0'));
+                bg.rectTransform.Place(16, 14, 36, 5);
+                var lagSprite = A.Sprite("ui_hp_mini/fill_lag");
+                _foeLag[i] = Ui.Image(_foeHit[i], "BarLag", lagSprite != null ? lagSprite : Placeholder.White(), lagSprite != null ? (Color?)null : (Color)Palette.K('7')).rectTransform.Place(17, 15, 34, 3);
+                _foeLag[i].GetComponent<Image>().type = Image.Type.Simple;
+                _foeFill[i] = Ui.Image(_foeHit[i], "BarFill", fill != null ? fill : Placeholder.White(), fill != null ? (Color?)null : (Color)Palette.Moss).rectTransform.Place(17, 15, 34, 3);
+                _foeFill[i].GetComponent<Image>().type = Image.Type.Simple;
+                // 표식: (cx − 32, headY − 16, 12, 12)
+                _foeBadge[i] = Ui.Image(_foeHit[i], "Badge", A.Sprite("ui_enemy_mark/m" + (i + 1)));
+                Ui.PlaceSprite(_foeBadge[i], 2, 10, 12, 12);
+                _foeBadge[i].enabled = _foeBadge[i].sprite != null;
+                // 지목 화살표: (cx − 6, headY − 26, 12, 10)
+                if (arrow != null)
+                {
+                    var am = Ui.Image(_foeHit[i], "Mark", arrow);
+                    _foeMark[i] = am.rectTransform;
+                    _foeMarkImg[i] = am;
+                    Ui.PlaceSprite(am, 28, 0, 12, 10);
+                }
+                else
+                {
+                    _foeMark[i] = Ui.Rect("Mark", _foeHit[i]).Place(28, 0, 12, 8);
+                    for (int r = 0; r < 3; r++) Ui.Image(_foeMark[i], "M" + r, Placeholder.White(), (Color)Palette.K('B')).rectTransform.Place(2 * r, 2 * r, 12 - 4 * r, 2);
+                }
+                _foeHit[i].gameObject.SetActive(false);
+            }
+        }
+
+        readonly RectTransform[] _foeHit = new RectTransform[3], _foeFill = new RectTransform[3], _foeMark = new RectTransform[3], _foeLag = new RectTransform[3];
+        readonly Image[] _foeBadge = new Image[3], _foeMarkImg = new Image[3];
+        readonly CanvasGroup[] _foeCg = new CanvasGroup[3];
+        readonly float[] _foeLagW = new float[3], _foeLagAt = new float[3], _foeBounceAt = { -9f, -9f, -9f };
+        readonly int[] _foeFillW = { -1, -1, -1 };
+        int _foeHover = -1;
+        Image _enemyMark;
+
+        readonly float[] _headPx = { -1f, -1f, -1f };
+
+        /// <summary>
+        /// 발에서 머리 꼭대기까지(월드 px). 그림의 타이트 메시 꼭짓점 맨 위 = 투명 여백을 뺀 맨 위 불투명 줄.
+        /// 싸움마다 처음 한 번만 재고(Bind에서 지움) 그 뒤로는 고정.
+        /// </summary>
+        float HeadPx(int i, FighterView v, WorldView world)
+        {
+            if (_headPx[i] >= 0f) return _headPx[i];
+            var sp = v.Sr.sprite;
+            if (sp == null) return 28f;
+            float top = float.MinValue;
+            foreach (var p in sp.vertices) top = Mathf.Max(top, p.y);
+            float worldTop = v.Sr.transform.position.y + top * v.Sr.transform.lossyScale.y;
+            float px = (worldTop - world.transform.position.y) * Placeholder.PPU - v.Feet.y;
+            if (px < 8f) return 28f; // 아직 그림이 안 잡힘
+            return _headPx[i] = Mathf.Round(px);
+        }
+
+        /// <summary>적 표식 그림(◆●▲). 한 마리 싸움은 늘 ◆.</summary>
+        Sprite FoeBadge(int foe) => A.Sprite("ui_enemy_mark/m" + (Mathf.Clamp(foe, 0, 2) + 1));
+
+        void ClickFoe(int foe)
+        {
+            if (_m == null || !(PlanEnabled || _tipDo)) return;
+            if (Bag != null && Bag.Aiming) { Bag.Throw(foe); return; } // 덩굴 감은 돌 지목
+            if (_m.SetFocus(foe)) AudioManager.SfxOr("sfx_target", "sfx_card_pick", 0.7f);
+        }
+
+        /// <summary>지목을 다음/이전의 살아 있는 적으로(Q·E).</summary>
+        void CycleFocus(int dir)
+        {
+            int n = _m.Foes.Count;
+            for (int k = 1; k < n; k++)
+            {
+                int i = ((_m.Focus + dir * k) % n + n) % n;
+                if (_m.Foes[i].Alive) { ClickFoe(i); return; }
+            }
+        }
+
+        /// <summary>적별 표시를 지금 그림 위치에 맞춘다(적이 움직이므로 매 프레임).</summary>
+        void UpdateFoes()
+        {
+            var world = GameRoot.Instance != null ? GameRoot.Instance.World : null;
+            bool many = _m != null && world != null && _m.Foes.Count > 1;
+            for (int i = 0; i < _foeHit.Length; i++)
+            {
+                bool exists = many && i < _m.Foes.Count && !_result.gameObject.activeSelf;
+                bool alive = exists && _m.Foes[i].Alive;
+                // 쓰러지면 막대·표식을 200ms에 걸쳐 지운다
+                if (alive) _foeCg[i].alpha = 1f;
+                else if (exists && _foeHit[i].gameObject.activeSelf) _foeCg[i].alpha = Mathf.Max(0f, _foeCg[i].alpha - Time.unscaledDeltaTime / 0.2f);
+                bool on = alive || (exists && _foeHit[i].gameObject.activeSelf && _foeCg[i].alpha > 0f);
+                if (_foeHit[i].gameObject.activeSelf != on) _foeHit[i].gameObject.SetActive(on);
+                _foeCg[i].blocksRaycasts = alive;
+                if (!on) { _foeFillW[i] = -1; if (_foeHover == i) _foeHover = -1; continue; }
+                var f = _m.Foes[i];
+                var view = world.Foes[i];
+                Vector2 feet = view.Feet;
+                // 머리 = 그 적 그림의 맨 위 불투명 줄(한 번 재서 고정 — 움직임에 출렁이지 않게, 검수 #16 T2)
+                float topPx = feet.y + HeadPx(i, view, world);
+                int cx = Mathf.RoundToInt(feet.x * Layout.WorldToUi), headY = Mathf.RoundToInt((Layout.WorldH - topPx) * Layout.WorldToUi);
+                int groundY = Mathf.RoundToInt((Layout.WorldH - feet.y) * Layout.WorldToUi);
+                _foeHit[i].Place(cx - 34, headY - 26, 68, groundY - headY + 26 + 16);
+                int fw = Mathf.FloorToInt(34f * f.Hp / f.Def.MaxHp);
+                if (_foeFillW[i] < 0) { _foeLagW[i] = fw; }                                     // 처음 보일 때는 흔적 없이
+                else if (fw < _foeFillW[i]) { if (_foeLagW[i] < _foeFillW[i]) _foeLagW[i] = _foeFillW[i]; _foeLagAt[i] = Time.unscaledTime + 0.3f; } // 줄어들면 300ms 뒤부터 따라온다
+                _foeFillW[i] = fw;
+                if (_foeLagW[i] > fw && Time.unscaledTime >= _foeLagAt[i]) _foeLagW[i] = Mathf.Max(fw, _foeLagW[i] - 120f * Time.unscaledDeltaTime);
+                if (_foeLagW[i] < fw) _foeLagW[i] = fw;
+                _foeFill[i].Place(17, 15, fw, 3);
+                _foeLag[i].Place(17, 15, Mathf.RoundToInt(_foeLagW[i]), 3);
+                // 표식: 공격하는 순간 120ms 동안 y −2
+                Ui.PlaceSprite(_foeBadge[i], 2, Time.unscaledTime - _foeBounceAt[i] < 0.12f ? 8 : 10, 12, 12);
+                // 화살표: 지목한(또는 공격 중인) 적 = target, 배치 중 마우스를 올린 다른 적 = hover
+                bool cur = _m.CurIndex == i;
+                bool hover = !cur && alive && (PlanEnabled || _tipDo) && _foeHover == i;
+                bool mark = cur || hover;
+                if (_foeMark[i].gameObject.activeSelf != mark) _foeMark[i].gameObject.SetActive(mark);
+                if (mark && _foeMarkImg[i] != null)
+                {
+                    var ms = A.Sprite(hover ? "ui_target/hover" : "ui_target/target");
+                    if (ms != null && _foeMarkImg[i].sprite != ms) _foeMarkImg[i].sprite = ms;
+                    Ui.PlaceSprite(_foeMarkImg[i], 28, cur && (int)(Time.unscaledTime / 0.4f) % 2 == 1 ? -2 : 0, 12, 10); // 400ms마다 y 0 ↔ −2
+                }
+            }
+            // EnemyBox: 지목한(또는 공격 중인) 적의 표식을 이름 앞에
+            var badge = many ? A.Sprite("ui_enemy_mark/m" + (_m.CurIndex + 1)) : null;
+            _enemyMark.enabled = badge != null;
+            if (badge != null) _enemyMark.sprite = badge;
+            _enemyName.rectTransform.Place(badge != null ? 528 : 512, 13, badge != null ? 104 : 120, 14);
         }
 
         void BuildSlots()
@@ -249,12 +403,32 @@ namespace Cardian
                 _pIcon[k].rectTransform.Place(ix, 66, 16, 16);
                 _pIconX[k] = ix;
                 _pValue[k] = T(_slotBar, "—", Ui.Big, '3', ix + 20, 67, 44, 14);
+                _pTarget[k] = Ui.Image(_slotBar, "PTarget", null);       // 공격 칸의 대상 표식: (ix + 50, 488)
+                _pTarget[k].rectTransform.Place(ix + 50, 68, 12, 12);
+                _pTarget[k].enabled = false;
+                // 버릇 꼬리표(UI_SPEC 14-4): (sx + 42 − W/2, 400, W, 16) = 칸 바로 위 게임 화면 바닥. 표식 + "다시 노림"(위험색 m)
+                var tag = Ui.Panel(_slotBar, "HabitTag", dark: true, raycast: true);
+                _habitTag[k] = tag.rectTransform;
+                for (int j = 0; j < 3; j++) { _slotHint[k, j] = Ui.Image(_habitTag[k], "Mark", null); _slotHint[k, j].enabled = false; }
+                _slotHintText[k] = Ui.Text(_habitTag[k], "T", "", Ui.Tiny, Palette.K('m'), TextAlignmentOptions.MidlineLeft).WithShadow();
+                var hv = tag.gameObject.AddComponent<PointerHover>();
+                int hk = k;
+                hv.On = on => { _habitHover = on ? hk : (_habitHover == hk ? -1 : _habitHover); UpdateDetail(); };
+                var sh = _slot[k].gameObject.AddComponent<PointerHover>(); // 빈 칸에 마우스를 올려도 버릇 설명
+                sh.On = on => { _habitSlotHover = on ? hk : (_habitSlotHover == hk ? -1 : _habitSlotHover); UpdateDetail(); };
+                _habitTag[k].gameObject.SetActive(false);
+                _slotMark[k] = Ui.Image(_slotBar, "SlotMark", null);     // 적이 노린 칸 표식: (sx + 36, 418) — 칸 틀 위 가운데에 걸침
+                _slotMark[k].rectTransform.Place(sx + 36, -2, 12, 12);
+                _slotMark[k].enabled = false;
                 _pMemo1[k] = T(_slotBar, "", Ui.Tiny, '5', ix, 86, 64, 10);
                 _pMemo2[k] = T(_slotBar, "", Ui.Tiny, '5', ix, 96, 64, 10);
             }
             Icon(_slotBar, "sword", 522, 12);
             T(_slotBar, "예상 피해", Ui.Small, '5', 540, 14, 60, 12);
             _sumDmg = T(_slotBar, "0", Ui.Big, 'n', 656, 13, 44, 14, TextAlignmentOptions.MidlineRight);
+            _sumTarget = Ui.Image(_slotBar, "SumTarget", null);          // 합계가 어느 적에게 가는지: (844, 434)
+            _sumTarget.rectTransform.Place(604, 14, 12, 12);
+            _sumTarget.enabled = false;
             Icon(_slotBar, "block", 522, 32);
             T(_slotBar, "방어", Ui.Small, '5', 540, 34, 60, 12);
             _sumBlock = T(_slotBar, "0", Ui.Big, 'e', 656, 33, 44, 14, TextAlignmentOptions.MidlineRight);
@@ -283,6 +457,163 @@ namespace Cardian
             _banner.gameObject.SetActive(false);
         }
 
+        // ───────────── 튜토리얼 안내 상자(UI_SPEC 12-2) ─────────────
+        // 좌표는 화면 절대 좌표(Root 기준). 가리키는 곳이 화면 위쪽(y < 120)이면 상자를 아래 자리(y 330)로 내린다.
+
+        /// <summary>안내 한 쪽. Target = 가리키는 곳(slots · slot0~2 · hand · enemy · start · enemybox, 없으면 null). Do = 직접 해 보기(대상만 입력을 받고 그 행동이 일어나면 넘어간다).</summary>
+        public sealed class TipPage
+        {
+            public string[] Lines;
+            public string Target;
+            public bool Do;
+        }
+
+        RectTransform _tip, _focusRoot;
+        TextMeshProUGUI _tipKeys;
+        Image _tipNext, _focusFrame;
+        TextMeshProUGUI _tipPage;
+        readonly TextMeshProUGUI[] _tipLines = new TextMeshProUGUI[3];
+        readonly RectTransform[] _focusDim = new RectTransform[4];
+        bool _tipDo;
+        const int TipX = 300, TipY = 52, TipYLow = 330, TipW = 600;
+
+        void BuildTip()
+        {
+            // 강조: 대상 바깥 네 장을 어둡게(0 α0.6) + 대상 둘레 테두리(ui_focus, 가운데 투명). 어두운 곳은 클릭을 막는다.
+            _focusRoot = Ui.Rect("TipFocus", Root).Place(0, 0, Layout.UiW, Layout.UiH);
+            for (int i = 0; i < 4; i++)
+                _focusDim[i] = Ui.Image(_focusRoot, "Dim" + i, Placeholder.White(), (Color)Palette.A('0', 0.75f), raycast: true).rectTransform;
+            var fs = A.Bordered(A.Sprite("ui_focus"), new Vector4(6, 6, 6, 6));
+            _focusFrame = fs != null ? Ui.Image(_focusRoot, "Frame", fs) : Ui.Image(_focusRoot, "Frame", Placeholder.Panel(new Color32(0, 0, 0, 0), Palette.Accent, new Color32(0, 0, 0, 0)));
+            _focusFrame.type = Image.Type.Sliced;
+            _focusFrame.fillCenter = false;
+            _focusRoot.gameObject.SetActive(false);
+
+            var s = A.UiSprite("ui_dialog");
+            var img = s != null ? Ui.Image(Root, "Tip", s) : Ui.Panel(Root, "Tip", dark: true);
+            img.raycastTarget = true; // 상자 위 클릭이 뒤로 새지 않게
+            _tip = img.rectTransform.Place(TipX, TipY, TipW, 56);
+            for (int i = 0; i < 3; i++) _tipLines[i] = T(_tip, "", Ui.Big, '7', 16, 12 + 16 * i, 560, 16).WithShadow();
+            _tipPage = T(_tip, "", Ui.Small, '5', 544, 8, 40, 10, TextAlignmentOptions.MidlineRight);
+            _tipKeys = T(_tip, "클릭·Space", Ui.Small, '5', 468, 38, 92, 10, TextAlignmentOptions.MidlineRight);
+            var plateSprite = A.UiSprite("ui_nameplate", "ui_nameplate/npc", "ui_nameplate");
+            var plate = plateSprite != null ? Ui.Image(_tip, "Plate", plateSprite) : Ui.Panel(_tip, "Plate", dark: true);
+            plate.rectTransform.Place(16, -10, 48, 18);
+            T(plate.rectTransform, "안내", Ui.Big, '7', 0, 2, 48, 14, TextAlignmentOptions.Midline).WithShadow();
+            var next = A.Icon("next");
+            _tipNext = Ui.Image(_tip, "Next", next);
+            _tipNext.enabled = next != null;
+            _tip.gameObject.SetActive(false);
+        }
+
+        public bool TipOpen => _tip != null && _tip.gameObject.activeSelf;
+
+        /// <summary>가리키는 곳의 화면 rect(절대 좌표, UI_SPEC 12-2 표). 모르는 대상이면 null.</summary>
+        Rect? TipRect(string target)
+        {
+            switch (target)
+            {
+                case "slots": return new Rect(252, 426, 488, 108);
+                case "habit": // 지목한 적이 다시 노릴 칸(아직 맞은 적이 없으면 칸 셋)
+                {
+                    int hs = _m != null ? _m.Foes[_m.Focus].LastHitSlot : -1;
+                    return hs >= 0 ? new Rect(252 + 168 * hs, 398, 152, 136) : new Rect(252, 426, 488, 108); // 칸 + 그 위 꼬리표
+                }
+                case "slot0": return new Rect(252, 426, 152, 108);
+                case "slot1": return new Rect(420, 426, 152, 108);
+                case "slot2": return new Rect(588, 426, 152, 108);
+                case "hand": return new Rect(6, 24, 228, 198);
+                case "start": return new Rect(803, 482, 96, 40);
+                case "enemybox": return new Rect(744, 8, 208, 40);
+                case "enemy":
+                {
+                    var world = GameRoot.Instance != null ? GameRoot.Instance.World : null;
+                    if (world == null || _m == null) return null;
+                    float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue;
+                    for (int i = 0; i < _m.Foes.Count && i < world.Foes.Length; i++)
+                    {
+                        if (!_m.Foes[i].Alive) continue;
+                        var v = world.Foes[i];
+                        float topPx = v.Feet.y + HeadPx(i, v, world);
+                        float cx = Layout.GameX + v.Feet.x * Layout.WorldToUi, headY = (Layout.WorldH - topPx) * Layout.WorldToUi;
+                        x0 = Mathf.Min(x0, cx - 34); x1 = Mathf.Max(x1, cx + 30); y0 = Mathf.Min(y0, headY - 30);
+                    }
+                    if (x0 > x1) return null;
+                    return new Rect(Mathf.Round(x0), Mathf.Round(y0), Mathf.Round(x1 - x0), 348 + 4 - Mathf.Round(y0)); // 표식·막대·몸 포함
+                }
+                default: return null;
+            }
+        }
+
+        void ShowFocus(Rect? target)
+        {
+            _focusRoot.gameObject.SetActive(target.HasValue);
+            if (!target.HasValue) return;
+            var r = target.Value;
+            float x = r.x - 4, y = r.y - 4, w = r.width + 8, h = r.height + 8; // 대상 rect −4, +8
+            _focusDim[0].Place(0, 0, Layout.UiW, Mathf.Max(0, y));
+            _focusDim[1].Place(0, y + h, Layout.UiW, Mathf.Max(0, Layout.UiH - y - h));
+            _focusDim[2].Place(0, y, Mathf.Max(0, x), h);
+            _focusDim[3].Place(x + w, y, Mathf.Max(0, Layout.UiW - x - w), h);
+            _focusFrame.rectTransform.Place(x, y, w, h);
+            _focusRoot.SetAsLastSibling();
+            _tip.SetAsLastSibling();
+            if (DragLayer != null) DragLayer.SetAsLastSibling();
+        }
+
+        /// <summary>
+        /// 안내 글을 쪽마다 띄운다. 안내(info) = 좌클릭·Space·Enter로 넘김. 해 보기(do) = 대상만 눌리고, 그 행동(지금은 적 지목 바꾸기)이 일어나면 넘어간다.
+        /// 자동 검증 중에는 스스로 넘어간다.
+        /// </summary>
+        public IEnumerator TipCo(List<TipPage> pages)
+        {
+            float auto = float.TryParse(DebugAutomation.Arg("-cdTipAuto"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v
+                       : DebugAutomation.Flag("-cdAuto") ? 0.35f : 0f;
+            int only = int.TryParse(DebugAutomation.Arg("-cdTipPage"), out int op) ? op : -1; // 캡처용: 그 쪽만 띄운다
+            _tip.gameObject.SetActive(true);
+            for (int p = 0; p < pages.Count; p++)
+            {
+                if (only >= 0 && p != only) continue;
+                var page = pages[p];
+                int n = Mathf.Min(3, page.Lines.Length);
+                int h = n <= 2 ? 56 : 72;
+                var rect = page.Target != null ? TipRect(page.Target) : null;
+                int boxY = rect.HasValue && rect.Value.y < 120 ? TipYLow : TipY;
+                _tip.Place(TipX, boxY, TipW, h);
+                for (int i = 0; i < 3; i++) _tipLines[i].text = i < n ? page.Lines[i] : "";
+                _tipPage.text = pages.Count > 1 ? $"{p + 1} / {pages.Count}" : "";
+                bool doIt = page.Do && (auto <= 0f || DebugAutomation.Flag("-cdTipDo")) && page.Target == "enemy" && rect.HasValue && _m.AliveCount > 1 && _m.Phase == Phase.Plan;
+                _tipKeys.text = doIt ? "직접 해 보세요" : "클릭·Space";
+                _tipKeys.color = Palette.K(doIt ? 'B' : '5');
+                _tipKeys.rectTransform.Place(doIt ? 488 : 468, h - 18, 92, 10);
+                _tipNext.gameObject.SetActive(!doIt);
+                ShowFocus(rect);
+                _tipDo = doIt;
+                int startFocus = _m.Focus;
+                AudioManager.SfxOr("sfx_tip", "sfx_ui_click", 0.5f);
+                float t = 0f;
+                while (true)
+                {
+                    yield return null;
+                    t += Time.unscaledDeltaTime;
+                    _focusFrame.enabled = t % 0.75f < 0.5f; // 500ms 보임 / 250ms 숨김
+                    if (!doIt && _tipNext.enabled) Ui.PlaceSprite(_tipNext, 564, h - 24 + ((int)(Time.unscaledTime / 0.3f) % 2 == 0 ? 0 : 2), 16, 16);
+                    if (doIt)
+                    {
+                        if (_m.Focus != startFocus) { yield return new WaitForSecondsRealtime(0.4f); break; }
+                        if (auto > 0f && t >= auto) break;
+                        continue;
+                    }
+                    if (auto > 0f) { if (t >= auto) break; continue; }
+                    var kb = Keyboard.current; var ms = Mouse.current;
+                    if (t > 0.2f && ((kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (ms != null && ms.leftButton.wasPressedThisFrame))) break;
+                }
+                _tipDo = false;
+            }
+            _focusRoot.gameObject.SetActive(false);
+            _tip.gameObject.SetActive(false);
+        }
+
         void BuildResult()
         {
             _result = Ui.Rect("Result", _overlay).Place(0, 0, 720, 420);
@@ -308,18 +639,23 @@ namespace Cardian
             if (_m != null) _m.Changed -= OnChanged;
             _m = m;
             _m.Changed += OnChanged;
-            _enemyName.text = m.Enemy.Name;
+            _enemyName.text = EnemyName(m.Enemy);
+            for (int i = 0; i < _headPx.Length; i++) _headPx[i] = -1f;
             _selectedHand = -1;
             _held = null;
             _showDeck = _showDiscard = -1; _dealHide = 0; Dealing = false;
             _discardTop.Clear();
             if (DragLayer != null) foreach (Transform t in DragLayer) if (t.name == "Fly") Destroy(t.gameObject);
-            for (int i = 0; i < _target.Length; i++) _target[i] = false;
+            for (int i = 0; i < _target.Length; i++) { _target[i] = false; _slotMark[i].enabled = false; }
+            for (int i = 0; i < _foeFillW.Length; i++) { _foeFillW[i] = -1; _foeCg[i].alpha = 1f; _foeHit[i].gameObject.SetActive(false); }
+            _foeHover = -1;
             _result.gameObject.SetActive(false);
             HideClash();
             _banner.gameObject.SetActive(false);
             _heroBar.Set(m.HeroHp, m.HeroMaxHp, lag: false);
             _enemyBar.Set(m.EnemyHp, m.Enemy.MaxHp, lag: false);
+            Bag.Bind(m);
+            _handCount.rectTransform.Place(Bag.Visible ? 140 : 170, 7, 60, 12); // 버튼이 있으면 손패 수는 x 140
             RebuildCards();
             UpdateStats();
         }
@@ -327,6 +663,7 @@ namespace Cardian
         void OnChanged()
         {
             UpdateStats();
+            Bag.Refresh();
             if (_m.Phase == Phase.Plan) RebuildCards();
         }
 
@@ -337,13 +674,17 @@ namespace Cardian
             enabled = on;
         }
 
+        /// <summary>적 이름: 대본의 enemy_&lt;id&gt;가 있으면 그쪽, 없으면 규칙 코드의 이름.</summary>
+        public static string EnemyName(EnemyDef d) => StoryDb.Text("enemy_" + d.Id, d.Name);
+
         public void SetPlanEnabled(bool on)
         {
             PlanEnabled = on;
             _start.interactable = on;
             _startLabel.color = Palette.K(on ? '1' : '4');
             _startKey.color = Palette.K(on ? 'i' : '3');
-            if (!on) { _selectedHand = -1; _held = null; _hoverSlot = -1; }
+            if (!on) { _selectedHand = -1; _held = null; _hoverSlot = -1; Bag.CancelAim(); }
+            Bag.Refresh();
             foreach (var c in _cards) if (c != null) { c.SetLocked(!on && c.SlotIndex < 0); c.SetSelected(false); }
             UpdateSlots();
         }
@@ -361,6 +702,7 @@ namespace Cardian
             _heroHp.color = Palette.K(_m.HeroHp <= _m.HeroMaxHp * 0.3f ? 'm' : '7');
             _block.text = _m.Block.ToString();
             _block.color = Palette.K(_m.Block > 0 ? 'e' : '3');
+            _enemyName.text = EnemyName(_m.Enemy);
             _enemyHp.text = $"{_m.EnemyHp}/{_m.Enemy.MaxHp}";
             _heroBar.Set(_m.HeroHp, _m.HeroMaxHp);
             _enemyBar.Set(_m.EnemyHp, _m.Enemy.MaxHp);
@@ -374,8 +716,14 @@ namespace Cardian
         {
             UpdateScale();
             UpdateFloats();
+            UpdateFoes();
             var kb = Keyboard.current;
             if (kb == null || _m == null) return;
+            if ((PlanEnabled || _tipDo) && _m.Foes.Count > 1)
+            {
+                if (kb.qKey.wasPressedThisFrame) CycleFocus(-1);
+                else if (kb.eKey.wasPressedThisFrame) CycleFocus(+1);
+            }
             if (PlanEnabled)
             {
                 if (_selectedHand >= 0)
@@ -531,14 +879,115 @@ namespace Cardian
                 SetPrediction(k, a, preview);
                 if (a != null) { sum += a.TotalDamage; block += a.Block; }
             }
+            UpdateSlotHints();
+            var sumBadge = _m.Foes.Count > 1 && sum > 0 && _m.Phase == Phase.Plan ? FoeBadge(_m.Focus) : null;
+            _sumTarget.enabled = sumBadge != null;
+            if (sumBadge != null) _sumTarget.sprite = sumBadge;
             _sumDmg.text = sum.ToString();
             _sumDmg.color = sum == 0 ? Palette.Line : preview ? Palette.Accent : Palette.Warm;
             _sumBlock.text = block.ToString();
             _sumBlock.color = block == 0 ? Palette.Line : preview ? Palette.Accent : Palette.BlockC;
         }
 
+        readonly Image[] _pTarget = new Image[Stats.SlotCount], _slotMark = new Image[Stats.SlotCount];
+        readonly Image[,] _slotHint = new Image[Stats.SlotCount, 3];
+        readonly TextMeshProUGUI[] _slotHintText = new TextMeshProUGUI[Stats.SlotCount];
+        readonly RectTransform[] _habitTag = new RectTransform[Stats.SlotCount];
+        readonly List<int>[] _habitFoes = { new List<int>(), new List<int>(), new List<int>() };
+        int _habitHover = -1, _habitSlotHover = -1;
+
+        /// <summary>마우스를 올렸을 때만 알려 주는 작은 부품(클릭은 받지 않음).</summary>
+        sealed class PointerHover : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
+        {
+            public Action<bool> On;
+            public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e) => On?.Invoke(true);
+            public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) => On?.Invoke(false);
+        }
+
+        /// <summary>적의 버릇 설명 글 id(대본 04 9절 표: 제목 / 본문1 / 본문2).</summary>
+        static string HabitTextId(EnemyDef d) => d.Habit switch
+        {
+            EnemyHabit.RepeatHit => "tut_habit_moss",
+            EnemyHabit.FirstSlot => "tut_habit_sling",
+            EnemyHabit.Boss => "tut_habit_rusttooth",
+            EnemyHabit.IdleFirst => "tut_habit_stander",
+            EnemyHabit.None when d.Id == "gear_rat" => "tut_habit_rat",
+            _ => null,
+        };
+
+        /// <summary>이 칸 위 꼬리표에 이 적을 세울까: 맞은 칸 다시(고블린) · 늘 1칸(투석) · 이번 턴 노림(보스·맞은 뒤 서 있는 놈).</summary>
+        static bool HintsSlot(BattleFoe f, int k)
+        {
+            if (!f.Alive || f.TargetSlot < 0) return false;
+            return f.Def.Habit switch
+            {
+                EnemyHabit.RepeatHit => f.LastHitSlot == k,
+                EnemyHabit.FirstSlot => k == 0,
+                EnemyHabit.Boss => f.TargetSlot == k,
+                EnemyHabit.IdleFirst => f.LastHitSlot == k,
+                _ => false,
+            };
+        }
+
+        /// <summary>
+        /// 버릇 예고(UI_SPEC 12-1 "노린 칸 예고"): 배치 중에, 맞은 칸을 다시 노리는 버릇이 있는 적이 이번 턴에 노릴 칸 위에 그 적의 표식을 옅게 띄운다.
+        /// 사용자: "고블린이 어디를 노렸었는지 어떻게 알아야 하지? 표기가 불분명" → 외워야 했던 것을 화면에 보여 준다.
+        /// </summary>
+        void UpdateSlotHints()
+        {
+            bool plan = _m != null && _m.Phase == Phase.Plan;
+            for (int k = 0; k < Stats.SlotCount; k++)
+            {
+                var foes = _habitFoes[k];
+                foes.Clear();
+                if (plan)
+                    for (int i = 0; i < _m.Foes.Count && foes.Count < 3; i++)
+                    {
+                        var f = _m.Foes[i];
+                        if (HintsSlot(f, k)) foes.Add(i);
+                    }
+                bool show = foes.Count > 0;
+                int n = _m != null && _m.Foes.Count > 1 ? foes.Count : 0; // 한 마리 싸움은 적 표식을 안 쓰므로 꼬리표에도 글만(검수 #15 S1)
+                if (_habitTag[k].gameObject.activeSelf != show) _habitTag[k].gameObject.SetActive(show);
+                if (!show) continue;
+                var t = _slotHintText[k];
+                bool big = false, always = false, next = false;
+                foreach (int i in foes)
+                {
+                    var f = _m.Foes[i];
+                    big |= f.Move == FoeMove.Bite;
+                    always |= f.Def.Habit == EnemyHabit.FirstSlot;
+                    next |= f.Def.Habit == EnemyHabit.Boss;
+                }
+                t.text = big ? StoryDb.Text("tut_slot_big", "큰 공격") : always ? StoryDb.Text("tut_slot_always", "늘 노림")
+                       : next ? StoryDb.Text("tut_slot_next", "다음 노림") : StoryDb.Text("tut_slot_again", "다시 노림");
+                t.color = Palette.K(big ? 'l' : 'm');
+                int tw = Mathf.CeilToInt(t.GetPreferredValues(t.text).x);
+                int w = n > 0 ? 4 + 14 * n + 2 + tw + 6 : 6 + tw + 6;
+                if (w % 2 == 1) w++;
+                int sx = 12 + 168 * k;
+                _habitTag[k].Place(sx + 42 - w / 2, -20, w, 16);
+                for (int j = 0; j < 3; j++)
+                {
+                    var img = _slotHint[k, j];
+                    if (j >= n) { img.enabled = false; continue; }
+                    img.sprite = FoeBadge(foes[j]);
+                    img.enabled = img.sprite != null;
+                    Ui.PlaceSprite(img, 4 + 14 * j, 2, 12, 12);
+                }
+                t.rectTransform.Place(n > 0 ? 4 + 14 * n + 2 : 6, 3, tw + 2, 10);
+                _habitTag[k].SetAsLastSibling();
+            }
+        }
+        Image _sumTarget, _hBadge;
+
         void SetPrediction(int k, SlotAction a, bool preview)
         {
+            // 여러 마리 싸움: 공격 칸의 예상 값 옆에 지목한 적의 표식
+            bool aim = _m != null && _m.Foes.Count > 1 && a != null && a.Card.Kind == CardKind.Attack && Phase.Plan == _m.Phase;
+            var badge = aim ? FoeBadge(_m.Focus) : null;
+            _pTarget[k].enabled = badge != null;
+            if (badge != null) _pTarget[k].sprite = badge;
             string icon = null, value = "—", m1 = "", m2 = "";
             char col = '3';
             float size = Ui.Big;
@@ -605,7 +1054,7 @@ namespace Cardian
                     Phase.Counter => ("공격 중...", "", '3'),
                     Phase.EnemyAttack => ("적의 공격!", "", '3'),
                     Phase.Hurt => ("적의 공격!", "", '3'),
-                    Phase.ParryClash => ("W A S D 순서대로 입력!", "3초 안에", 'B'),
+                    Phase.ParryClash => ("표시된 순서대로 입력!", _m.Clash != null ? $"{_m.Clash.TimeLimit:0.#}초 안에" : "3초 안에", 'B'),
                     _ => ("", "", '3'),
                 };
                 // 한 줄이면 두 줄 칸의 가운데(254+6)에
@@ -614,12 +1063,35 @@ namespace Cardian
                 _dEmpty2.text = l2;
                 _dEmpty.color = _dEmpty2.color = Palette.K(col);
             }
+            // 버릇 꼬리표(또는 그 칸)에 마우스 → 버릇 설명(UI_SPEC 14-4). 카드를 고른 동안엔 카드 설명이 먼저
+            int hs = _habitHover >= 0 ? _habitHover : _habitSlotHover;
+            bool habit = !has && hs >= 0 && _m != null && _m.Phase == Phase.Plan && _habitFoes[hs].Count > 0;
+            _hBadge.enabled = false;
+            if (habit)
+            {
+                var foe = _m.Foes[_habitFoes[hs][0]];
+                var l = StoryDb.Get(HabitTextId(foe.Def) ?? "");
+                _dEmpty.gameObject.SetActive(false); _dEmpty2.gameObject.SetActive(false);
+                _hBadge.sprite = _m.Foes.Count > 1 ? FoeBadge(_habitFoes[hs][0]) : null;
+                _hBadge.enabled = _hBadge.sprite != null;
+                if (_hBadge.enabled) Ui.PlaceSprite(_hBadge, 12, 233, 12, 12);
+                _dName.rectTransform.Place(_hBadge.enabled ? 28 : 12, 232, 200, 14);
+                _dName.text = l != null && l.t.Length > 0 ? l.t[0] : EnemyName(foe.Def) + "의 버릇";
+                _dKind.text = "";
+                _dDesc.text = l != null && l.t.Length > 1 ? l.t[1] + (l.t.Length > 2 ? "\n" + l.t[2] : "") : "";
+                _dDesc.color = Palette.K('7');
+                _dBonus.text = $"→ {hs + 1}번 칸({Stats.SlotNames[hs]})";
+                _dBonus.color = Palette.K('m');
+                return;
+            }
+            _dName.rectTransform.Place(12, 232, 150, 14);
             _dName.text = has ? c.Name : "";
             if (!has) { _dKind.text = _dDesc.text = _dBonus.text = ""; return; }
             var tx = CardText.Get(c);
             _dKind.text = tx.Kind;
             _dKind.color = Palette.KindText(c);
             _dDesc.text = tx.Long;
+            _dDesc.color = Palette.K('7');
             _dBonus.text = tx.BonusLong ?? "";
             bool active = w != null && ((w.SlotIndex >= 0 && w.SlotIndex == c.BonusSlot) || (_hoverSlot >= 0 && _hoverSlot == c.BonusSlot));
             _dBonus.color = Palette.K(active ? 'B' : '5');
@@ -1034,6 +1506,7 @@ namespace Cardian
         /// </summary>
         public void Shake(int amplitude, float durationMs, int dir = 0)
         {
+            if (!GameSettings.Shake) return; // 설정: 화면 흔들림 끄기
             if (amplitude <= 0 || amplitude < _shakeLeftA) return;
             if (_shakeCo != null) StopCoroutine(_shakeCo);
             _shakeCo = StartCoroutine(ShakeCo(amplitude, durationMs / 1000f, dir));
@@ -1078,9 +1551,17 @@ namespace Cardian
         public void FireSlot(int slot) => UiFx("fx_slot_fire", _slot[slot]);
 
         /// <summary>적이 노린 칸 공개(ui_slot/target).</summary>
+        /// <summary>적이 노린 칸을 드러낸다: 칸 틀이 target으로 바뀌고 칸 위 가운데에 공격하는 적의 표식이 붙는다. 그 적의 머리 위 표식은 한 번 튄다.</summary>
         public void RevealTarget(int slot, bool on)
         {
-            for (int i = 0; i < _target.Length; i++) _target[i] = on && i == slot;
+            for (int i = 0; i < _target.Length; i++)
+            {
+                _target[i] = on && i == slot;
+                var badge = _target[i] && _m != null ? FoeBadge(_m.CurIndex) : null;
+                _slotMark[i].enabled = badge != null;
+                if (badge != null) { _slotMark[i].sprite = badge; _slotMark[i].transform.SetAsLastSibling(); }
+            }
+            if (on && _m != null && _m.CurIndex < _foeBounceAt.Length) _foeBounceAt[_m.CurIndex] = Time.unscaledTime;
             UpdateSlots();
         }
 
@@ -1110,27 +1591,49 @@ namespace Cardian
 
         // ───────────────────────── 경합 패널(UI_SPEC 4-5, 6) ─────────────────────────
 
-        public void ShowClash(Clash c) => StartCoroutine(ShowClashCo(c));
+        public void ShowClash(Clash c) => ShowClash(c, null);
+
+        /// <summary>throwers: 튕겨내기 경합에서 무리(돌)마다 던진 적 번호(무리 위에 그 적 표식).</summary>
+        public void ShowClash(Clash c, int[] throwers) { _throwers = throwers; StartCoroutine(ShowClashCo(c)); }
+
+        int[] _throwers;
+
+        /// <summary>무리 사이 틈(UI_SPEC 15-3: 8px).</summary>
+        int KeyX(Clash c, int j) => 44 * j + (c.GroupStart != null ? 8 * c.GroupOf(j) : 0);
 
         IEnumerator ShowClashCo(Clash c)
         {
+            HideBanner();
             foreach (Transform t in _clash) Destroy(t.gameObject);
             _keys.Clear();
             _keyLetters.Clear();
             _keyPx.Clear();
             _clashKeys = c.Keys;
-            int n = c.Keys.Length, kw = 44 * n - 4, pw = kw + 24;
+            _clashStones = c.GroupStart != null;
+            int groups = c.GroupCount;
+            int n = c.Keys.Length, kw = 44 * n - 4 + (_clashStones ? 8 * (groups - 1) : 0), pw = kw + 24;
             int px = 600 - pw / 2 - Layout.GameX, kx = 600 - kw / 2 - Layout.GameX;
+            bool tall = _clashStones && groups > 1;
+            int keyY = tall ? 40 : 26, barY = tall ? 86 : 72, ph = tall ? 102 : 88;
+            _clashKeyY = keyY;
             _clashBaseX = kx;
-            var panel = Ui.Rect("Panel", _clash).Place(px, 76, pw, 88);
+            var panel = Ui.Rect("Panel", _clash).Place(px, 76, pw, ph);
             _clashPanel = panel;
             Ui.Panel(panel, "Bg", dark: true).rectTransform.Stretch();
-            _clashTitle = Ui.Outline4(T(panel, "패링! 경합", Ui.Big, 'B', 12, 6, 100, 14));
-            _timeText = T(panel, "", Ui.Small, '7', pw - 52, 7, 40, 12, TextAlignmentOptions.MidlineRight);
+            _clashTitle = Ui.Outline4(T(panel, _clashStones ? "튕겨내기! 경합" : "패링! 경합", Ui.Big, 'B', 12, 6, 120, 14));
+            if (tall && _throwers != null)
+                for (int g = 0; g < groups && g < _throwers.Length; g++)
+                {
+                    int g0 = c.GroupStart[g], g1 = g + 1 < groups ? c.GroupStart[g + 1] - 1 : n - 1;
+                    int mid = (kx - px + KeyX(c, g0) + kx - px + KeyX(c, g1) + 40) / 2;
+                    var badge = Ui.Image(panel, "Thrower", FoeBadge(_throwers[g]));
+                    if (badge.sprite != null) Ui.PlaceSprite(badge, mid - 6, 24, 12, 12); else badge.enabled = false;
+                }
+            _timeText = T(panel, c.TimeLimit.ToString("0.0"), Ui.Small, '7', pw - 52, 7, 40, 12, TextAlignmentOptions.MidlineRight); // 처음부터 채움(검수 #16 T4)
             for (int j = 0; j < n; j++)
             {
                 var img = Ui.Image(panel, "Key" + j, KeySprite(c.Keys[j], ""));
-                _keyPx.Add(PixelSprite.Attach(img, kx - px + 44 * j, 26, 40, 40));
+                _keyPx.Add(PixelSprite.Attach(img, kx - px + KeyX(c, j), keyY, 40, 40));
                 img.enabled = false;
                 _keys.Add(img);
                 bool art = A.Sprite("ui_key/" + char.ToLowerInvariant(c.Keys[j])) != null;
@@ -1138,13 +1641,14 @@ namespace Cardian
                 _keyLetters.Add(letter);
             }
             _focus = Ui.Image(panel, "Focus", A.Sprite("ui_key/focus") ?? Placeholder.Outline(40, 40, Palette.Accent));
-            _focusPx = PixelSprite.Attach(_focus, kx - px, 26, 40, 40);
+            _focusPx = PixelSprite.Attach(_focus, kx - px, keyY, 40, 40);
             _focus.enabled = false;
-            _timer = HpBar.Create(panel, "ui_timer_bar", "fill", kx - px, 72, kw, Palette.Accent);
+            _timer = HpBar.Create(panel, "ui_timer_bar", "fill", kx - px, barY, kw, Palette.Accent);
             _timer.Set(1, 1, lag: false);
             _clash.gameObject.SetActive(true);
 
-            for (int y = 76; y <= 96; y += 4) { panel.Place(px, y, pw, 88); yield return new WaitForSecondsRealtime(0.02f); }
+            int y0 = tall ? 64 : 96;
+            for (int y = y0 - 20; y <= y0; y += 4) { panel.Place(px, y, pw, ph); yield return new WaitForSecondsRealtime(0.02f); }
             for (int j = 0; j < n; j++) { _keys[j].enabled = true; yield return new WaitForSecondsRealtime(0.03f); }
             UpdateClash(c);
         }
@@ -1166,7 +1670,15 @@ namespace Cardian
             _timer.SetSprite("ui_timer_bar", k > 0.5f ? "fill" : k > 0.25f ? "fill_warn" : "fill_danger");
             _timer.SetColor(k > 0.5f ? (Color)Palette.Accent : k > 0.25f ? (Color)Palette.Gold : (Color)Palette.Danger);
             _timeText.text = c.TimeLeft.ToString("0.0");
-            if (c.State == ClashState.Success) { _clashTitle.text = "패링 성공!"; _clashTitle.color = Palette.Accent; _timeText.text = ""; }
+            if (_clashStones && c.State != ClashState.Running)
+            {
+                int ok = 0; foreach (var g in c.GroupOk) if (g) ok++;
+                int all = c.GroupOk.Length;
+                _clashTitle.text = ok == 0 ? "경합 실패" : ok == all ? (all > 1 ? $"튕겨냄! ×{all}" : "튕겨냄!") : $"튕겨냄 {ok}/{all}";
+                _clashTitle.color = ok == 0 ? Palette.Danger : Palette.Accent;
+                _timeText.text = "";
+            }
+            else if (c.State == ClashState.Success) { _clashTitle.text = "패링 성공!"; _clashTitle.color = Palette.Accent; _timeText.text = ""; }
             else if (c.State == ClashState.Failed) { _clashTitle.text = "경합 실패"; _clashTitle.color = Palette.Danger; _timeText.text = ""; }
             _timeText.color = Palette.K(c.TimeLeft < 1f ? 'l' : '7');
             bool running = c.State == ClashState.Running;
@@ -1191,11 +1703,14 @@ namespace Cardian
             if (ok)
             {
                 _keys[index].sprite = KeySprite(_clashKeys[index], "_done");
-                UiFxAt("fx_key_hit", _clashPanel, _keyPx[index].X, 26, 40, 40);
+                UiFxAt("fx_key_hit", _clashPanel, _keyPx[index].X, _clashKeyY, 40, 40);
                 return;
             }
-            for (int j = index; j < _keys.Count; j++) _keys[j].sprite = KeySprite(_clashKeys[j], "_fail");
-            UiFxAt("fx_key_miss", _clashPanel, _keyPx[index].X, 26, 40, 40);
+            // 무리 경합이면 그 무리(돌) 키만 실패로, 다음 무리는 계속(06 6절)
+            int end = _keys.Count;
+            if (_clashStones && _clashGroupEnd != null) end = _clashGroupEnd(index);
+            for (int j = index; j < end; j++) _keys[j].sprite = KeySprite(_clashKeys[j], "_fail");
+            UiFxAt("fx_key_miss", _clashPanel, _keyPx[index].X, _clashKeyY, 40, 40);
             StartCoroutine(KeyShake(_keys[index].rectTransform));
         }
 
@@ -1221,6 +1736,55 @@ namespace Cardian
 
         public void HideClash() { if (_clash != null) _clash.gameObject.SetActive(false); }
 
+        /// <summary>싸움 중 적 수가 바뀜(졸개 등장): 머리 위 막대를 처음 상태로.</summary>
+        public void SyncFoes()
+        {
+            for (int i = 0; i < _foeFillW.Length; i++) { _foeFillW[i] = -1; _foeCg[i].alpha = 1f; }
+            UpdateStats();
+        }
+
+        bool _clashStones;
+        int _clashKeyY = 26;
+        /// <summary>키 번호 → 그 무리 끝(연출이 넣음).</summary>
+        public Func<int, int> _clashGroupEnd;
+
+        // ── 슬로우모션 가장자리 띠(UI_SPEC 15-3: 게임 화면 안쪽 3단, 8px씩, α0.75/0.55/0.35, 두 단계로 나타남·사라짐) ──
+        RectTransform _bands;
+        readonly List<Image> _bandImgs = new List<Image>();
+
+        public void SlowBands(bool on) => StartCoroutine(SlowBandsCo(on));
+
+        IEnumerator SlowBandsCo(bool on)
+        {
+            if (_bands == null)
+            {
+                _bands = Ui.Rect("SlowBands", Root).Place(Layout.GameX, 0, 720, 420);
+                float[] al = { 0.75f, 0.55f, 0.35f };
+                for (int b = 0; b < 3; b++)
+                {
+                    int o = 8 * b;
+                    foreach (var (x, y, w, h) in new[] { (o, o, 720 - 2 * o, 8), (o, 420 - o - 8, 720 - 2 * o, 8), (o, o + 8, 8, 420 - 2 * o - 16), (720 - o - 8, o + 8, 8, 420 - 2 * o - 16) })
+                    {
+                        var img = Ui.Image(_bands, "Band", Placeholder.White(), (Color)Palette.A('0', al[b]));
+                        img.rectTransform.Place(x, y, w, h);
+                        _bandImgs.Add(img);
+                    }
+                }
+                _bands.gameObject.SetActive(false);
+            }
+            _bands.SetAsLastSibling();
+            if (_clash != null) _clash.SetAsLastSibling();
+            float[] steps = on ? new[] { 0.5f, 1f } : new[] { 0.5f, 0f };
+            if (on) _bands.gameObject.SetActive(true);
+            for (int i = 0; i < _bandImgs.Count; i++) _bandImgs[i].canvasRenderer.SetAlpha(on ? 0f : 1f);
+            foreach (var k in steps)
+            {
+                foreach (var img in _bandImgs) img.canvasRenderer.SetAlpha(k);
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+            if (!on) _bands.gameObject.SetActive(false);
+        }
+
         /// <summary>H2: 결과("패링 성공!")를 읽을 수 있게 늦게 닫기(실시간).</summary>
         public void HideClashAfter(float seconds) => StartCoroutine(HideClashCo(seconds));
 
@@ -1236,7 +1800,7 @@ namespace Cardian
         {
             _resTitle.text = victory ? "승리!" : "패배...";
             _resTitle.color = Palette.K(victory ? 'h' : 'l');
-            _resLine1.text = victory ? $"{_m.Enemy.Name}을 쓰러뜨렸다" : "리에트가 쓰러졌다...";
+            _resLine1.text = !victory ? "리에트가 쓰러졌다..." : _m.Foes.Count > 1 ? "적을 모두 쓰러뜨렸다" : $"{EnemyName(_m.Enemy)}을 쓰러뜨렸다";
             _resLine2.text = ResultNote ?? (victory ? $"남은 HP {_m.HeroHp}/{_m.HeroMaxHp} · {_m.Turn}턴" : $"{_m.Turn}턴 버팀");
             if (_retryLabel != null) _retryLabel.text = RetryLabel ?? "다시하기";
             _result.gameObject.SetActive(true);

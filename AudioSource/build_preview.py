@@ -20,8 +20,14 @@ LONG_DESC = {
                    "나무 삐걱임 2번 + 28초쯤 먼 마을 시계탑(톱니 '덜컥' + 종 두 번)."),
     "bgm_village": ("모른힐(마을)", ""),
     "bgm_forest_field": ("시작의 숲(필드)", ""),
+    "bgm_home": ("리에트의 집", ""),
+    "bgm_dream": ("꿈", ""),
+    "bgm_title": ("타이틀", ""),
+    "bgm_ruin_field": ("옛 회랑(2장)", ""),
+    "bgm_boss": ("보스 녹슨 이빨(2장)", ""),
 }
-LOOPS = {"bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field"}
+LOOPS = {"bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field", "bgm_home", "bgm_dream", "bgm_title",
+         "bgm_ruin_field", "bgm_boss"}
 
 
 PREV = HERE / "build" / "backup" / "cc0_v1_2026-11-24"  # in-game set before the v2 "더 강렬하게" pass
@@ -178,6 +184,13 @@ progress{width:100%;height:6px;accent-color:var(--mint)}
       숲: 지역 이름 → 잔디 발소리 → 상자·은화 → <b>마주침 → 필드곡 0.4초 페이드아웃 → 전투곡</b> → 승리 → 의뢰 달성 → 필드곡 1.5초 페이드인. /
       보고: 길드에서 보고 + 은화.</p>
       <div class="row"><button data-seq="village">마을</button><button data-seq="forest">숲 → 전투 → 복귀</button><button data-seq="report">보고</button></div></div>
+    <div class="test"><b>⑧ 꿈·집·가게 (신규)</b><p>첫 장면: 꿈 배경음 → 깨어남(꿈 1.2초 페이드아웃) → 집 배경음 2초 페이드인 → 문 열고 모른힐로. /
+      꾸미기: 가구 집기 → 돌리기 ×2 → 못 놓는 칸 → 놓기 → 침대에서 쉬기. / 곁가지: 가게 사기·은화 모자람 → 숲 버섯 줍기 3번 → 곁가지 끝 → 전투 지목·안내 상자.</p>
+      <div class="row"><button data-seq="dream">꿈 → 집 → 출근</button><button data-seq="decor">집 꾸미기</button><button data-seq="side">가게·줍기·지목</button></div></div>
+    <div class="test"><b>⑨ 타이틀·1장 끝·2장 (신규)</b><p>타이틀: 타이틀 곡 + 메뉴 옮김·고름, 일시정지 열기/닫기. /
+      1장 끝: 헬다가 걸어 나오는 발소리 → 장 끝 카드. / 무리 전투: 지목 → 베기 → 한 마리 쓰러짐 ×2 → 반격 → 승리. /
+      2장: 옛 회랑 곡 + 투석 던지기·맞음 → 새 카드 → 룬 각인 → 보스 등장(회랑 곡 페이드아웃 → 보스 곡) → 큰 공격.</p>
+      <div class="row"><button data-seq="title">타이틀·메뉴</button><button data-seq="ch1end">1장 끝</button><button data-seq="group">무리 전투</button><button data-seq="ch2">2장 회랑·보스</button></div></div>
   </div>
 
   <h2>CC0 비교 <span>게임 = 지금 Assets에 들어간 것(CC0 가공) · 합성 = 이전 우리 합성 · B = CC0 후보 원음(같은 크기로 맞춤, 효과음은 모노) · 고음 = 5–10 kHz 에너지 비율(낮을수록 부드러움, 귀 피로 기준 −18 dB 이하)</span></h2>
@@ -466,6 +479,70 @@ function seqReport(){
 }
 const SEQ = {
   village: () => seqVillage(), forest: () => seqForest(), report: () => seqReport(),
+  title: () => {
+    let t = null;
+    later(0, () => { t = loopFade("bgm_title", 1500); });
+    run([[3000, "sfx_menu_move", 0, 1], [3400, "sfx_menu_move", 0, 1], [3800, "sfx_menu_move", 0, 1], [4300, "sfx_menu_move", 0, 1],
+         [5200, "sfx_menu_select", 0, 1], [7000, "sfx_pause_open", 0, 1], [7600, "sfx_menu_move", 0, 1], [8100, "sfx_menu_move", 0, 1],
+         [9000, "sfx_pause_close", 0, 1]]);
+  },
+  ch1end: () => {
+    let v = null;
+    later(0, () => { v = loopFade("bgm_village", 800); });
+    run([[800, "sfx_helda_step", 0, 1], [1400, "sfx_helda_step", -1, 0.97], [2000, "sfx_helda_step", 0, 1.02], [2600, "sfx_helda_step", -1, 0.98],
+         [3200, "sfx_helda_step", 0, 1], ...talk(4000, 36)]);
+    later(7200, () => fadeOutEl(v, 1000));
+    run([[8000, "sfx_chapter_end", 0, 1]]);
+  },
+  group: () => {
+    let b = null;
+    later(0, () => { b = loopFade("bgm_forest_battle", 300); });
+    run([[600, "sfx_target", 0, 1], [1200, pick(SLASH)], [1380, pick(HITE)], [1700, "sfx_foe_down", 0, 1],
+         [2700, "sfx_target", 0, 1], [3300, pick(SLASH)], [3480, pick(HITE)], [3800, "sfx_foe_down", 0, 1],
+         [4800, "sfx_target", 0, 1], [5400, "sfx_counter", 0, 1]]);
+    later(6600, () => fadeOutEl(b, 500));
+    run([[7100, "sfx_victory", 0, 1]]);
+  },
+  ch2: () => {
+    let r = null, boss = null;
+    later(0, () => { r = loopFade("bgm_ruin_field", 1500); });
+    run([...steps(1000, 8, STONE, 340), [4000, "sfx_sling_throw", 0, 1], [4580, "sfx_sling_hit", 0, 1],
+         [6000, "sfx_card_get", 0, 1], [8000, "sfx_rune", 0, 1], [10500, "sfx_boss_roar", 0, 1]]);
+    later(10500, () => fadeOutEl(r, 600));
+    later(11600, () => { boss = loopFade("bgm_boss", 200); });
+    run([[13500, "sfx_boss_bite", 0, 1], [13700, pick(HITP)], [15500, "sfx_boss_bite", 0, 1], [15700, "sfx_parry", 0, 1]]);
+  },
+  dream: () => {   // new game: dream -> wake in bed -> home -> out the door to Mornhill
+    let dream = null, home = null;
+    later(0, () => { dream = loopFade("bgm_dream", 1500); });
+    later(9000, () => fadeOutEl(dream, 1200));
+    run([[9000, "sfx_wake", 0, 1], ...talk(10600, 30)]);
+    later(10200, () => { home = loopFade("bgm_home", 2000); });
+    run([...steps(13500, 6, STONE, 380).map(e => [e[0], e[1], -6, e[3]]), [16000, "sfx_door", 0, 1]]);
+    later(16100, () => fadeOutEl(home, 600));
+    later(16900, () => loopFade("bgm_village", 1500));
+    run(steps(17200, 8, STONE, 330));
+  },
+  decor: () => {
+    later(0, () => loopFade("bgm_home", 800));
+    run([[700, "sfx_menu_open", 0, 1], [1500, "sfx_furn_pick", 0, 1], [2300, "sfx_furn_rotate", 0, 1], [2900, "sfx_furn_rotate", 0, 1],
+         [3700, "sfx_furn_bad", 0, 1], [4500, "sfx_furn_place", 0, 1], [5300, "sfx_furn_pick", 0, 1], [6100, "sfx_furn_place", 0, 1],
+         [6900, "sfx_menu_close", 0, 1], [8000, "sfx_sleep", 0, 1]]);
+  },
+  side: () => {
+    let v = null, f = null;
+    later(0, () => { v = loopFade("bgm_village", 800); });
+    run([...talk(600, 24), [2600, "sfx_buy", 0, 1], ...talk(3400, 12), [4600, "sfx_buy_fail", 0, 1]]);
+    later(6000, () => fadeOutEl(v, 2000));
+    later(6000, () => { f = loopFade("bgm_forest_field", 2000); loopFade("amb_forest", 2000); });
+    run([[6200, "sfx_area_enter", 0, 1], ...steps(7600, 5, GRASS, 360), [9500, "sfx_pick", 0, 1], ...steps(10000, 4, GRASS, 360),
+         [11600, "sfx_pick", 0, 1], ...steps(12100, 4, GRASS, 360), [13700, "sfx_pick", 0, 1], [14300, "sfx_side_done", 0, 1],
+         [16000, "sfx_encounter", 0, 1]]);
+    later(16000, () => fadeOutEl(f, 400));
+    later(16600, () => loopFade("bgm_forest_battle", 150));
+    run([[17600, "sfx_tip", 0, 1], [18800, "sfx_tip", 0, 1], [19800, "sfx_target", 0, 1], [20500, "sfx_target", 0, 1],
+         [21300, pick(SLASH)], [21480, pick(HITE)]]);
+  },
   plan: () => seqPlan(),
   attack: () => seqAttack(),
   buffturn: () => seqBuffTurn(),

@@ -13,6 +13,7 @@ namespace Cardian
     ///   -cdTarget 1|2|3               적이 노리는 칸 고정
     ///   -cdHand a,b,c                 첫 손패에 넣을 카드 id
     ///   -cdEnemyHp n / -cdHeroHp n    HP 바꿔 시작(승리·패배 빨리 보기)
+    ///   -cdEncounter id               전투만 볼 때 싸움 구성(ch1_sight_1~3, lone_goblin)
     ///   -cdAuto                       자동 플레이(카드 자동 배치·개시, 경합 자동 입력)
     ///   -cdPlace a,b,c                자동 배치할 카드 id(칸 1·2·3, 빈 칸은 -)
     ///   -cdCommitDelay s              배치 후 개시까지 대기(기본 0.8)
@@ -92,7 +93,7 @@ namespace Cardian
                     m.DrawPile.RemoveAt(i);
                     m.DrawPile.Add(id.Trim());
                 }
-            if (int.TryParse(Arg("-cdEnemyHp"), out int e)) m.EnemyHp = Mathf.Clamp(e, 1, m.Enemy.MaxHp);
+            if (int.TryParse(Arg("-cdEnemyHp"), out int e)) foreach (var f in m.Foes) f.Hp = Mathf.Clamp(e, 1, f.Def.MaxHp);
             if (int.TryParse(Arg("-cdHeroHp"), out int h)) m.HeroHp = Mathf.Clamp(h, 1, m.HeroMaxHp);
         }
 

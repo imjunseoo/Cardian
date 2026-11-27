@@ -63,7 +63,7 @@ namespace Cardian.EditorTools
 
             // 배경: 레이어 1장 = 깊이 1장(sky/far/mid/ground/front). 캔버스 기준 왼쪽 아래 피벗 → 같은 자리에 겹치면 원본 구도
             // ui_icons: 레이어 1장 = 아이콘 1개(레이어 이름 = 아이콘 이름)
-            if (path.EndsWith("/UI/ui_icons.aseprite"))
+            if (path.EndsWith("/UI/ui_icons.aseprite") || path.EndsWith("/UI/ui_items.aseprite") || path.EndsWith("/UI/ui_equip.aseprite"))
             {
                 imp.layerImportMode = LayerImportModes.IndividualLayers;
                 imp.pivotSpace = PivotSpaces.Canvas; // UI_SPEC 3-1: 잘린 위치를 되찾도록 캔버스 기준
@@ -112,10 +112,10 @@ namespace Cardian.EditorTools
             foreach (var g in AssetDatabase.FindAssets("", new[] { "Assets/Art" }))
             {
                 string p = AssetDatabase.GUIDToAssetPath(g);
-                bool layered = p.StartsWith("Assets/Art/Environment/") || p.EndsWith("/UI/ui_icons.aseprite");
+                bool layered = p.StartsWith("Assets/Art/Environment/") || p.EndsWith("/UI/ui_icons.aseprite") || p.EndsWith("/UI/ui_items.aseprite") || p.EndsWith("/UI/ui_equip.aseprite");
                 if (!layered || !p.EndsWith(".aseprite", System.StringComparison.OrdinalIgnoreCase)) continue;
                 if (!(AssetImporter.GetAtPath(p) is AsepriteImporter imp)) continue;
-                bool icons = p.EndsWith("/UI/ui_icons.aseprite");
+                bool icons = p.EndsWith("/UI/ui_icons.aseprite") || p.EndsWith("/UI/ui_items.aseprite") || p.EndsWith("/UI/ui_equip.aseprite");
                 if (imp.layerImportMode == LayerImportModes.IndividualLayers && (!icons || imp.pivotSpace == PivotSpaces.Canvas)) continue;
                 Apply(imp, p);
                 imp.SaveAndReimport();

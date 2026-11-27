@@ -672,7 +672,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 80
+    "duration": 60
    },
    {
     "filename": "heroine 75.aseprite",
@@ -681,7 +681,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 80
+    "duration": 60
    },
    {
     "filename": "heroine 76.aseprite",
@@ -690,7 +690,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 80
+    "duration": 60
    },
    {
     "filename": "heroine 77.aseprite",
@@ -699,7 +699,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 80
+    "duration": 60
    },
    {
     "filename": "heroine 78.aseprite",
@@ -708,7 +708,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 79.aseprite",
@@ -717,7 +717,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 80.aseprite",
@@ -726,7 +726,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 81.aseprite",
@@ -735,7 +735,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 82.aseprite",
@@ -744,7 +744,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 83.aseprite",
@@ -753,7 +753,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 84.aseprite",
@@ -762,7 +762,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 85.aseprite",
@@ -771,7 +771,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 60
    },
    {
     "filename": "heroine 86.aseprite",
@@ -780,7 +780,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 80
    },
    {
     "filename": "heroine 87.aseprite",
@@ -789,7 +789,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 80
    },
    {
     "filename": "heroine 88.aseprite",
@@ -798,7 +798,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 50
+    "duration": 80
    },
    {
     "filename": "heroine 89.aseprite",
@@ -807,7 +807,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 70
+    "duration": 80
    },
    {
     "filename": "heroine 90.aseprite",
@@ -816,7 +816,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 70
+    "duration": 50
    },
    {
     "filename": "heroine 91.aseprite",
@@ -825,7 +825,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 70
+    "duration": 50
    },
    {
     "filename": "heroine 92.aseprite",
@@ -834,7 +834,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 70
+    "duration": 50
    },
    {
     "filename": "heroine 93.aseprite",
@@ -843,7 +843,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 94.aseprite",
@@ -852,7 +852,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 95.aseprite",
@@ -861,7 +861,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 96.aseprite",
@@ -870,7 +870,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 97.aseprite",
@@ -879,7 +879,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 98.aseprite",
@@ -888,7 +888,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 99.aseprite",
@@ -897,7 +897,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 100.aseprite",
@@ -906,7 +906,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 100
+    "duration": 50
    },
    {
     "filename": "heroine 101.aseprite",
@@ -915,7 +915,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 120
+    "duration": 70
    },
    {
     "filename": "heroine 102.aseprite",
@@ -924,7 +924,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 120
+    "duration": 70
    },
    {
     "filename": "heroine 103.aseprite",
@@ -933,7 +933,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 120
+    "duration": 70
    },
    {
     "filename": "heroine 104.aseprite",
@@ -942,7 +942,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 120
+    "duration": 70
    },
    {
     "filename": "heroine 105.aseprite",
@@ -951,11 +951,119 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
     "sourceSize": { "w": 64, "h": 48 },
-    "duration": 120
+    "duration": 100
    },
    {
     "filename": "heroine 106.aseprite",
     "frame": { "x": 6784, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 107.aseprite",
+    "frame": { "x": 6848, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 108.aseprite",
+    "frame": { "x": 6912, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 109.aseprite",
+    "frame": { "x": 6976, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 110.aseprite",
+    "frame": { "x": 7040, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 111.aseprite",
+    "frame": { "x": 7104, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 112.aseprite",
+    "frame": { "x": 7168, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 100
+   },
+   {
+    "filename": "heroine 113.aseprite",
+    "frame": { "x": 7232, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 120
+   },
+   {
+    "filename": "heroine 114.aseprite",
+    "frame": { "x": 7296, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 120
+   },
+   {
+    "filename": "heroine 115.aseprite",
+    "frame": { "x": 7360, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 120
+   },
+   {
+    "filename": "heroine 116.aseprite",
+    "frame": { "x": 7424, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 120
+   },
+   {
+    "filename": "heroine 117.aseprite",
+    "frame": { "x": 7488, "y": 0, "w": 64, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
+    "sourceSize": { "w": 64, "h": 48 },
+    "duration": 120
+   },
+   {
+    "filename": "heroine 118.aseprite",
+    "frame": { "x": 7552, "y": 0, "w": 64, "h": 48 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 48 },
@@ -968,7 +1076,7 @@
   "version": "1.3.18.6-dev",
   "image": "Characters_heroine.png",
   "format": "RGBA8888",
-  "size": { "w": 6848, "h": 48 },
+  "size": { "w": 7616, "h": 48 },
   "scale": "1",
   "frameTags": [
    { "name": "idle", "from": 0, "to": 5, "direction": "forward", "color": "#000000ff" },
@@ -984,12 +1092,14 @@
    { "name": "guard", "from": 60, "to": 63, "direction": "forward", "color": "#000000ff" },
    { "name": "potion", "from": 64, "to": 69, "direction": "forward", "color": "#000000ff" },
    { "name": "parry", "from": 70, "to": 73, "direction": "forward", "color": "#000000ff" },
-   { "name": "clash", "from": 74, "to": 77, "direction": "forward", "color": "#000000ff" },
-   { "name": "clash_push", "from": 78, "to": 80, "direction": "forward", "color": "#000000ff" },
-   { "name": "counter", "from": 81, "to": 88, "direction": "forward", "color": "#000000ff" },
-   { "name": "hurt", "from": 89, "to": 92, "direction": "forward", "color": "#000000ff" },
-   { "name": "death", "from": 93, "to": 100, "direction": "forward", "color": "#000000ff" },
-   { "name": "victory", "from": 101, "to": 106, "direction": "forward", "color": "#000000ff" }
+   { "name": "deflect", "from": 74, "to": 78, "direction": "forward", "color": "#000000ff" },
+   { "name": "deflect_2", "from": 79, "to": 85, "direction": "forward", "color": "#000000ff" },
+   { "name": "clash", "from": 86, "to": 89, "direction": "forward", "color": "#000000ff" },
+   { "name": "clash_push", "from": 90, "to": 92, "direction": "forward", "color": "#000000ff" },
+   { "name": "counter", "from": 93, "to": 100, "direction": "forward", "color": "#000000ff" },
+   { "name": "hurt", "from": 101, "to": 104, "direction": "forward", "color": "#000000ff" },
+   { "name": "death", "from": 105, "to": 112, "direction": "forward", "color": "#000000ff" },
+   { "name": "victory", "from": 113, "to": 118, "direction": "forward", "color": "#000000ff" }
   ]
  }
 }

@@ -1,0 +1,27 @@
+; woodcutter_hut — Tools/build_maps.py가 만든 파일(직접 고치지 말고 스크립트를 고칠 것). 줄 = gy, 글자 = gx.
+.T.T.....ccccT............cT
+......T..cc..T.,T.TTT.......
+....vvv....c.vvvv.vvvvvvv..,
+cc,.vvvv..c.,vvvvvvvv..v.v..
+ccc.vvvvT....vvv..v.vvvvvv..
+ccc.vvvv.cc..vvvvvv.vvvvvv..
+ccc.vvvv.c.....vvv.vvvvvvvTT
+cT..vvv...,T......T...v.vv..
+.Tvvvvv...........,.T....v..
+..vv..v...T..........cc.....
+..vvvvv..............cc...T.
+.,vvvvv...........d..c.cT.T.
+,.vvv.............d..cc.....
+......=S=======...d..cc.vv..
+....c................cc.vv..
+....ccc..............cc.vv..
+...Tc.c..............c..vv..
+..T..cc..T..................
+.TTcTcc.................c..c
+.....c.....cT...v...ccT..ccT
+cc..,.T.......vvvv....T...c.
+.c.......c.c.vvvvv..c..,cc.T
+..cc.........vvvvv.ccc.ccccc
+cccT.cT..TT..vvvv.Tc....c.cc
+ccccc....T....T...ccc.cccccc
+..cc..c......T....ccc.cc.ccc

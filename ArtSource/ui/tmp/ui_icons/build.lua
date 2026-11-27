@@ -19,6 +19,18 @@ do local l = spr:newLayer(); l.name = "talk"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "look"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "next"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "pointer"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "side"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "page_l"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "page_r"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "pin"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "hint"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "noparry"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "gear"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "lock"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "coat"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "time"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "bag"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "whet"; layers[#layers+1] = l end
 spr.frames[1].duration = 0.100
 spr:newCel(layers[1], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L0_F0.png" }, Point(0,0))
 spr:newCel(layers[2], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L1_F0.png" }, Point(0,0))
@@ -38,5 +50,17 @@ spr:newCel(layers[15], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui
 spr:newCel(layers[16], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L15_F0.png" }, Point(0,0))
 spr:newCel(layers[17], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L16_F0.png" }, Point(0,0))
 spr:newCel(layers[18], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L17_F0.png" }, Point(0,0))
+spr:newCel(layers[19], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L18_F0.png" }, Point(0,0))
+spr:newCel(layers[20], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L19_F0.png" }, Point(0,0))
+spr:newCel(layers[21], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L20_F0.png" }, Point(0,0))
+spr:newCel(layers[22], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L21_F0.png" }, Point(0,0))
+spr:newCel(layers[23], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L22_F0.png" }, Point(0,0))
+spr:newCel(layers[24], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L23_F0.png" }, Point(0,0))
+spr:newCel(layers[25], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L24_F0.png" }, Point(0,0))
+spr:newCel(layers[26], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L25_F0.png" }, Point(0,0))
+spr:newCel(layers[27], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L26_F0.png" }, Point(0,0))
+spr:newCel(layers[28], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L27_F0.png" }, Point(0,0))
+spr:newCel(layers[29], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L28_F0.png" }, Point(0,0))
+spr:newCel(layers[30], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_icons/L29_F0.png" }, Point(0,0))
 spr:saveAs("C:/Users/imjun/Cardian/Assets/Art/UI/ui_icons.aseprite")
 spr:close()

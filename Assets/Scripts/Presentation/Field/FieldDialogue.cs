@@ -37,7 +37,26 @@ namespace Cardian
         public static StoryLine Get(string id)
         {
             if (_lines == null) Load();
-            return id != null && _lines.TryGetValue(id, out var l) ? l : null;
+            if (id == null) return null;
+            if (_lines.TryGetValue(id, out var l)) return l;
+            var p = Provisional.Get(id); // 대본에 아직 없는 글: 임시 글로
+            if (p == null) return null;
+            l = new StoryLine { id = id, who = p.Who, t = p.T };
+            _lines[id] = l;
+            return l;
+        }
+
+        /// <summary>"머리말_*" → 대본에 있는 만큼(_1, _2, …)으로 풀어 준다. 그 밖의 id는 그대로.</summary>
+        public static List<string> Expand(IEnumerable<string> ids)
+        {
+            var list = new List<string>();
+            foreach (var id in ids)
+            {
+                if (id == null || !id.EndsWith("_*", StringComparison.Ordinal)) { list.Add(id); continue; }
+                string head = id.Substring(0, id.Length - 1);
+                for (int i = 1; i <= 12 && Get(head + i) != null; i++) list.Add(head + i);
+            }
+            return list;
         }
 
         /// <summary>한 줄짜리 알림 문구({n} 자리 채움). 없으면 fallback.</summary>
@@ -98,16 +117,16 @@ namespace Cardian
             _face = _faceImg.gameObject.AddComponent<SpriteAnimator>();
             for (int i = 0; i < 3; i++)
             {
-                _tallLines[i] = Ui.Text(_tall, "L" + i, "", Ui.Big, Palette.K('7')).WithShadow();
-                _tallLines[i].rectTransform.Place(136, 16 + 16 * i, 450, 16);
+                _tallLines[i] = Ui.Text(_tall, "L" + i, "", Ui.Big, Palette.K('7'), TextAlignmentOptions.TopLeft).WithShadow(); // 위 정렬(UI 검수 #13 Q1): 쉼표·p가 있어도 줄이 안 뜬다
+                _tallLines[i].rectTransform.Place(136, 17 + 16 * i, 450, 16);
             }
 
             // 초상 없는 글
             _low = Box("DialogLow", 180, 460, 600, 72).rectTransform;
             for (int i = 0; i < 3; i++)
             {
-                _lowLines[i] = Ui.Text(_low, "L" + i, "", Ui.Big, Palette.K('7')).WithShadow();
-                _lowLines[i].rectTransform.Place(16, 16 + 16 * i, 570, 16);
+                _lowLines[i] = Ui.Text(_low, "L" + i, "", Ui.Big, Palette.K('7'), TextAlignmentOptions.TopLeft).WithShadow();
+                _lowLines[i].rectTransform.Place(16, 17 + 16 * i, 570, 16);
             }
 
             // 이름표(상자 위 테두리에 걸침)와 다음 표시는 화면 좌표로
@@ -137,18 +156,22 @@ namespace Cardian
         /// <summary>화자의 초상 세트(없으면 null → 낮은 상자).</summary>
         AnimSet PortraitOf(string who) => who == "리에트" ? A.Anim("portrait_heroine") : A.Anim("portrait_" + PortraitId(who));
 
-        static string PortraitId(string who) => who == "모아" ? "moa" : who == "도윈" ? "dowin" : who == "헬다" ? "helda" : who == "토르벤" ? "torben" : who == "미나" ? "mina" : "none";
+        static string PortraitId(string who) => who == "모아" ? "moa" : who == "도윈" ? "dowin" : who == "헬다" ? "helda" : who == "토르벤" ? "torben" : who == "미나" ? "mina" : who == "보로" ? "boro"
+            : who == "구룩" ? "guruk" : who.StartsWith("미렐") ? "mirel"
+            : who == "나무꾼" ? "woodcutter" : who.StartsWith("양치기") ? "shepherd" : who == "바쿠" ? "baku" : "none";
 
         /// <summary>대사 id들을 차례로 보여 준다. speaker가 있으면 화자 없는 줄의 화자로 쓴다.</summary>
         public void Play(IEnumerable<string> ids, Action done = null, string speaker = null, float autoAdvance = 0f)
         {
             var list = new List<StoryLine>();
-            foreach (var id in ids)
+            foreach (var id in StoryDb.Expand(ids))
             {
                 var l = StoryDb.Get(id);
                 if (l != null && l.t != null && l.t.Length > 0) list.Add(l);
             }
             StopAllCoroutines();
+            if (autoAdvance <= 0f && float.TryParse(DebugAutomation.Arg("-cdTalkAuto"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ta))
+                autoAdvance = ta; // 캡처용: 대사를 s초마다 저절로 넘김
             StartCoroutine(PlayCo(list, done, speaker, autoAdvance));
         }
 
@@ -207,7 +230,7 @@ namespace Cardian
                         char c = line[n - 1];
                         typed++;
                         if (typed % 2 == 0 && !char.IsWhiteSpace(c) && !char.IsPunctuation(c)) AudioManager.SfxOr("sfx_talk_blip", "sfx_ui_hover", 0.35f);
-                        float wait = 0.025f + PauseAfter(c, n == line.Length);
+                        float wait = GameSettings.CharDelay + PauseAfter(c, n == line.Length);
                         for (float t = 0f; t < wait; t += Time.unscaledDeltaTime)
                         {
                             if (_advance) { skip = true; break; }

@@ -800,12 +800,108 @@ def title_parts():
     export(b)
 
 
+def multi_enemy():
+    import field_ui as FU
+    a = asset(OUT + "ui_hp_mini.aseprite", 16, 5)
+    for k in ("frame", "fill", "fill_lag"):
+        a.tag(k, [FU.hp_mini(k)], 100)
+    export(a, [sl9("bar", 16, 5, 1, 1, 1, 1)])
+    b = asset(OUT + "ui_target.aseprite", 12, 10)
+    for k in ("target", "hover"):
+        b.tag(k, [FU.target_arrow(k)], 100)
+    export(b)
+    c = asset(OUT + "ui_enemy_mark.aseprite", 12, 12)
+    for k in ("m1", "m2", "m3"):
+        c.tag(k, [FU.enemy_mark(k)], 100)
+    export(c)
+
+
+def tutorial_parts():
+    import field_ui as FU
+    a = asset(OUT + "ui_focus.aseprite", 24, 24)
+    a.add(FU.focus_ring())
+    export(a, [sl9("ring", 24, 24, 6, 6, 6, 6)])
+
+
+def home_parts():
+    import field_ui as FU
+    a = asset(OUT + "ui_cell.aseprite", 24, 24)
+    for k in ("normal", "hover", "select", "empty", "fixed"):
+        a.tag(k, [FU.cell(k)], 100)
+    export(a, [sl9("cell", 24, 24, 4, 4, 4, 4)])
+    b = asset(OUT + "ui_iso_cursor.aseprite", 32, 16)
+    for k in ("ok", "bad", "pick"):
+        b.tag(k, [FU.iso_cursor(k)], 100)
+    export(b)
+
+
+def items():
+    import field_ui as FU
+    a = asset(OUT + "ui_items.aseprite", 32, 32, layers=list(FU.ITEMS))
+    a.add({k: f() for k, f in FU.ITEMS.items()})
+    from uilib import px
+    px.export(a, "ui", build=True, previews=False)
+
+
+def equip():
+    """ui_equip 32x32 (UI_SPEC 16-3): layer = equipment id without "eq_", plus slot_* empty silhouettes."""
+    import field_ui as FU
+    a = asset(OUT + "ui_equip.aseprite", 32, 32, layers=list(FU.EQUIP))
+    a.add({k: f() for k, f in FU.EQUIP.items()})
+    from uilib import px
+    px.export(a, "ui", build=True, previews=False)
+
+
+def board_parts():
+    import field_ui as FU
+    a = asset(OUT + "ui_board.aseprite", 24, 24)
+    a.add(FU.board())
+    export(a, [sl9("panel", 24, 24, 6, 6, 6, 6)])
+
+
+def boss_bar():
+    """ui_boss_bar 16x16 (UI_SPEC 13-5): same build as ui_hp_bar but 12 inner rows (big bar 16 tall)."""
+    def frame():
+        img = blank(16, 16)
+        rect(img, 0, 0, 16, 16, "0")
+        rect(img, 1, 1, 14, 1, "h"); rect(img, 1, 1, 1, 14, "h")
+        rect(img, 1, 14, 14, 1, "g"); rect(img, 14, 1, 1, 14, "g")
+        rect(img, 2, 2, 12, 12, "1")
+        rect(img, 2, 2, 12, 1, "0")
+        for (x, y) in ((0, 0), (15, 0), (0, 15), (15, 15)):
+            put(img, x, y, ".")
+        return img
+
+    def fill(rows):
+        img = blank(16, 16)
+        for i, k in enumerate(rows):
+            rect(img, 2, 2 + i, 12, 1, k)
+        return img
+    a = asset(OUT + "ui_boss_bar.aseprite", 16, 16)
+    a.tag("frame", [frame()], 100)
+    a.tag("fill", [fill("nmmlllllllkk")], 100)
+    a.tag("fill_lag", [fill("W77777777666")], 100)
+    export(a, [sl9("bar", 16, 16, 2, 2, 2, 2)])
+
+
+def guide_parts():
+    import field_ui as FU
+    a = asset(OUT + "ui_guide.aseprite", 16, 16)
+    for tag, img in FU.guide_tags().items():
+        a.tag(tag, [img], 100)
+    export(a)
+    b = asset(OUT + "ui_guide_dot.aseprite", 8, 5)
+    b.tag("on", [FU.guide_dot(True)], 100)
+    b.tag("off", [FU.guide_dot(False)], 100)
+    export(b)
+
+
 ALL = {
     "panel_dark": panel_dark, "panel": panel, "frame": frame, "button": button,
     "button_start": button_start, "card_frames": card_frames, "card_back": card_back,
     "slot": slot, "card_hl": card_hl, "hp_bar": hp_bar, "timer_bar": timer_bar, "keys": keys,
     "icons": icons, "digits": digits, "portrait_bg": portrait_bg, "region_panels": region_panels,
-    "dialog": dialog, "quest_paper": quest_paper, "title_parts": title_parts,
+    "dialog": dialog, "quest_paper": quest_paper, "title_parts": title_parts, "multi_enemy": multi_enemy, "tutorial_parts": tutorial_parts, "home_parts": home_parts, "items": items, "equip": equip, "board": board_parts, "boss_bar": boss_bar, "guide": guide_parts,
 }
 
 if __name__ == "__main__":

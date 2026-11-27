@@ -15,7 +15,7 @@ namespace Cardian.EditorTools
     public static class ProjectSetup
     {
         const string MainScene = "Assets/Scenes/Main.unity";
-        public const string Version = "0.1.0-proto";
+        public const string Version = "0.7.2";
 
         [MenuItem("Cardian/1. Setup Project (처음 한 번)")]
         public static void RunMenu()
@@ -40,16 +40,32 @@ namespace Cardian.EditorTools
         /// </summary>
         public static string WireAndBuild(bool clean = false)
         {
-            // 열린 씬·에셋에 저장 안 한 변경이 있으면 빌드가 "Save?" 창을 띄워 사람이 눌러야 한다 → 먼저 저장해 둔다.
-            EditorSceneManager.SaveOpenScenes();
+            // 열린 씬·에셋에 저장 안 한 변경이 있으면 빌드가 "Save?" 창을 띄워 사람이 눌러야 한다 → 먼저 정리해 둔다.
+            QuietScenes();
             AssetDatabase.SaveAssets();
             ConfigurePlayer();
             AsepriteImportDefaults.EnsureLayerModes(); AsepriteImportDefaults.ReimportAllArt();
             string wire = AssetWiring.Wire();
             AssetDatabase.SaveAssets();
-            EditorSceneManager.SaveOpenScenes();
+            QuietScenes();
             bool ok = Build("Builds/Win64/Cardian.exe", clean);
             return (ok ? "BUILD OK | " : "BUILD FAILED | ") + wire;
+        }
+
+        /// <summary>
+        /// 저장 창이 뜨지 않게 씬을 정리한다. 경로가 있는 씬은 그대로 저장하고, **이름 없는 새 씬**(에디터를 막 켰을 때)은
+        /// SaveOpenScenes가 "어디에 저장할까요" 창을 띄워 멈추므로 저장하지 않고 게임 씬(MainScene)을 연다 — 이 프로젝트는 씬에 손으로 넣는 것이 없다.
+        /// </summary>
+        public static void QuietScenes()
+        {
+            for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (sc.isDirty && !string.IsNullOrEmpty(sc.path)) EditorSceneManager.SaveScene(sc);
+            }
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (string.IsNullOrEmpty(active.path) && System.IO.File.Exists(MainScene))
+                EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
         }
 
         [MenuItem("Cardian/Wire + Build Windows (에디터 유지)")]

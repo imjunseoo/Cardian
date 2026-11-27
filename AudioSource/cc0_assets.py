@@ -257,6 +257,100 @@ add("sfx_area_enter",
     "지역 이름(신규): 점점 커지는 맑은 울림 → 0.45초(이름이 뜨는 순간)에 부드러운 마법음 + 유리 '팅'",
     target=-23.0, verb=(1.2, 0.2))
 
+# ---------------------------------------------------------------- home · dream · shop · decorating (2026-11-25, 신규)
+add("sfx_door", [L("kenney_rpg", "doorOpen_1.ogg"), L("kenney_rpg", "doorClose_2.ogg", at=0.55, db=-2.0)],
+    "문(신규): 나무문 열림 → 0.55초에 닫힘. 집에 드나드는 화면 전환에 한 번", target=-22.0, verb=(0.4, 0.1))
+add("sfx_sleep", [L("kenney_rpg", "cloth3.ogg"), L("jaggedstone", MAG.format(3), key="raw", at=0.35, db=-2.0),
+                  L("rubberduck", "item_gem_02.ogg", at=1.0, db=-10.0)],
+    "쉬기(신규, HP 가득): 이불 바스락 → 0.35초에 따뜻한 회복 마법음 → 끝에 작은 반짝임", target=-21.0, verb=(0.9, 0.18))
+add("sfx_wake",
+    [L("jaggedstone", MAG.format("7_0"), key="raw", rev=True, tail=0.6, db=0.0),
+     L("kenney_impact", "impactGlass_light_002.ogg", at=0.6, db=-4.0), L("kenney_rpg", "cloth2.ogg", at=0.62, db=-4.0)],
+    "깨어남(신규): 0.6초 동안 거꾸로 차오르는 마법음(꿈이 빨려 나감) → 0.6초에 맑은 '팅' + 이불 바스락(몸을 일으킴)",
+    target=-21.0, verb=(1.0, 0.2))
+add("sfx_furn_place", [L("kenney_impact", "impactWood_medium_000.ogg"),
+                       L("kenney_impact", "impactPlank_medium_000.ogg", db=-7.0, maxdur=0.4)],
+    "가구 놓기(신규): 묵직한 나무 '쿵' + 마룻바닥 울림", target=-22.0, fade_out=0.08)
+add("sfx_furn_pick", [L("kenney_rpg", "cloth4.ogg", db=-4.0), L("kenney_impact", "impactWood_light_001.ogg", at=0.02, db=-3.0)],
+    "가구 집기(신규): 가볍게 들어 올리는 나무 '톡' + 스치는 소리", target=-24.0)
+add("sfx_furn_rotate", [L("rubberduck", "wood_02.ogg"), L("kenney_rpg", "creak2.ogg", rate=1.25, maxdur=0.3, db=-6.0),
+                        L("kenney_impact", "impactWood_light_000.ogg", at=0.18, db=-6.0)],
+    "가구 돌리기(신규): 나무 끌림 + 짧은 삐걱 + 0.18초에 내려놓는 '톡'", target=-24.0, fade_out=0.08)
+add("sfx_furn_bad", [L("kenney_impact", "impactSoft_medium_000.ogg"), L("kenney_interface", "error_004.ogg", at=0.02, db=-4.0)],
+    "못 놓는 칸(신규): 둔탁한 '퉁' + 낮은 오류음", target=-24.0)
+add("sfx_buy", [L("rubberduck", "item_coins_03.ogg"), L("kenney_casino", "chip-lay-1.ogg", db=-6.0),
+                L("kenney_interface", "confirmation_003.ogg", at=0.12, db=-5.0)],
+    "사기(신규): 동전 짤랑 + 계산대에 내려놓는 '착' + 0.12초에 확인음", target=-21.0)
+add("sfx_buy_fail", [L("kenney_interface", "error_003.ogg"), L("rubberduck", "item_coins_01.ogg", rate=0.8, db=-14.0, maxdur=0.25)],
+    "은화 모자람(신규): 오류음 + 아주 작은 동전 한 닢(모자란 느낌)", target=-23.0)
+add("sfx_target", [L("kenney_interface", "select_001.ogg"),
+                   L("starninjas", CL.format(2), key="starninjas_clash", rate=1.6, maxdur=0.12, db=-14.0)],
+    "적 지목(신규): 또렷한 '틱' + 아주 짧은 칼날 반짝임(조준이 맞는 느낌)", target=-24.0, fade_out=0.05)
+add("sfx_tip", [L("kenney_rpg", "bookFlip3.ogg")], "안내 상자 넘김(신규): 짧은 종이 넘김", target=-27.0)
+add("sfx_pick", [L("rubberduck", "item_misc_01.ogg"), L("artisticdude", "inventory/bubble2.wav", db=-8.0)],
+    "줍기(신규): 버섯·물건을 집는 소리 + 작은 '퐁'", target=-23.0)
+add("sfx_side_done", [L("kenney_jingles", C.JING.format(15)), L("rubberduck", "item_gem_02.ogg", at=0.4, db=-10.0)],
+    "곁가지 의뢰 끝(신규): 오르는 피치카토(PIZZI15, +4.9반음) + 작은 반짝임. 본 의뢰 달성(sfx_quest_done)보다 작고 짧게",
+    target=-20.0)
+
+# ---------------------------------------------------------------- title · menus · ch1 end · group battle · ch2 (2026-11-26)
+add("sfx_menu_move", [L("kenney_interface", "select_002.ogg")], "메뉴 줄 옮김(신규): 아주 짧고 부드러운 '톡'", target=-29.0)
+add("sfx_menu_select", [L("kenney_interface", "confirmation_001.ogg"), L("kenney_interface", "tick_004.ogg", db=-8.0)],
+    "메뉴 고름(신규): '딸깍' + 따뜻한 확인음", target=-24.0)
+add("sfx_pause_open", [L("rubberduck", "lock_03.ogg", rate=1.1), L("kenney_interface", "maximize_002.ogg", db=-5.0)],
+    "일시정지 열기(신규): 태엽이 멈추는 금속 '딸칵' + 올라가는 '슉'(덱 메뉴의 책 소리와 구분)", target=-25.0)
+add("sfx_pause_close", [L("kenney_interface", "minimize_002.ogg", db=-5.0), L("rubberduck", "lock_03.ogg", rate=0.9, at=0.05)],
+    "일시정지 닫기(신규): 내려가는 '슉' + 태엽이 다시 걸리는 '딸칵'", target=-25.0)
+add("sfx_helda_step", [L("kenney_impact", "footstep_wood_000.ogg", rate=0.9),
+                       L("kenney_impact", "impactWood_heavy_001.ogg", db=-5.0),
+                       L("vehicle", "belt-buckle-01.wav", at=0.02, db=-16.0, maxdur=0.15)],
+    "헬다 발소리(신규): 길드 마루 위 묵직한 부츠 '쿵' + 허리의 검·버클이 살짝 '찰'. 한 걸음씩 재생", target=-24.0, fade_out=0.1)
+add("sfx_chapter_end", [], "장 끝 카드(신규, 합성): 하프가 D장조로 올라가고 벨·패드가 가라앉은 뒤 시계 '똑, 딱' 두 번(내일도 출근). 약 4.9초(뒤 1초는 잔향 꼬리)",
+    target=-18.0, synth="sfx_chapter_end", fade_out=0.6)
+add("sfx_foe_down", [L("kenney_impact", "impactSoft_heavy_002.ogg"),
+                     L("rubberduck", "creature_hurt_01.ogg", rate=1.1, maxdur=0.4, db=-8.0),
+                     L("kenney_impact", "footstep_grass_001.ogg", at=0.05, db=-10.0, maxdur=0.3)],
+    "무리 중 한 마리 쓰러짐(신규): 둔탁하게 쓰러지는 '털썩' + 짧은 신음 + 이끼·풀 바스락. 징글 없이 짧게(승리음과 구분)",
+    target=-21.0)
+add("sfx_sling_throw", [L("artisticdude", "battle/swing2.wav", rate=1.3, db=-6.0),
+                        L("artisticdude", "battle/swing2.wav", rate=1.35, at=0.13, db=-4.0),
+                        L("artisticdude", "battle/swing.wav", rate=1.1, peak_at=0.28),
+                        L("rubberduck", "item_stone_02.ogg", db=-12.0)]
+    + [L("artisticdude", "battle/swing2.wav", rate=1.8 + 0.1 * _k, at=0.36 + 0.1 * _k, db=-14.0 + 3.0 * _k) for _k in range(3)],
+    "투석 던지기(2026-11-26 타이밍 맞춤): 덩굴 투석끈을 두 번 '휭휭' 돌리고 0.28초(= 임시 던지는 프레임 attack 5번째)에 '휙' 놓음 "
+    "→ 0.36~0.6초 덩굴 감은 돌이 '휘리릭' 돌며 다가옴(FX 비행 300 ms) + 돌 달그락. attack 애니 시작에 재생, 300 ms 뒤 sfx_sling_hit",
+    target=-22.0)
+add("sfx_sling_hit", [L("rubberduck", "stones_04.ogg"), L("kenney_impact", "impactPunch_medium_000.ogg", db=-3.0),
+                      L("rubberduck", "item_stone_01.ogg", at=0.03, db=-8.0)],
+    "투석 맞음(신규): 돌이 '딱' 맞는 소리 + 둔탁한 타격 + 부스러기(칼 타격과 구분)", target=-20.0)
+add("sfx_boss_roar", [L("rubberduck", "creature_roar_03.ogg", rate=0.85),
+                      L("artisticdude", "NPC/giant/giant1.wav", rate=0.8, at=0.05, db=-4.0),
+                      L("rubberduck", "creature_roar_02.ogg", rate=0.7, db=-6.0), boom(3, db=-6.0),
+                      L("vehicle", "sword-thermos-scrape-02.wav", rate=0.6, maxdur=0.8, hpf=800.0, db=-14.0)],
+    "보스 등장(신규, 녹슨 이빨): 낮춘 포효 두 겹 + 거인의 으르렁 + 저음 + 녹슨 톱니가 긁히는 소리, 긴 잔향",
+    target=-15.0, verb=(1.2, 0.2))
+add("sfx_boss_bite",
+    [L("starninjas", SW.format(5), rate=0.7)],
+    "보스 큰 공격(신규): 크게 벌리는 바람(최고점 0.2초) → 0.2초에 쇠 턱이 '철컥' 맞물림 + 무거운 판금 + 으르렁 + 저음 폭발 + 녹슨 냄비 울림",
+    target=-15.0, align=0.2, bright=True, verb=(0.8, 0.16), drive=1.2,
+    anchor_layers=[ring("impactMetal_heavy_001.ogg", rate=0.75, peak_at=0.0), ring("impactPlate_heavy_000.ogg", rate=0.8, db=-3.0, peak_at=0.0),
+                   L("rubberduck", "creature_monster_03.ogg", db=-6.0, peak_at=0.05), boom(0, db=-2.0, peak_at=0.0),
+                   L("kenney_rpg", "metalPot3.ogg", rate=0.7, db=-10.0, peak_at=0.05)])
+add("sfx_card_get", [L("kenney_casino", "card-slide-4.ogg", at=0.15, maxdur=0.25, db=-8.0),
+                     L("kenney_casino", "card-fan-1.ogg", peak_at=0.36),
+                     L("jaggedstone", MAG.format("1_0"), key="raw", peak_at=0.45, db=-3.0)]
+    + [L("rubberduck", "item_gem_03.ogg", db=-12.0, rate=_r, at=_t) for _t, _r in ((0.48, 1.0), (0.54, 1.26), (0.60, 1.5))],
+    "새 카드 얻음(2026-11-26 FX 1-18 타이밍): 0.15초 카드가 올라오는 '스윽' → 0.36초 뒤집힘 → 0.45초 금빛 번쩍과 함께 마법음 + "
+    "올라가는 반짝임 3번. fx_card_get 연출 시작(화면 어두워짐, 0 ms)에 재생", target=-19.0, verb=(0.9, 0.18))
+add("sfx_rune", [L("artisticdude", "inventory/metal-ringing.wav", rev=True, tail=0.2, db=-12.0, hpf=1500.0),
+                 L("jaggedstone", MAG.format(4), key="raw", rate=0.8, peak_at=0.2, db=-3.0),
+                 L("rubberduck", "item_stone_02.ogg", at=0.18, db=-4.0),
+                 ring("impactBell_heavy_003.ogg", rate=1.5, at=0.18, db=-10.0),
+                 L("vehicle", "sword-thermos-scrape-01.wav", rate=1.3, at=0.24, maxdur=0.15, hpf=1500.0, db=-8.0)],
+    "룬 각인 발동(2026-11-26 FX 1-18 타이밍): 룬 원이 도는 동안 차오르는 울림 → 0.18초 칼날에 '칭' 찍힘(정 + 종) → "
+    "0.24~0.39초 새김 줄을 긋는 '스륵' + 낮게 울리는 마법 공명. fx_rune과 같은 순간(buff 애니 80 ms)에 재생, sfx_buff와 구분",
+    target=-20.0, verb=(1.0, 0.2))
+
 LOOPS = {
     "bgm_forest_battle": {"src": "heartfelt", "path": C.RAW / "oga_heartfelt_battle_loop.ogg", "target": -18.0,
                           "fold_ms": 8.0, "desc": "Heartfelt Battle(루프용, 현악·피아노·호른 판타지 전투곡) 153.6초. "
@@ -272,6 +366,23 @@ LOOPS = {
                          "fold_ms": 0.0,
                          "desc": "안개 숲(신규, 원곡): E 도리안, 84 BPM, 32마디 91.43초. 하프 아르페지오·현악 패드·벨·멀리서 "
                                  "메아리치는 오카리나·심장박동 같은 프레임 드럼·먼 시계 틱. 잔잔하고 조금 신비롭게(−19 LUFS)"},
+    "bgm_home": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_home.wav", "target": -20.0, "fold_ms": 0.0,
+                 "desc": "리에트의 집(신규, 원곡): D장조 70 BPM, 32마디 109.71초. 하프 분산화음·오르골 테마·오카리나·"
+                         "부드러운 현악 패드, 벽시계 '똑딱'. 북 없이 조용하고 아늑하게(−20 LUFS)"},
+    "bgm_title": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_title.wav", "target": -18.0, "fold_ms": 0.0,
+                  "desc": "타이틀(신규, 원곡): D단조 80 BPM, 24마디 72.0초. 하프 분산화음과 태엽 틱으로 열고, 호른이 테마를 "
+                          "부르고 플루트가 답한 뒤 현악·피들·팀파니로 부풀었다가 다시 태엽 틱으로 돌아옴(−18 LUFS)"},
+    "bgm_ruin_field": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_ruin_field.wav", "target": -19.0,
+                       "fold_ms": 0.0, "lead_ms": 30.0,
+                       "desc": "옛 회랑(신규, 원곡, 2장): D단조 + 프리지안 E♭, 90 BPM, 32마디 85.33초. 태엽 탈진기 틱과 2마디마다 "
+                               "낡은 톱니 '덜컹'(D음)이 박자가 되고, 살짝 어긋난 오르골 벨·멀리서 오카리나·낮은 드론(−19 LUFS)"},
+    "bgm_boss": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_boss.wav", "target": -17.0, "fold_ms": 0.0,
+                 "desc": "보스 녹슨 이빨(신규, 원곡, 2장): C단조 140 BPM, 32마디 54.86초. 현악 말발굽 리듬·타이코·스네어, 호른 "
+                         "테마 → 피들 리드 + 호른 찌르기 → 프리지안 D♭ 브레이크다운(녹슨 톱니 쇳소리·팀파니 롤·라이저) → 테마 머리 "
+                         "복귀. 일반 전투곡보다 1 dB 크게(−17 LUFS)"},
+    "bgm_dream": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_dream.wav", "target": -21.0, "fold_ms": 0.0,
+                  "desc": "꿈(신규, 원곡): 박자 없는 48초 루프. 낮은 A 드론에 맥놀이·삼전음, 단2도로 비벼지는 화음이 숨 쉬듯 "
+                          "부풀고, 6초마다 숨소리, 아무것도 없는 데서 거꾸로 차오르는 종(A·E♭), 희미하고 느린 심장 소리(−21 LUFS)"},
 }
 
 
@@ -459,6 +570,8 @@ def build_loops(meta):
             fin, fout = np.sin(0.5 * np.pi * k), np.cos(0.5 * np.pi * k)
             head = y[:, :n] * fin + y[:, -n:] * fout
             y = np.concatenate([head, y[:, n:-n]], axis=-1)
+        if o.get("lead_ms"):  # rotate the (periodic) loop so bar 1's attacks sit a few ms after the file edge
+            y = np.roll(y, N(o["lead_ms"] / 1000), axis=1)
         y = y - y.mean(axis=-1, keepdims=True)
         y, fc, ok = tame(y, circular=True)
         y = y * db2a(o["target"] - integrated_lufs(y))

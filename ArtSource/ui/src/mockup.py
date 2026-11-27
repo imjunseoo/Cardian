@@ -48,7 +48,7 @@ def load_sprites():
         os.remove(f)
     for f in glob.glob(os.path.join(UI, "*.aseprite")):
         name = os.path.splitext(os.path.basename(f))[0]
-        if name == "ui_icons":
+        if name in ("ui_icons", "ui_items", "ui_equip"):
             args = [ASE, "-b", "--split-layers", f, "--save-as", os.path.join(TMP, name + "__{layer}.png")]
         else:
             args = [ASE, "-b", f, "--save-as", os.path.join(TMP, name + "__{tag}.png")]
@@ -295,11 +295,11 @@ def T(r, k):
     return THEME[r][k]
 
 
-def draw_inventory(cv, hand, hover=None, detail=None, locked=False, phase_text=None):
+def draw_inventory(cv, hand, hover=None, detail=None, locked=False, phase_text=None, count_x=170):
     cv.panel(0, 0, 240, 300, key=T("A", "panel"))
     cv.text(10, 6, 120, 14, "인벤토리", 12, C("7"), fx="shadow")
     n = sum(1 for c in hand if c)
-    cv.text(170, 7, 60, 12, f"손패 {n}/6", 10, C(T("A", "head") or T("A", "dim")), "r", fx="shadow")
+    cv.text(count_x, 7, 60, 12, f"손패 {n}/6", 10, C(T("A", "head") or T("A", "dim")), "r", fx="shadow")
     for i, cid in enumerate(hand):
         if not cid:
             continue
@@ -348,7 +348,7 @@ def draw_portrait(cv, hp, hpmax, block, statuses, hint="", lag=None, face="focus
         d.rectangle([18, 72, 94, 111], fill=(116, 116, 124, 255))
         d.ellipse([18, 62, 94, 112], fill=(116, 116, 124, 255))
         cv.paste(p, 10, 316)
-    cv.text(132, 312, 100, 14, "용병", 12, C("7"), fx="shadow")
+    cv.text(132, 312, 100, 14, "리에트", 12, C("7"), fx="shadow")
     cv.icon("hp", 132, 330)
     cv.text(150, 332, 24, 12, "HP", 10, C(T("B", "dim")), fx="shadow")
     cv.text(182, 332, 50, 12, f"{hp}/{hpmax}", 10, C("m") if hp <= hpmax * 0.3 else C("7"), "r", fx="shadow")

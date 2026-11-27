@@ -1,0 +1,54 @@
+GIMP Palette
+Name: scrabling (Apollo)
+Columns: 6
+#
+# The colours of scrabling "32x32 Pixel Isometric Tiles": the 46-colour Apollo palette (the tileset uses 39 of
+# them, plus 4 water-foam shades #8fc2c5 #96d0d5 #9cd7d9 #293957 kept only inside its own water tiles).
+# Field environment colours from 2026-11-27 (user chose the scrabling originals).
+# Ramps dark -> light: grey 10, blue 6, green 6, brown 6, orange 6, red 6, purple 6.
+  9  10  20	grey0 #090a14
+ 16  20  31	grey1 #10141f
+ 21  29  40	grey2 #151d28
+ 32  46  55	grey3 #202e37
+ 57  74  80	grey4 #394a50
+ 87 114 119	grey5 #577277
+129 151 150	grey6 #819796
+168 181 178	grey7 #a8b5b2
+199 207 204	grey8 #c7cfcc
+235 237 233	grey9 #ebede9
+ 23  32  56	blue0 #172038
+ 37  58  94	blue1 #253a5e
+ 60  94 139	blue2 #3c5e8b
+ 79 143 186	blue3 #4f8fba
+115 190 211	blue4 #73bed3
+164 221 219	blue5 #a4dddb
+ 25  51  45	green0 #19332d
+ 37  86  46	green1 #25562e
+ 70 130  50	green2 #468232
+117 167  67	green3 #75a743
+168 202  88	green4 #a8ca58
+208 218 145	green5 #d0da91
+ 77  43  50	brown0 #4d2b32
+122  72  65	brown1 #7a4841
+173 119  87	brown2 #ad7757
+192 148 115	brown3 #c09473
+215 181 148	brown4 #d7b594
+231 213 179	brown5 #e7d5b3
+ 52  28  39	orange0 #341c27
+ 96  44  44	orange1 #602c2c
+136  75  43	orange2 #884b2b
+190 119  43	orange3 #be772b
+222 158  65	orange4 #de9e41
+232 193 112	orange5 #e8c170
+ 36  21  39	red0 #241527
+ 65  29  49	red1 #411d31
+117  36  56	red2 #752438
+165  48  48	red3 #a53030
+207  87  60	red4 #cf573c
+218 134  62	red5 #da863e
+ 30  29  57	purple0 #1e1d39
+ 64  39  81	purple1 #402751
+122  54 123	purple2 #7a367b
+162  62 140	purple3 #a23e8c
+198  81 151	purple4 #c65197
+223 132 165	purple5 #df84a5

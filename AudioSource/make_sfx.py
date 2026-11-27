@@ -576,7 +576,26 @@ def talk_blip():
 
 SFX["sfx_talk_blip"] = (talk_blip, -30.0, "대사 글자음: 아주 짧은 부드러운 '삑'(45 ms). 2~3글자마다 1번, pitch ±6% 랜덤")
 
-MAXDUR = {"sfx_victory": 3.0, "sfx_defeat": 3.6}
+
+def chapter_end():
+    """chapter end card (2026-11-26): ~3.8 s. Harp rises through D major add9, bells and a warm pad settle,
+    then the clock motif ticks twice ("tomorrow, back to work")."""
+    n = N(4.3)
+    items = []
+    for k, m in enumerate([50, 57, 62, 64, 66, 69, 74, 76]):  # D3 A3 D4 E4 F#4 A4 D5 E5
+        items.append((0.06 * k, guitar(float(mtof(m)), 2.6, 0.6, seed=1300 + k, bright=0.45, t60=3.0), 0.8))
+    for k, m in enumerate([74, 78, 81, 86]):  # D5 F#5 A5 D6
+        items.append((0.5 + 0.05 * k, mbell(float(mtof(m)), 2.5, 0.55, 3.5, 0.9, 1.8), 0.5))
+    pad = sum(sine(float(mtof(m)), n) for m in (50, 57, 62, 66)) * env_points(n, [(0, 0), (0.5, 1), (2.8, 0.7), (4.2, 0)])
+    items += [(0.0, pad, 0.1), (0.5, tri_bass(73.42, 2.8, 0.7, sub=0.8), 0.6),
+              (3.0, nrm(tick(1700, 1400, tau=0.015, body=0.5)), 0.12), (3.35, nrm(tick(1400, 1401, tau=0.02, body=0.6)), 0.1)]
+    x = place(4.3, items)
+    return room(lp(x, 6500, 2), rt=1.6, wet=0.24, seed=44, brightness=5500)
+
+
+SFX["sfx_chapter_end"] = (chapter_end, -18.0, "장 끝 카드: 하프가 D장조로 올라가고 벨·패드가 가라앉은 뒤 시계 '똑, 딱' 두 번(내일도 출근)")
+
+MAXDUR = {"sfx_victory": 3.0, "sfx_defeat": 3.6, "sfx_chapter_end": 4.0}
 
 
 def main(filt=None):

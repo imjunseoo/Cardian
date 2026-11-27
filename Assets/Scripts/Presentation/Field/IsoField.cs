@@ -66,21 +66,59 @@ namespace Cardian
         SpriteRenderer _heroSr, _heroShadow;
         SpriteAnimator _heroAnim;
         bool _fieldArt, _topArt, _north, _west, _sideways;
+        string _dir8 = "se"; // 보는 방향 8가지: n ne e se s sw w nw
 
         // 좌클릭 상호작용 대상(상자·기둥·붉은 나무)
         // Kind: 지형 글자 C 상자 · P 유적 기둥 · R 붉은 나무, 지도 JSON n NPC · l 조사 지점 · b 의뢰 게시판
-        sealed class Thing { public char Kind; public SpriteRenderer Sr; public bool Used; public string Id; public MapObject Data; }
+        // 그 밖: h 집 가구(침대 = 쉬기) · k 곁가지 의뢰로 줍는 것(버섯·연장 상자)
+        sealed class Thing { public char Kind; public SpriteRenderer Sr, Mark; public bool Used; public string Id; public MapObject Data; }
 
         /// <summary>지도 JSON(Resources/Maps/&lt;이름&gt;.json, Tools/build_maps.py가 만든다)의 한 줄.</summary>
         [System.Serializable]
         public sealed class MapObject
         {
-            public string kind, id, art, to;
-            public int x, y, altX = -1, altY = -1;
+            public string kind, id, art, alt, to;
+            /// <summary>나오는 때(비면 늘): ch1 · ch2 · bridge · colonnade · hut · day2 · side:sq2_x — 앞에 !를 붙이면 반대. 지도를 불러올 때 거른다.</summary>
+            public string when;
+            public int x, y, altX = -1, altY = -1, w = 1, d = 1;
             public float toX, toY;
             public bool gate, block = true, far;
         }
-        [System.Serializable] sealed class MapFile { public string area; public MapObject[] objects; }
+        /// <summary>floor·wall·roomW·roomH: 집 말고 다른 방(길드 홀 등, edge = "indoor")의 바닥·벽 그림과 방 크기(0이면 집 크기).</summary>
+        [System.Serializable] sealed class MapFile { public string area, edge, floor, wall; public int roomW, roomH; public MapObject[] objects; }
+
+        // 경계: 마을은 지형(절벽·울타리)으로, 숲은 안개로 막는다(지도 JSON의 edge = "fog").
+        // 안개는 **못 가는 칸에만** 낀다(사용자 결정): 걸을 수 있는 곳이 끝나는 자리부터 바깥으로 갈수록 짙어진다.
+        const int FogBlock = 8;                 // 가장자리에서 못 들어가는 칸 수 = 안개 띠 폭. Tools/build_maps.py 의 FOG_BLOCK과 같아야 한다
+        const int FogSolid = 3;                 // 앞쪽 변에서 이 안쪽의 소품은 그리지 않는다(짙은 안개에 밑동만 가려져 떠 보임)
+        const string FogRoad = "=dbBhS";        // 안개 속에서도 이어지는 길(출구로 간다)
+        MapFile _map;
+        bool _fog;
+        /// <summary>집 안(지도 JSON의 edge = "indoor"): 바닥·벽·가구를 진행 상태의 Home대로 그리고, F로 꾸미기에 들어간다.</summary>
+        bool _indoor;
+        /// <summary>리에트의 집(가구·꾸미기). 다른 방은 _indoor만.</summary>
+        bool _home;
+        int RoomW => _map != null && _map.roomW > 0 ? _map.roomW : Home.W;
+        int RoomH => _map != null && _map.roomH > 0 ? _map.roomH : Home.H;
+        readonly List<SpriteRenderer> _floorTiles = new List<SpriteRenderer>();
+        readonly List<KeyValuePair<SpriteRenderer, bool>> _wallTiles = new List<KeyValuePair<SpriteRenderer, bool>>(); // (벽 그림, 왼쪽 벽인가)
+        readonly List<GameObject> _furnObjs = new List<GameObject>(), _ghostObjs = new List<GameObject>();
+        readonly HashSet<int> _homeBlocked = new HashSet<int>();
+        HomeDecor _decorUi;
+        ShopPanel _shop;
+        bool _decor;
+        string _holdId, _ghostKey;
+        int _holdRot;
+        /// <summary>지도 바깥 색(짙은 안개와 같은 색이라 지도 끝이 보이지 않는다).</summary>
+        static Color32 Sky => Palette.K('e');
+
+        int EdgeDist(int gx, int gy) => Mathf.Min(Mathf.Min(gx, gy), Mathf.Min(_w - 1 - gx, _h - 1 - gy));
+        /// <summary>안개 띠는 못 들어간다. 길은 예외(출구로 이어짐).</summary>
+        bool FogWall(int gx, int gy) => _fog && EdgeDist(gx, gy) < FogBlock && FogRoad.IndexOf(At(gx, gy)) < 0;
+        /// <summary>앞쪽 변(화면 아래·옆)인가. 앞쪽은 안개 기둥이 위로 갈수록 옅어진다.</summary>
+        bool FogFront(int gx, int gy) => Mathf.Min(gx, gy) > Mathf.Min(_w - 1 - gx, _h - 1 - gy);
+        /// <summary>앞쪽 변의 짙은 안개 칸에 선 것은 그리지 않는다(밑동만 가려지고 우듬지가 허공에 떠 보인다).</summary>
+        bool FogHides(int gx, int gy) => _fog && !_top && EdgeDist(gx, gy) < FogSolid && FogFront(gx, gy);
 
         readonly HashSet<int> _blocked = new HashSet<int>();            // 사물·NPC가 서 있어 못 지나가는 칸
         readonly Dictionary<int, MapObject> _exits = new Dictionary<int, MapObject>();
@@ -88,8 +126,12 @@ namespace Cardian
         FieldDialogue _dlg;
         bool _dlgWas;
         Vector2 _lastSafe;
-        bool Paused => _busy || (_dlg != null && _dlg.Active) || (_hud != null && _hud.SheetOpen) || (_deck != null && _deck.IsOpen);
-        static float TalkAuto => float.TryParse(DebugAutomation.Arg("-cdTalkAuto"), out float v) ? v : 0f; // 캡처용: 대사 자동 넘김(초)
+        FieldMenus _menus;
+        /// <summary>타이틀이 떠 있는가(이 필드는 배경일 뿐이라 저장하지 않는다).</summary>
+        public bool TitleOpen => _menus != null && _menus.TitleOpen;
+        bool _titleMode;
+        bool Paused => _busy || _decor || (_menus != null && _menus.AnyOpen) || (_dlg != null && _dlg.Active) || (_hud != null && (_hud.SheetOpen || _hud.CardOpen)) || (_deck != null && _deck.IsOpen) || (_shop != null && _shop.IsOpen);
+        static float TalkAuto => float.TryParse(DebugAutomation.Arg("-cdTalkAuto"), out float v) ? v : DebugAutomation.Flag("-cdCh1Run") ? 0.3f : 0f; // 캡처용: 대사 자동 넘김(초)
         readonly Dictionary<int, Thing> _things = new Dictionary<int, Thing>();
         int _useAfterWalk = -1;
         Vector2 _pos, _start;
@@ -107,16 +149,38 @@ namespace Cardian
         {
             public Transform Tr; public SpriteRenderer Sr, Alert; public SpriteAnimator Anim;
             public Vector2 Pos, Home; public float Dir = 1f; public bool Chasing;
+            public EncounterDef Enc = Encounters.Lone; public string Flag;
+            /// <summary>무리의 나머지(대장 뒤를 따라다니는 그림만).</summary>
+            public readonly List<SpriteRenderer> Mates = new List<SpriteRenderer>();
         }
+        static readonly Vector2[] MateOffset = { new Vector2(-0.75f, 0.45f), new Vector2(0.5f, -0.8f) };
         readonly List<Foe> _foes = new List<Foe>();
         Foe _fighting;
 
+        /// <summary>캡처용(-cdHomeDemo): 가구·모양을 모두 가진 꾸민 방. "wood"·"stone"을 주면 그 벽·바닥으로.</summary>
+        static void HomeDemo(GameState s, string style)
+        {
+            var h = s.Home;
+            foreach (var f in Furniture.All) if (h.OwnedCount(f.Id) == 0) h.Grant(f.Id);
+            h.Grant("home_chair"); h.Grant("home_plant");
+            foreach (var st in Furniture.Styles) h.Styles.Add(st.Id);
+            if (style == "wood") { h.SetStyle("wall_wood"); h.SetStyle("floor_dark"); }
+            else if (style == "stone") { h.SetStyle("wall_stone"); h.SetStyle("floor_stone"); }
+            h.Place("home_shelf", 3, 0, false); h.Place("home_stove", 6, 0, false); h.Place("home_plant", 7, 0, false);
+            h.Place("home_desk", 0, 3, true); h.Place("home_chair", 1, 3, 3); h.Place("home_lamp", 0, 2, false);
+            h.Place("home_rug", 3, 3, false); h.Place("home_rug_small", 6, 3, false); h.Place("home_plant", 2, 6, false);
+        }
+
+        /// <summary>진행 상태의 지도 대신 이 지도를 연다(타이틀 배경용). 만든 뒤에는 null로 되돌린다.</summary>
+        public static string ForcedMap;
+
         public static IsoField Create(bool topDown = false)
         {
+            if (DebugAutomation.Arg("-cdHomeDemo") is string demo && GameRoot.Instance.State.Home.Items.Count <= 4) HomeDemo(GameRoot.Instance.State, demo);
             var go = new GameObject(topDown ? "TopField" : "IsoField");
             var f = go.AddComponent<IsoField>();
             f._top = topDown;
-            f.MapName = DebugAutomation.Arg("-cdFieldMap") ?? GameRoot.Instance.State.Map ?? "mornhill";
+            f.MapName = DebugAutomation.Arg("-cdFieldMap") ?? ForcedMap ?? GameRoot.Instance.State.Map ?? "mornhill";
             f.Build();
             return f;
         }
@@ -125,30 +189,58 @@ namespace Cardian
 
         char At(int gx, int gy) => gx < 0 || gy < 0 || gx >= _w || gy >= _h ? ' ' : _t[gx, gy];
 
+        /// <summary>지도 물건이 지금 나오는가(MapObject.when).</summary>
+        public static bool When(string when, GameState s)
+        {
+            if (string.IsNullOrEmpty(when)) return true;
+            bool not = when[0] == '!';
+            string w = not ? when.Substring(1) : when;
+            bool v = w switch
+            {
+                "ch1" => !Ch2.Active(s),
+                "ch2" => Ch2.Active(s),
+                "day2" => s.Has(Ch2.Day2),
+                "bridge" => Ch2.BridgeOpen(s),
+                "colonnade" => Ch2.ColonnadeOpen(s),
+                "hut" => Ch2.HutOpen(s),
+                "boss" => !s.Has(Ch2.BossDone) && Ch2.ColonnadeOpen(s),
+                _ when w.StartsWith("side:") => Ch2.SideActive(s, w.Substring(5)),
+                _ when w.StartsWith("flag:") => s.Has(w.Substring(5)),
+                _ => true,
+            };
+            return not ? !v : v;
+        }
+
         /// <summary>높이(반 칸 단위). 못 가는 곳은 -1.</summary>
         int Height(int gx, int gy)
         {
             if (_blocked.Contains(gy * _w + gx)) return -1;
+            if (_indoor && _homeBlocked.Contains(gy * _w + gx)) return -1;
+            if (FogWall(gx, gy)) return -1;
             switch (At(gx, gy))
             {
-                case '.': case ',': case '=': case 'B': case 'S': case 'G': case 'd': case 'p': return 0;
+                case '.': case ',': case '=': case 'B': case 'S': case 'G': case 'd': case 'p': case 'b': case 'h': case 'f': case 'o': return 0;
                 case '/': return 1;
-                case '#': return 2;
+                case '#': case 'c': return 2;
                 case '%': return 3;
                 case '2': return 4;
                 default: return -1; // 물·나무·기둥·상자·바깥
             }
         }
 
-        /// <summary>바닥 블록의 높이(막힌 칸도 바닥은 있다).</summary>
+        /// <summary>바닥 블록의 높이(막힌 칸도 바닥은 있다). 그 칸에 무엇이 서 있든 지형 글자로만 정한다.</summary>
         int GroundHeight(int gx, int gy)
         {
-            char c = At(gx, gy);
-            if (c == ' ') return -1;
-            if (c == 'W') return 4; // 건물 벽(임시 그림: 돌 블록 2칸 높이)
-            if (_blocked.Contains(gy * _w + gx)) return 0;
-            int h = Height(gx, gy);
-            return h < 0 ? 0 : h;
+            switch (At(gx, gy))
+            {
+                case ' ': return -1;
+                case '/': return 1;
+                case '#': case 'c': return 2;
+                case '%': return 3;
+                case 'v': return -2; // v = 움푹 꺼진 풀밭(숲 외곽, 한 층 아래, 못 감)
+                case '2': case 'W': case 'k': return 4; // W = 건물 벽(임시 그림: 돌 블록 2칸 높이), k = 높은 흙 절벽(마을 경계, 못 올라감)
+                default: return 0;
+            }
         }
 
         Vector2 ToScreen(float gx, float gy) => _top ? new Vector2(gx * 16f, -gy * 16f) : new Vector2((gx - gy) * 16f, -(gx + gy) * 8f);
@@ -182,13 +274,20 @@ namespace Cardian
                 for (int x = 0; x < _w; x++)
                     _t[x, y] = x < rows[y].Length ? rows[y][x] : ' ';
 
+            var objFile = Resources.Load<TextAsset>("Maps/" + MapName + "_objects");
+            _map = objFile != null ? JsonUtility.FromJson<MapFile>(objFile.text) : null;
+            if (_map != null && _map.objects != null) _map.objects = System.Array.FindAll(_map.objects, o => When(o.when, State));
+            _fog = _map != null && _map.edge == "fog";
+            _indoor = _map != null && _map.edge == "indoor" && !_top;
+            _home = _indoor && MapName == "riet_home";
+            if (_indoor) _zoom = 4; // 방은 작다 → 조금 크게
             if (int.TryParse(DebugAutomation.Arg("-cdFieldZoom"), out int dz) && System.Array.IndexOf(ZoomLevels, dz) >= 0) _zoom = dz;
             var camGo = new GameObject("FieldCamera");
             camGo.transform.SetParent(transform, false);
             _cam = camGo.AddComponent<Camera>();
             _cam.orthographic = true;
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = Palette.K('a');
+            _cam.backgroundColor = _indoor ? (Color)Palette.Ink : (Color)Sky;
             _cam.allowMSAA = false;
             _cam.allowHDR = false;
             ApplyZoom();
@@ -197,6 +296,9 @@ namespace Cardian
             _world.SetParent(transform, false);
             BuildTiles();
             BuildObjects();
+            BuildFog();
+            if (_indoor) { BuildWalls(); if (_home) RebuildHome(); }
+            if (MapName == "guild_office" && State.Has(Ch1.Ended) && !Ch2.Active(State)) StartCoroutine(OfficeScene()); // 2장 [A]
             BuildHero();
             BuildUi();
             _cursor = Put("Cursor", _top ? IsoArt.SquareMark("cursor_sq", Palette.A('W', 0.9f), false) : IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false), Vector2.zero, -90);
@@ -207,6 +309,11 @@ namespace Cardian
         }
 
         string _debugClick, _debugUse;
+        static bool _debugMenuUsed;
+        string _debugMenu = _debugMenuUsed ? null : DebugAutomation.Arg("-cdMenu");        // 캡처용: pause · settings · newgame(새로 시작 확인창)
+        string _debugShop = DebugAutomation.Arg("-cdShop");        // 캡처용: 시작하자마자 그 가게 창을 연다(mina / stall)
+        bool _debugDecor = DebugAutomation.Flag("-cdDecor");       // 캡처용: 집 안에서 꾸미기를 켠다
+        string _debugHold = DebugAutomation.Arg("-cdDecorHold");   // 캡처용: "가구id,gx,gy" 를 들고 그 칸 위에 있는 것처럼
         bool _debugDeck = DebugAutomation.Flag("-cdDeck"); // 캡처용: 시작하자마자 덱 인벤토리를 연다
 
         /// <summary>지금 지도 이름(진행 상태의 Map). 지도를 옮기면 GameRoot.Travel이 필드를 새로 만든다.</summary>
@@ -250,13 +357,27 @@ namespace Cardian
         }
 
         /// <summary>바닥에 서 있는 것(나무·기둥·상자): 그림의 아래 가운데를 칸 중심 조금 아래에 맞춘다(피벗이 무엇이든).</summary>
-        SpriteRenderer Stand(string name, Sprite s, int gx, int gy, int order)
+        SpriteRenderer Stand(string name, Sprite s, int gx, int gy, int order, int dy = int.MinValue)
         {
             var b = s.bounds;
-            Vector2 foot = ToScreen(gx, gy) + new Vector2(0, _top ? -6 : -3);
-            var sr = Put(name, s, Vector2.zero, order);
-            sr.transform.localPosition = new Vector3(Mathf.Round(foot.x) / PPU - b.center.x, Mathf.Round(foot.y) / PPU - b.min.y, 0f);
+            int lift = Mathf.Max(0, GroundHeight(gx, gy)) * 8; // 돌 단·절벽 위에 선 것은 그 높이만큼 위에
+            Vector2 foot = ToScreen(gx, gy) + new Vector2(0, (dy != int.MinValue ? dy : _top ? -6 : -3) + lift);
+            var sr = Put(name, s, Vector2.zero, lift > 0 ? order + 10 : order); // 높은 칸 위면 밟은 블록·앞 블록보다 앞에
+            sr.transform.localPosition = StandPos(s, foot);
             return sr;
+        }
+
+        /// <summary>
+        /// 그림의 아래 가운데를 foot에 두되, **그림의 왼쪽 아래 모서리가 정수 픽셀에 오게** 맞춘다.
+        /// 잘린 그림의 폭이 홀수면 가운데가 0.5px에 걸려 그림 전체가 반 픽셀 어긋나고, 카메라가 움직일 때마다
+        /// 픽셀이 이쪽저쪽으로 튀어 깨져 보인다(사용자 보고: 걸을 때 건물·환경 도트가 깨짐).
+        /// </summary>
+        static Vector3 StandPos(Sprite s, Vector2 foot)
+        {
+            var b = s.bounds;
+            float left = Mathf.Round(Mathf.Round(foot.x) - b.size.x * PPU / 2f); // 왼쪽 모서리(px, 정수)
+            float bottom = Mathf.Round(foot.y);                                   // 아래 모서리(px, 정수)
+            return new Vector3(left / PPU - b.min.x, bottom / PPU - b.min.y, 0f);
         }
 
         Sprite Prop(string topName, string isoName, System.Func<Sprite> make)
@@ -269,12 +390,13 @@ namespace Cardian
         {
             int objOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6;
             SpriteRenderer sr = null;
+            if ((c == 'T' || c == 'R' || c == 'P') && FogHides(gx, gy)) return;
             if (c == 'T') Stand("Tree", Prop("top_tree", "iso_tree", () => IsoArt.Tree("tree", 'p', 'q', 'r', 'w')), gx, gy, objOrder);
             else if (c == 'R') sr = Stand("RedTree", Prop("top_tree_red", "iso_tree_red", () => IsoArt.Tree("tree_red", 'k', 'l', 'm', 'n')), gx, gy, objOrder);
             else if (c == 'P') sr = Stand("Pillar", Prop("top_pillar", "iso_pillar", IsoArt.Pillar), gx, gy, objOrder);
             else if (c == 'C') sr = Stand("Chest", Prop("top_chest", "iso_chest", IsoArt.Chest), gx, gy, objOrder);
             else if (c == 'S') _start = new Vector2(gx, gy);
-            else if (c == 'G') { if (!State.Has(FoeFlag(gx, gy))) AddFoe(gx, gy); } // 이미 쓰러뜨린 적은 안 나온다
+            else if (c == 'G') { if (!State.Has(FoeFlag(gx, gy))) AddFoe(gx, gy, Encounters.Lone, FoeFlag(gx, gy)); } // 이미 쓰러뜨린 적은 안 나온다
             if (sr != null)
             {
                 var th = new Thing { Kind = c, Sr = sr, Used = c == 'C' && State.Has(ChestFlag(gx, gy)) };
@@ -335,6 +457,16 @@ namespace Cardian
             var pathSet = new List<Sprite> { path };
             { var v = GameAssets.Instance.Sprite("iso_path_b"); if (v != null) pathSet.Add(v); }
             Sprite dirt = GameAssets.Instance.Sprite("iso_dirt"), plaza = GameAssets.Instance.Sprite("iso_plaza"); // 마을 바닥(없으면 돌길로 대신)
+            var dirtSet = new List<Sprite>(); var plazaSet = new List<Sprite>();
+            foreach (var n in new[] { "iso_dirt", "iso_dirt_b" }) { var v = GameAssets.Instance.Sprite(n); if (v != null) dirtSet.Add(v); }
+            foreach (var n in new[] { "iso_plaza", "iso_plaza_b" }) { var v = GameAssets.Instance.Sprite(n); if (v != null) plazaSet.Add(v); }
+            Sprite bridgeStone = GameAssets.Instance.Sprite("iso_bridge_stone"), bridgeStoneB = GameAssets.Instance.Sprite("iso_bridge_stone_b");
+            Sprite cliff = GameAssets.Instance.Sprite("iso_cliff");
+            var colSet = new List<Sprite>(); // 옛 회랑 바닥(2장): 금 간 판석 섞임
+            foreach (var n in new[] { "iso_colonnade_floor", "iso_colonnade_floor", "iso_colonnade_floor_b", "iso_colonnade_floor", "iso_colonnade_floor_broken" }) { var v = GameAssets.Instance.Sprite(n); if (v != null) colSet.Add(v); }
+            var cliffTop = new List<Sprite>(); var cliffFace = new List<Sprite>(); // 둔덕(c·k): 맨 위 = 풀 윗면 + 흙 절벽, 아래 = 흙 면(UI_SPEC 14-3)
+            foreach (var n in new[] { "iso_cliff_top", "iso_cliff_top_b" }) { var v = GameAssets.Instance.Sprite(n); if (v != null) cliffTop.Add(v); }
+            foreach (var n in new[] { "iso_cliff_face", "iso_cliff_face_b", "iso_cliff_face_c" }) { var v = GameAssets.Instance.Sprite(n); if (v != null) cliffFace.Add(v); }
 
             for (int gy = 0; gy < _h; gy++)
             for (int gx = 0; gx < _w; gx++)
@@ -347,22 +479,170 @@ namespace Cardian
                 int hh = GroundHeight(gx, gy);
                 Vector2 center = ToScreen(gx, gy);
                 bool raised = hh > 0;
-                Sprite top = c == '~' ? _waterA : c == 'B' ? bridge : c == '=' ? path : raised ? stone : c == ',' ? grass2
+                if (dirtSet.Count > 0) dirt = dirtSet[vh % dirtSet.Count];
+                if (plazaSet.Count > 0) plaza = plazaSet[(gx + gy) % plazaSet.Count];
+                bool floor = c == 'f' || (_indoor && c == 'S');             // 집 안: 깨어나는 칸도 마루
+                bool mat = floor && (gx >= RoomW || gy >= RoomH);            // 문 앞 칸
+                Sprite top = mat ? (GameAssets.Instance.Sprite("iso_floor_mat") ?? FloorSprite()) : floor ? FloorSprite() : c == '~' ? _waterA : c == 'B' ? bridge : c == 'b' ? (bridgeStone ?? bridge) : c == 'h' ? (bridgeStoneB ?? bridge)
+                           : c == '=' ? path : c == 'o' ? (colSet.Count > 0 ? colSet[vh % colSet.Count] : path) : raised ? (c == 'c' || c == 'k' ? (cliff ?? stone) : stone) : c == ',' ? grass2
                            : c == 'd' ? (dirt ?? path) : c == 'p' ? (plaza ?? pathSet[pathSet.Count - 1]) : grass;
 
                 // 블록 그림은 32×32(윗면 마름모 16 + 옆면 16). 그림 중심 = 마름모 중심보다 8px 아래. 높은 칸은 아래에 블록을 더 쌓는다.
                 int lift = hh * 8 - (c == '~' ? 3 : 0);
                 int flatOrder = -5000 + (gx + gy) * 2;
-                int order = raised ? (gx + gy) * 10 + 5 : flatOrder;
+                int order = raised ? (gx + gy) * 10 + 3 : hh < -1 ? flatOrder - 4000 : flatOrder; // 꺼진 칸은 둘레 땅의 옆면이 그 위를 덮게 더 먼저 // 높은 칸: 블록 +3(아래층 +2) · 밝기 덧칠 +4 · 가장자리 선 +5 · 그 위 물건 +6~
+                if (!floor && ScrablingGround(c, gx, gy, hh, vh, center, order))
+                {
+                    if (raised) AddHeightEdges(gx, gy, hh, center + new Vector2(0, hh * 8));
+                    AddProps(c, gx, gy);
+                    continue;
+                }
                 for (int l = lift; ; l -= 16)
                 {
                     // 땅에서 8px만 솟은 층은 옆면 8px짜리(16px짜리는 땅 아래로 삐져나와 앞 칸을 덮는다)
-                    var sr = Put("Tile", raised && l == 8 ? stoneHalf : top, center + new Vector2(0, l - 8), l == lift ? order : order - 1);
+                    bool dirtCliff = raised && (c == 'c' || c == 'k') && cliffTop.Count > 0 && cliffFace.Count > 0;
+                    Sprite blk = dirtCliff && l == lift ? cliffTop[vh % cliffTop.Count]
+                               : dirtCliff && l != 8 ? cliffFace[vh % cliffFace.Count]
+                               : raised && l == 8 ? stoneHalf : top;
+                    var sr = Put("Tile", blk, center + new Vector2(0, l - 8), l == lift ? order : order - 1);
                     if (c == '~') _water.Add(sr);
+                    if (floor && !mat) _floorTiles.Add(sr);
                     if (!raised || l - 16 <= 0) break;
                 }
+                if (raised) AddHeightEdges(gx, gy, hh, center + new Vector2(0, lift));
 
                 AddProps(c, gx, gy);
+            }
+        }
+
+        /// <summary>바닥을 scrabling 원본 타일 그대로 깐다(사용자 11-27: "에셋 폴더에서 그대로 가져온 타일로"). 끄려면 실행 인자 -cdOldTiles.</summary>
+        public static bool Scrabling => !DebugAutomation.Flag("-cdOldTiles");
+
+        static readonly int[] ScGrass = { 22, 23, 24 }, ScFace = { 1, 5, 8, 2, 10, 6 };
+        static Sprite Sc(int i) => GameAssets.Instance.Sprite("sc_" + i.ToString("000"));
+
+        /// <summary>
+        /// 원본 블록은 반 블록(그림 32×32: 윗면 마름모 8~23줄 + 옆면 8px, 그림 중심 = 마름모 중심). 높이 한 단(8px)마다 한 장씩 쌓고,
+        /// 앞쪽 두 이웃(gx+1·gy+1) 중 더 낮은 곳까지 옆면이 닿게 아래로 더 쌓는다(꺼진 칸 둘레의 벽). 맨 위 장만 그 칸 종류의 윗면, 아래 장은 흙·돌.
+        /// 원본 그림은 바꾸지 않는다(풀 칸 테두리도 원본 그대로).
+        /// </summary>
+        bool ScrablingGround(char c, int gx, int gy, int hh, int vh, Vector2 center, int order)
+        {
+            if (!Scrabling || _indoor || _top) return false;
+            int top, low; int[] lowSet = null; int over = -1;
+            switch (c)
+            {
+                case '.': case 'S': case 'G': case 'v': case 'T': case 'R': case 'P': case 'C': top = ScGrass[vh % 3]; low = 3; break;
+                case ',': top = 24; low = 3; over = 47; break;
+                case 'd': top = vh % 2 == 0 ? 9 : 5; low = 3; break;
+                case '=': top = 61; low = 61; break;
+                case 'p': top = 63; low = 63; break;
+                case '#': case '/': case '%': case '2': top = 61; low = 63; break;
+                case 'c': case 'k': top = vh % 2 == 0 ? 22 : 24; low = 3; lowSet = ScFace; break;
+                case '~': top = 104; low = -1; break;
+                default: return false;
+            }
+            var topS = Sc(top);
+            if (topS == null) return false;
+            int lift = c == '~' ? 0 : hh * 8;
+            int floorL = lift;
+            if (c != '~')
+                foreach (var (nx, ny) in new[] { (gx + 1, gy), (gx, gy + 1) })
+                {
+                    int nh = GroundHeight(nx, ny);
+                    if (nh == -1) continue; // 지도 밖·빈 칸: 원래 옆면만
+                    floorL = Mathf.Min(floorL, At(nx, ny) == '~' ? 0 : nh * 8);
+                }
+            int k = 0;
+            for (int l = lift; ; l -= 8, k++)
+            {
+                Sprite blk = k == 0 ? topS : Sc(lowSet != null ? lowSet[(vh + k) % lowSet.Length] : low) ?? topS;
+                var sr = Put("Tile", blk, center + new Vector2(0, l), k == 0 ? order : order - 1);
+                if (k > 0) sr.transform.localPosition += new Vector3(0, 0, 0.001f * k); // 아래 장일수록 뒤(같은 순서 안에서)
+                if (low < 0 || l - 8 <= floorL) break;
+            }
+            if (over >= 0 && Sc(over) is Sprite o)
+            {
+                var sr = Put("Tile", o, center + new Vector2(0, lift + 4), order);
+                sr.transform.localPosition += new Vector3(0, 0, -0.001f);
+            }
+            if (c == '~')
+                foreach (var sp in vh % 2 == 0 ? new[] { 82, 84 } : new[] { 83, 85 })
+                    if (Sc(sp) is Sprite spark) { var sr = Put("Tile", spark, center, order); sr.transform.localPosition += new Vector3(0, 0, -0.001f); }
+            return true;
+        }
+
+        /// <summary>
+        /// 높은 칸의 윗면에 높낮이 표시를 얹는다(사용자: "타일 테두리가 없어서 2층인지 단일 층인지 구분이 안 가").
+        /// 같은 풀밭 그림이 위·아래에 이어져 있으면 단이 안 보이므로: ① 윗면을 높이만큼 조금 밝게 ② 옆 칸이 한 단(2) 이상 낮은 변마다 선을 긋는다 —
+        /// 뒤쪽 두 변(절벽 면이 안 보이는 쪽)은 어두운 선, 앞쪽 두 변(절벽 면이 보이는 쪽)은 밝은 턱 선. 계단처럼 반 단 차이인 변은 비워 둬 "여기로 오른다"가 보인다.
+        /// </summary>
+        void AddHeightEdges(int gx, int gy, int hh, Vector2 top)
+        {
+            // UI_SPEC 14-3 v2.4.1: 윗면 밝게는 끔, 앞쪽 턱은 절벽 그림(iso_cliff_top)에 있으므로 코드로 안 그림.
+            int order = (gx + gy) * 10;
+            bool stoneTop = At(gx, gy) == '#';
+            // 0 = 뒤 오른쪽(gy−1) · 1 = 뒤 왼쪽(gx−1) · 2 = 앞 오른쪽(gx+1) · 3 = 앞 왼쪽(gy+1)
+            for (int e = 0; e < 4; e++)
+            {
+                int nx = gx + (e == 2 ? 1 : e == 1 ? -1 : 0), ny = gy + (e == 3 ? 1 : e == 0 ? -1 : 0);
+                int nh = GroundHeight(nx, ny);
+                if (hh - nh < 2) continue; // 반 단 차이(계단)는 비워 둔다
+                if (e < 2)
+                {
+                    // 뒤쪽 변: 도트 덧그림(32×20, 그림 왼쪽 위 = 맨 위 타일 그림의 왼쪽 위에서 4px 위 → 그림 중심 = 윗면 중심 + 2)
+                    string art = "iso_edge_back" + (stoneTop ? "_stone" : "") + (e == 1 ? "_l" : "_r");
+                    var s = GameAssets.Instance.Sprite(art);
+                    if (s != null) Put("HeightEdge", s, top + new Vector2(0, 2), order + 5);
+                    else Put("HeightEdge", IsoArt.TopEdge(e), top, order + 5);
+                }
+                else
+                {
+                    // 앞쪽 변: 벼랑 밑 낮은 땅에 2px 그늘(0 α0.35). 낮은 칸에서 보면 이 변은 그 칸의 뒤쪽 변
+                    if (nh < 0) continue;
+                    var low = ToScreen(nx, ny) + new Vector2(0, Mathf.Max(0, nh) * 8);
+                    int lo = nh > 0 ? (nx + ny) * 10 + 4 : order + 6; // 벼랑 타일 위에(아래 끝 테두리가 그늘 첫 줄을 덮지 않게, 검수 #16b V1). 낮은 칸 윗면 안에만 칠해짐
+                    Put("CliffShade", IsoArt.BaseShade(e == 2 ? 1 : 0), low, lo);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 안개 경계(숲): 가장자리의 못 가는 띠(FogBlock칸)에 칸마다 안개 기둥을 얹는다. 걸을 수 있는 칸에는 얹지 않는다. 바깥으로 갈수록 짙어져 맨 끝은 바깥 색과 같아진다.
+        /// 뒤쪽 변(화면 위)은 기둥 전체가 같은 짙기라 나무까지 묻히고, 앞쪽 변(화면 아래)은 위로 갈수록 옅어져 안쪽 땅을 가리지 않는다.
+        /// 길 둘레는 옅게 남겨 "이쪽으로 나간다"가 보인다. 그림은 격자에 맞춘 점묘(팔레트 색 그대로).
+        /// </summary>
+        void BuildFog()
+        {
+            if (!_fog || _top) return;
+            for (int gy = 0; gy < _h; gy++)
+            for (int gx = 0; gx < _w; gx++)
+            {
+                int ed = EdgeDist(gx, gy);
+                if (ed >= FogBlock || _t[gx, gy] == ' ') continue;
+                // 걸을 수 있는 곳과 맞닿은 칸은 아주 옅게 시작해서 바깥으로 갈수록 짙어지고, 맨 끝 2칸은 꽉 찬다
+                float t = (FogBlock - 1 - ed) / (FogBlock - 1f);   // 0 = 안쪽 경계, 1 = 맨 끝
+                float d = ed <= 1 ? 1f : Mathf.Pow((FogBlock - ed) / (FogBlock - 1f), 1.3f);
+                if (d < 1f)
+                {
+                    int vh = (((gx * 73856093) ^ (gy * 19349663)) >> 5) & 0xff;
+                    d += (vh / 255f - 0.5f) * 0.1f; // 띠가 자로 잰 듯 보이지 않게 칸마다 조금씩 다르게
+                }
+                int road = 9;
+                for (int oy = -2; oy <= 2 && road > 0; oy++)
+                for (int ox = -2; ox <= 2; ox++)
+                    if (FogRoad.IndexOf(At(gx + ox, gy + oy)) >= 0) road = Mathf.Min(road, Mathf.Max(Mathf.Abs(ox), Mathf.Abs(oy)));
+                // 길 둘레는 옅게(맨 끝으로 갈수록 다시 짙어져 길이 안개 속으로 사라진다)
+                if (road <= 2) d = Mathf.Min(d, Mathf.Lerp(0.1f, 0.85f, Mathf.Pow(t, 1.5f)) + road * 0.2f);
+                int level = Mathf.Clamp(Mathf.RoundToInt(d * 16f), 0, 16);
+                bool front = FogFront(gx, gy);
+                int mode = !front ? 0 : ed == 0 ? 2 : 1; // 맨 끝 칸은 바닥 블록 옆면(지도의 끝)을 꽉 덮는다
+                if (level == 0 && mode != 2) continue;
+                int hh = Mathf.Max(0, GroundHeight(gx, gy));
+                int fogOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 9 + (hh > 0 ? 10 : 0);
+                Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift + hh * 8), fogOrder);
+                // 물 칸은 3px 낮게 놓여 있어 맨 끝에서 옆면 아래가 삐져나온다 → 한 장 더(4px 아래, 점묘 격자는 그대로)
+                if (mode == 2 && _t[gx, gy] == '~') Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift - 4), fogOrder);
             }
         }
 
@@ -401,8 +681,7 @@ namespace Cardian
         /// <summary>지도 JSON의 NPC·조사 지점·게시판·출구를 놓는다.</summary>
         void BuildObjects()
         {
-            var ta = Resources.Load<TextAsset>("Maps/" + MapName + "_objects");
-            var mf = ta != null ? JsonUtility.FromJson<MapFile>(ta.text) : null;
+            var mf = _map;
             if (mf == null) return;
             _area = mf.area;
             if (mf.objects == null) return;
@@ -413,16 +692,52 @@ namespace Cardian
                 if (o.kind == "npc" && o.id == "dowin" && Ch1.DowinAtGate(State) && o.altX >= 0) { gx = o.altX; gy = o.altY; }
                 int key = gy * _w + gx;
                 int order = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6;
+                if (o.kind == "foe") continue; // 싸움 자리(목격 지점): SpawnFoes가 때에 맞춰 세운다
+                if (o.kind == "pick")
+                {
+                    // 곁가지 의뢰로 줍는 것: 맡았고 아직 안 주운 것만 보인다(머리 위 표시로 흩뿌린 장식과 구분)
+                    if (!Ch1.PickOpen(o.id, Ch1.PickFlag(o.id, MapName, o.x, o.y), State)) continue;
+                    var psr2 = Stand("Pick_" + o.id, a.Sprite(o.art) ?? IsoArt.Chest(), gx, gy, order);
+                    var mark = Put("PickMark", IsoArt.Alert(), ToScreen(gx, gy) + new Vector2(0, 30), 9000);
+                    mark.color = Palette.K('h');
+                    _things[key] = new Thing { Kind = 'k', Sr = psr2, Mark = mark, Id = o.id, Data = o };
+                    _blocked.Add(key);
+                    continue;
+                }
                 if (o.kind == "exit")
                 {
                     _exits[key] = o;
                     var mark = Put("Exit", _top ? IsoArt.SquareMark("exit_sq", Palette.A('h', 0.8f), true) : IsoArt.Diamond("exit", Palette.A('h', 0.8f), true), ToScreen(gx, gy), -89);
                     continue;
                 }
+                if (o.kind == "prop" || o.kind == "building")
+                {
+                    if (o.kind == "prop" && FogHides(gx, gy)) continue;
+                    // 장식 소품(1칸)·건물(w×d칸). 기준 = 차지한 칸 묶음의 앞(가장 아래) 칸. 그림이 아직 없으면 alt로.
+                    int w = Mathf.Max(1, o.w), d = Mathf.Max(1, o.d);
+                    int fx = gx + w - 1, fy = gy + d - 1;
+                    string art = !string.IsNullOrEmpty(o.art) && (a.Sprite(o.art) != null || a.Anim(o.art) != null) ? o.art : o.alt;
+                    if (!string.IsNullOrEmpty(art))
+                    {
+                        var pset = a.Anim(art);
+                        var sp = a.Sprite(art) ?? pset?.defaultSprite;
+                        if (sp != null)
+                        {
+                            var psr = Stand(o.kind == "building" ? "Building" : "Prop", sp, fx, fy,
+                                            Mathf.RoundToInt(Depth(fx, fy)) * 10 + 6, o.kind == "building" && !_top ? -8 : int.MinValue);
+                            if (pset != null && pset.clips.Count > 0 && pset.clips[0].frames != null && pset.clips[0].frames.Length > 1)
+                                psr.gameObject.AddComponent<SpriteAnimator>().SetSet(pset, pset.clips[0].tag); // 모닥불처럼 움직이는 소품
+                        }
+                    }
+                    if (o.block)
+                        for (int bx = gx; bx < gx + w; bx++)
+                            for (int by = gy; by < gy + d; by++) _blocked.Add(by * _w + bx);
+                    continue;
+                }
                 SpriteRenderer sr = null;
                 if (o.kind == "npc")
                 {
-                    var set = a.Anim(o.art);
+                    var set = a.Anim(o.art) ?? (string.IsNullOrEmpty(o.alt) ? null : a.Anim(o.alt));
                     if (set != null)
                     {
                         sr = Stand("Npc_" + o.id, set.defaultSprite, gx, gy, order);
@@ -433,21 +748,51 @@ namespace Cardian
                 }
                 else if (!string.IsNullOrEmpty(o.art))
                     sr = Stand("Obj_" + o.id, a.Sprite(o.art) ?? IsoArt.Sign(), gx, gy, order);
-                char kind = o.kind == "npc" ? 'n' : o.kind == "board" ? 'b' : 'l';
+                if (o.kind == "trace" && State.Has(o.id)) { if (sr != null) sr.color = OpenedTint; } // 찾은 흔적은 흐리게
+                char kind = o.kind == "npc" ? 'n' : o.kind == "board" ? 'b' : o.kind == "rest" ? 'r' : o.kind == "trace" ? 't' : 'l';
                 _things[key] = new Thing { Kind = kind, Sr = sr, Id = o.id, Data = o };
                 if (o.block) _blocked.Add(key);
             }
+            SpawnFoes();
         }
 
-        void AddFoe(int gx, int gy)
+        /// <summary>지도 JSON의 싸움 자리(kind = foe, id = 싸움 id) 가운데 지금 나와야 하는 것을 세운다. 목격 지점은 앞 지점을 끝내야 다음이 나타난다.</summary>
+        void SpawnFoes()
         {
-            var a = GameAssets.Instance;
+            if (_map == null || _map.objects == null) return;
+            foreach (var o in _map.objects)
+            {
+                if (o.kind != "foe") continue;
+                var enc = Encounters.Get(o.id);
+                if (enc == null) continue;
+                string flag = "foe:" + enc.Id;
+                if (State.Has(flag) || (enc.Sight > 0 && !Ch1.SightOpen(enc.Sight, State))) continue;
+                bool there = false;
+                foreach (var f in _foes) if (f.Flag == flag) there = true;
+                if (!there) AddFoe(o.x, o.y, enc, flag);
+            }
+        }
+
+        /// <summary>필드에 세울 적 그림: 그 적의 필드 그림(&lt;id&gt;_field, 예: moss_goblin_small_field)이 있으면 그것, 없으면 이끼 고블린.</summary>
+        AnimSet FoeSet(EnemyDef d = null) => (_top ? GameAssets.Instance.Anim("moss_goblin_top") : null) ?? (d != null ? GameAssets.Instance.Anim(d.Id + "_field") : null)
+                                             ?? GameAssets.Instance.Anim("moss_goblin_field") ?? GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin();
+
+        void AddFoe(int gx, int gy, EncounterDef enc, string flag)
+        {
             var go = new GameObject("FieldGoblin");
             go.transform.SetParent(_world, false);
-            var f = new Foe { Tr = go.transform, Pos = new Vector2(gx, gy), Home = new Vector2(gx, gy) };
+            var f = new Foe { Tr = go.transform, Pos = new Vector2(gx, gy), Home = new Vector2(gx, gy), Enc = enc, Flag = flag };
             f.Sr = go.AddComponent<SpriteRenderer>();
             f.Anim = go.AddComponent<SpriteAnimator>();
-            f.Anim.SetSet((_top ? a.Anim("moss_goblin_top") : null) ?? a.Anim("moss_goblin_field") ?? a.Anim("moss_goblin") ?? Placeholder.MossGoblin(), "idle");
+            f.Anim.SetSet(FoeSet(enc.Foes[0]), "idle");
+            for (int i = 1; i < enc.Foes.Length && i <= MateOffset.Length; i++)
+            {
+                var mg = new GameObject("FieldGoblinMate");
+                mg.transform.SetParent(_world, false);
+                var msr = mg.AddComponent<SpriteRenderer>();
+                mg.AddComponent<SpriteAnimator>().SetSet(FoeSet(enc.Foes[i]), "idle");
+                f.Mates.Add(msr);
+            }
             f.Alert = Put("Alert", IsoArt.Alert(), Vector2.zero, 9000);
             f.Alert.enabled = false;
             _foes.Add(f);
@@ -474,11 +819,438 @@ namespace Cardian
             _view.texture = _rt;
             _view.raycastTarget = false;
             _view.rectTransform.Place(0, 0, Layout.UiW, Layout.UiH); // 화면 전체. 렌더 텍스처 크기가 줌에 따라 바뀐다
+            _marks = Ui.Rect("Marks", root).Place(0, 0, Layout.UiW, Layout.UiH); // 길 안내 화살표·상호작용 별(UI_SPEC 14절) — 지도 위, HUD 아래
 
             _hud = FieldHud.Create(root);       // HUD · 배너 · 의뢰서(UI_SPEC 11-3·11-4)
+            _hud.TrackRequested = TrackQuest;   // 의뢰 줄을 누르면 그 의뢰를 따라간다(길 안내)
+            _hud.ViewMap = MapName;             // 조작 안내 문구는 지금 보이는 지도로(검수 #14 R2)
             _dlg = FieldDialogue.Create(root);  // 대화창(11-1) — HUD보다 위
             _deck = DeckInventory.Create(root); // 덱 인벤토리(11-2, Tab) — 화면을 덮는다
+            _shop = ShopPanel.Create(root, on => _hud.SetDim(on)); // 가게 창(12-4)
+            _decorUi = HomeDecor.Create(root);  // 집 꾸미기(12-3)
+            _decorUi.Picked = DecorPick;
+            _decorUi.StylePicked = DecorStyle;
+            _decorUi.Closed = () => ToggleDecor(false);
+            _deck.RestRequested = RestHere; // 가방의 각인 부싯깃(16-2)
+            _menus = FieldMenus.Create(root, _hud); // 타이틀·설정·일시정지(11-5·11-6)
+            _menus.DeckRequested = back => OpenDeck(back);
+            _menus.ReturnTown = () => { AudioManager.SfxOr("sfx_area_enter", "sfx_ui_click", 0.7f); GameRoot.Instance.Travel("mornhill", 24f, 6f); }; // 숲 문 안쪽
+            _menus.TutorialReset = () => { Ch1.ResetTips(State); GameRoot.Instance.Save(); };
+            _menus.CanResetTutorial = () => Ch1.HasTipRecord(State);
         }
+
+        /// <summary>
+        /// 덱 인벤토리를 연다(Tab). 닫히면 저장하고, [소지품 I]·I 키로 닫은 것이면 소지품 창으로 넘어간다.
+        /// then = 그 밖의 닫힘 뒤에 할 일(일시정지로 돌아가기 등).
+        /// </summary>
+        void OpenDeck(System.Action then = null, int tab = -1)
+        {
+            StopPath();
+            _deck.Open(State, () =>
+            {
+                GameRoot.Instance.Save();
+                RefreshHud();
+                then?.Invoke();
+            }, tab);
+        }
+
+        /// <summary>각인 부싯깃: 그 자리에서 쉬기(HP 가득).</summary>
+        void RestHere()
+        {
+            State.Rest();
+            AudioManager.SfxOr("sfx_sleep", "sfx_heal", 0.7f);
+            Toast(StoryDb.Text("ch1_note_rest", "한숨 돌렸다. HP가 가득 찼다"), BannerKind.Reward);
+            RefreshHud();
+            GameRoot.Instance.Save();
+        }
+
+        /// <summary>지도 이름 → 지역 이름("모른힐"). 저장 정보·안내 줄에 쓴다.</summary>
+        public static string AreaName(string map)
+        {
+            var file = Resources.Load<TextAsset>("Maps/" + map + "_objects");
+            var mf = file != null ? JsonUtility.FromJson<MapFile>(file.text) : null;
+            var l = mf != null ? StoryDb.Get(mf.area) : null;
+            return l != null && l.t != null && l.t.Length > 0 ? l.t[0] : "";
+        }
+
+        const string ChapterName = "1장 출근";
+
+        /// <summary>타이틀 화면: 이 필드(모른힐)를 배경으로 두고 메뉴를 띄운다. 주인공·HUD는 숨기고 카메라는 광장 위를 천천히 떠돈다.</summary>
+        public void ShowTitle()
+        {
+            _titleMode = true;
+            _heroSr.enabled = _heroShadow.enabled = false;
+            string area = AreaName(State.Map);
+            _menus.OpenTitle(string.IsNullOrEmpty(area) ? ChapterName : $"{ChapterName} · {area}");
+        }
+
+        // ───────────────────────── 집 안 · 꾸미기 ─────────────────────────
+
+        Sprite FloorSprite()
+        {
+            string id = _home || _map == null || string.IsNullOrEmpty(_map.floor) ? State.Home.Floor : _map.floor; // floor_wood → 그림 iso_floor_wood
+            return Art("iso_" + id, () => id == "floor_stone" ? IsoArt.Block("f_stone", '6', 'f', '5', '5', '4', '4', '3', 41, brick: true)
+                                        : id == "floor_dark" ? IsoArt.Block("f_dark", 'i', 'v', 'h', 'v', '3', '3', '2', 42, planks: true)
+                                        : IsoArt.Block("f_wood", 'g', 'h', 'i', 'i', 'v', 'v', '3', 43, planks: true));
+        }
+
+        /// <summary>벽 그림. win = 창이 난 변형(있을 때만). own = 도트 그림인가(32×48 캔버스, 놓는 자리가 임시 그림과 다르다).</summary>
+        Sprite WallSprite(bool left, bool win, out bool own)
+        {
+            string wall = _home || _map == null || string.IsNullOrEmpty(_map.wall) ? State.Home.Wall : _map.wall;
+            string name = "iso_" + wall + (left ? "_l" : "_r"); // wall_plaster → iso_wall_plaster_l / _r
+            var a = GameAssets.Instance;
+            var s = (win ? a.Sprite(name + "_win") : null) ?? a.Sprite(name);
+            own = s != null;
+            return s ?? IsoArt.WallPanel(wall, left);
+        }
+
+        /// <summary>창이 나는 자리: 왼쪽 벽 한 곳, 오른쪽 벽 두 곳.</summary>
+        static bool WallWindow(int i, bool left) => left ? i == 3 : i == 2 || i == 5;
+
+        /// <summary>방 뒤쪽 두 변에 칸마다 벽 한 장(왼쪽 벽 = gx 0 쪽 변, 오른쪽 벽 = gy 0 쪽 변). 앞쪽 두 변은 벽 없이 열어 둔다.</summary>
+        void BuildWalls()
+        {
+            for (int gy = 0; gy < RoomH; gy++) AddWall(0, gy, true);
+            for (int gx = 0; gx < RoomW; gx++) AddWall(gx, 0, false);
+        }
+
+        void AddWall(int gx, int gy, bool left)
+        {
+            var sr = Put("Wall", null, Vector2.zero, -200 + (left ? gy : gx));
+            sr.name = left ? "WallL" + gy : "WallR" + gx;
+            _wallTiles.Add(new KeyValuePair<SpriteRenderer, bool>(sr, left));
+            PlaceWall(sr, gx, gy, left);
+        }
+
+        /// <summary>
+        /// 벽 한 장을 제자리에. 도트 그림(32×48, 피벗 = 캔버스 가운데): 칸의 윗꼭짓점 = 그림의 (16, 40) → 그림 가운데 = 칸 중심 + 24px 위.
+        /// 임시 그림(16×48): 반 칸 옆으로(왼쪽 벽 −8, 오른쪽 벽 +8).
+        /// </summary>
+        void PlaceWall(SpriteRenderer sr, int gx, int gy, bool left)
+        {
+            sr.sprite = WallSprite(left, WallWindow(left ? gy : gx, left), out bool own);
+            sr.transform.localPosition = Px(ToScreen(gx, gy) + new Vector2(own ? 0 : left ? -8 : 8, 24));
+        }
+
+        void ReskinRoom()
+        {
+            var floor = FloorSprite();
+            foreach (var sr in _floorTiles) if (sr != null) sr.sprite = floor;
+            for (int i = 0; i < _wallTiles.Count; i++)
+            {
+                var w = _wallTiles[i];
+                if (w.Key == null) continue;
+                int n = int.Parse(w.Key.name.Substring(5));
+                PlaceWall(w.Key, w.Value ? 0 : n, w.Value ? n : 0, w.Value);
+            }
+        }
+
+        /// <summary>가구 그림: 돌린 그림(_b)이 있으면 그것, 없으면 원래 그림을 좌우로 뒤집는다. 그림이 아직 없으면 대신 쓸 소품.</summary>
+        Sprite FurnSprite(FurnitureDef d, int rot, out bool mirror)
+        {
+            var a = GameAssets.Instance;
+            mirror = false;
+            if (rot > 0)
+            {
+                // 돌린 그림: 1 _b · 2 _c · 3 _d. 없으면 같은 칸 모양(홀수 = _b, 짝수 = 원래)으로, 그것도 없으면 원래 그림을 뒤집는다.
+                string suffix = rot == 1 ? "_b" : rot == 2 ? "_c" : "_d";
+                var r = a.Sprite(d.Id + suffix) ?? a.Anim(d.Id + suffix)?.defaultSprite;
+                if (r == null && rot == 3) r = a.Sprite(d.Id + "_b") ?? a.Anim(d.Id + "_b")?.defaultSprite;
+                if (r != null) return r;
+                mirror = (rot & 1) == 1;
+            }
+            return a.Sprite(d.Id) ?? a.Anim(d.Id)?.defaultSprite ?? (d.Alt != null ? a.Sprite(d.Alt) ?? a.Anim(d.Alt)?.defaultSprite : null) ?? IsoArt.Chest();
+        }
+
+        /// <summary>가구 하나를 그린다(깔개는 납작하게, 그림이 없으면 칸마다 마름모). 만든 오브젝트를 into에 담는다.</summary>
+        SpriteRenderer DrawFurniture(FurnitureDef d, int rot, int x, int y, List<GameObject> into, Color tint)
+        {
+            Home.Size(d, (rot & 1) == 1, out int w, out int dd);
+            SpriteRenderer first = null;
+            // 도트 가구(home_*)는 건물과 같은 규칙: 그림의 아래 가운데 = 차지한 칸 묶음의 앞(가장 아래) 꼭짓점(ART_LOG). 대신 쓰는 소품은 소품 규칙.
+            bool own = GameAssets.Instance.Sprite(d.Id) != null || GameAssets.Instance.Anim(d.Id) != null;
+            if (d.Rug)
+            {
+                var art = GameAssets.Instance.Sprite(d.Id);
+                if (art != null)
+                {
+                    first = Stand("Rug", art, x + w - 1, y + dd - 1, -150, -8);
+                    first.color = tint;
+                    into.Add(first.gameObject);
+                    return first;
+                }
+                for (int cx = x; cx < x + w; cx++)
+                    for (int cy = y; cy < y + dd; cy++)
+                    {
+                        bool rim = cx == x || cy == y || cx == x + w - 1 || cy == y + dd - 1;
+                        var sr = Put("Rug", IsoArt.Rug(d.Id == "home_rug" ? "rug_a" : "rug_b", d.Id == "home_rug" ? 'l' : 'c', d.Id == "home_rug" ? 'n' : 'B'), ToScreen(cx, cy), -150 + (rim ? 0 : 1));
+                        sr.color = tint;
+                        into.Add(sr.gameObject);
+                        first = first ?? sr;
+                    }
+                return first;
+            }
+            int fx = x + w - 1, fy = y + dd - 1;
+            var s = FurnSprite(d, rot, out bool mirror);
+            first = Stand("Furn_" + d.Id, s, fx, fy, Mathf.RoundToInt(Depth(fx, fy)) * 10 + 6, own ? -8 : int.MinValue);
+            first.flipX = mirror;
+            first.color = tint;
+            var set = GameAssets.Instance.Anim(d.Id);
+            if (set != null && set.clips.Count > 0 && set.clips[0].frames != null && set.clips[0].frames.Length > 1)
+                first.gameObject.AddComponent<SpriteAnimator>().SetSet(set, set.clips[0].tag); // 난로 불처럼 움직이는 가구
+            into.Add(first.gameObject);
+            return first;
+        }
+
+        /// <summary>놓인 가구를 처음부터 다시 그린다(막힌 칸·눌러 볼 수 있는 칸도 함께).</summary>
+        void RebuildHome()
+        {
+            foreach (var g in _furnObjs) if (g != null) Destroy(g);
+            _furnObjs.Clear();
+            _homeBlocked.Clear();
+            var old = new List<int>();
+            foreach (var kv in _things) if (kv.Value.Kind == 'h') old.Add(kv.Key);
+            foreach (int k in old) _things.Remove(k);
+            foreach (var it in State.Home.Items)
+            {
+                var d = Furniture.Get(it.id);
+                if (d == null) continue;
+                var sr = DrawFurniture(d, it.rot, it.x, it.y, _furnObjs, Color.white);
+                if (d.Rug) continue;
+                Home.Size(d, it.flip, out int w, out int dd);
+                for (int cx = it.x; cx < it.x + w; cx++)
+                    for (int cy = it.y; cy < it.y + dd; cy++)
+                    {
+                        _homeBlocked.Add(cy * _w + cx);
+                        _things[cy * _w + cx] = new Thing { Kind = 'h', Sr = sr, Id = it.id };
+                    }
+            }
+        }
+
+        void RefreshDecor() => _decorUi.Refresh(State.Home, _holdId);
+
+        // 바닥 칸 표시(UI_SPEC 12-3, 월드 격자): ui_iso_cursor 의 ok(놓을 수 있음) · bad(못 놓음) · pick(집을 수 있음). 가구가 차지하는 칸마다 하나씩.
+        readonly List<SpriteRenderer> _cellMarks = new List<SpriteRenderer>();
+        string _markKey;
+
+        void ShowCellMarks(int x, int y, int w, int dd, string tag)
+        {
+            string key = $"{x},{y},{w},{dd},{tag}";
+            if (key == _markKey) return;
+            _markKey = key;
+            var sp = GameAssets.Instance.Sprite("ui_iso_cursor/" + tag) ?? IsoArt.Diamond("cell_" + tag, Palette.A(tag == "ok" ? 'w' : tag == "bad" ? 'l' : 'B', 0.9f), false);
+            int n = 0;
+            for (int cx = x; cx < x + w; cx++)
+                for (int cy = y; cy < y + dd; cy++)
+                {
+                    if (At(cx, cy) != 'f' && !(At(cx, cy) == 'S' && _indoor)) continue;
+                    if (n >= _cellMarks.Count) _cellMarks.Add(Put("CellMark", sp, Vector2.zero, -100));
+                    var m = _cellMarks[n++];
+                    m.sprite = sp;
+                    m.transform.localPosition = Px(ToScreen(cx, cy));
+                    m.enabled = true;
+                }
+            for (; n < _cellMarks.Count; n++) _cellMarks[n].enabled = false;
+        }
+
+        void HideCellMarks()
+        {
+            if (_markKey == null) return;
+            _markKey = null;
+            foreach (var m in _cellMarks) m.enabled = false;
+        }
+
+        void ClearGhost()
+        {
+            foreach (var g in _ghostObjs) if (g != null) Destroy(g);
+            _ghostObjs.Clear();
+            _ghostKey = null;
+        }
+
+        /// <summary>손에 든 가구를 내려놓는다(보관함으로 돌아간다).</summary>
+        void DropHold() { _holdId = null; ClearGhost(); HideCellMarks(); }
+
+        /// <summary>꾸미기 켜고 끄기(집 안에서 F). 끌 때 저장한다.</summary>
+        public void ToggleDecor(bool on)
+        {
+            if (!_home || _decor == on) return;
+            DropHold();
+            _decor = on;
+            StopPath();
+            _cursor.enabled = false;
+            _decorUi.Show(on);
+            HideCellMarks();
+            if (on) { RefreshDecor(); AudioManager.SfxOr("sfx_menu_open", "sfx_card_pick", 0.7f); }
+            else { AudioManager.SfxOr("sfx_menu_close", "sfx_card_return", 0.7f); GameRoot.Instance.Save(); }
+        }
+
+        void DecorPick(string id)
+        {
+            if (!_decor) return;
+            bool same = _holdId == id;
+            DropHold();
+            if (!same && State.Home.Stock(id) > 0) { _holdId = id; _holdRot = 0; AudioManager.SfxOr("sfx_furn_pick", "sfx_card_pick", 0.7f); }
+            RefreshDecor();
+        }
+
+        void DecorStyle(string id)
+        {
+            if (!State.Home.SetStyle(id)) return;
+            ReskinRoom();
+            RefreshDecor();
+            AudioManager.SfxOr("sfx_furn_rotate", "sfx_card_place", 0.6f);
+        }
+
+        /// <summary>리에트가 서 있는 칸에는 막는 가구를 못 놓는다.</summary>
+        bool HeroIn(FurnitureDef d, bool flip, int x, int y)
+        {
+            if (d.Rug) return false;
+            Home.Size(d, flip, out int w, out int dd);
+            int hx = Mathf.RoundToInt(_pos.x), hy = Mathf.RoundToInt(_pos.y);
+            return hx >= x && hx < x + w && hy >= y && hy < y + dd;
+        }
+
+        void UpdateDecor()
+        {
+            var mouse = Mouse.current; var kb = Keyboard.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && _holdId != null) { DropHold(); RefreshDecor(); return; }
+            if (kb != null && (kb.fKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)) { ToggleDecor(false); return; }
+            if (mouse == null) return;
+            bool overUi = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+            int gx = -99, gy = -99;
+            bool hit = !overUi && PickTile(mouse.position.ReadValue(), out gx, out gy);
+            if (!hit) { gx = gy = -99; _cursor.enabled = false; }
+            var home = State.Home;
+            if (_holdId != null)
+            {
+                var d = Furniture.Get(_holdId);
+                if (kb != null && kb.rKey.wasPressedThisFrame && d.Rots > 1) { _holdRot = (_holdRot + 1) % d.Rots; AudioManager.SfxOr("sfx_furn_rotate", "sfx_card_place", 0.6f); }
+                bool ok = hit && home.CanPlace(_holdId, gx, gy, (_holdRot & 1) == 1) && !HeroIn(d, (_holdRot & 1) == 1, gx, gy);
+                _cursor.enabled = false;
+                string key = hit ? $"{_holdId},{gx},{gy},{_holdRot},{ok}" : null;
+                if (key != _ghostKey)
+                {
+                    ClearGhost();
+                    _ghostKey = key;
+                    // 들고 있는 가구: 그 자리에 α0.6(못 놓으면 0.35)으로 미리 보여 준다
+                    if (hit) DrawFurniture(d, _holdRot, gx, gy, _ghostObjs, new Color(1f, 1f, 1f, ok ? 0.5f : 0.25f));
+                }
+                if (hit) { Home.Size(d, (_holdRot & 1) == 1, out int hw, out int hd); ShowCellMarks(gx, gy, hw, hd, ok ? "ok" : "bad"); }
+                else HideCellMarks();
+                if (hit && mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (ok)
+                    {
+                        home.Place(_holdId, gx, gy, _holdRot);
+                        AudioManager.SfxOr("sfx_furn_place", "sfx_card_place", 0.8f);
+                        if (home.Stock(_holdId) <= 0) _holdId = null; // 같은 가구가 더 있으면 이어서 놓는다
+                        ClearGhost();
+                        RebuildHome();
+                        RefreshDecor();
+                    }
+                    else AudioManager.SfxOr("sfx_furn_bad", "sfx_clash_fail", 0.4f);
+                }
+                else if (mouse.rightButton.wasPressedThisFrame) { DropHold(); RefreshDecor(); AudioManager.SfxOr("sfx_card_return", "sfx_ui_click", 0.6f); }
+                return;
+            }
+            if (!hit) { HideCellMarks(); return; }
+            int i = home.ItemAt(gx, gy);
+            _cursor.enabled = false;
+            if (i < 0) { HideCellMarks(); return; }
+            var over = home.Items[i];
+            Home.Size(Furniture.Get(over.id), over.flip, out int ow, out int od);
+            ShowCellMarks(over.x, over.y, ow, od, "pick"); // 집을 수 있는 가구
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                var p = home.Take(i); // 집어 든다(다시 놓을 때까지 보관함에 있는 셈)
+                _holdId = p.id; _holdRot = p.rot;
+                AudioManager.SfxOr("sfx_furn_pick", "sfx_card_pick", 0.7f);
+                RebuildHome();
+                RefreshDecor();
+            }
+            else if (mouse.rightButton.wasPressedThisFrame)
+            {
+                home.Take(i); // 바로 보관함으로
+                AudioManager.SfxOr("sfx_card_return", "sfx_ui_click", 0.6f);
+                RebuildHome();
+                RefreshDecor();
+            }
+        }
+
+        /// <summary>집 가구를 눌렀을 때: 침대 = 쉬기(HP 가득, 공짜).</summary>
+        void UseFurniture(string id)
+        {
+            string look = "home_look_" + id.Substring("home_".Length); // home_desk → home_look_desk
+            if (id != "home_bed") { if (StoryDb.Get(look) != null) _dlg.Play(new[] { look }, null, null, TalkAuto); return; }
+            if (Ch2.CanSleep(State))
+            {
+                // 2장: 자면 다음 날 아침(06 1절 확정)
+                Ch2.Sleep(State);
+                AudioManager.SfxOr("sfx_sleep", "sfx_heal", 0.7f);
+                _dlg.Play(new[] { "ch2_dayend_1" }, () =>
+                {
+                    _hud.EndCard(StoryDb.Text("ch2_note_day", "2일째 아침"), "", TalkAuto);
+                    _dlg.Play(new[] { "ch2_wake_1" }, () => { RefreshHud(); GameRoot.Instance.Save(); }, "리에트", TalkAuto);
+                }, "리에트", TalkAuto);
+                return;
+            }
+            State.Rest();
+            AudioManager.SfxOr("sfx_sleep", "sfx_heal", 0.7f);
+            _dlg.Play(new[] { "home_bed_1" }, () =>
+            {
+                Toast(StoryDb.Text("home_bed_note", "푹 쉬었다. 체력이 가득 찼다."), BannerKind.Reward);
+                RefreshHud();
+                GameRoot.Instance.Save();
+            }, "리에트", TalkAuto);
+        }
+
+        /// <summary>곁가지 의뢰로 줍기(버섯·연장 상자).</summary>
+        void TakePick(Thing th, int key)
+        {
+            var talk = Ch1.TakePick(th.Id, Ch1.PickFlag(th.Id, MapName, th.Data.x, th.Data.y), State);
+            if (talk.Event == null) return;
+            Destroy(th.Sr.gameObject);
+            if (th.Mark != null) Destroy(th.Mark.gameObject);
+            _things.Remove(key);
+            _blocked.Remove(key);
+            AudioManager.SfxOr("sfx_pick", "sfx_card_place", 0.8f);
+            foreach (var kv in Ch1.SideLines(State)) if (kv.Key.StartsWith(th.Id == Ch1.TorbenPick ? "sq_torben" : "sq_mina", System.StringComparison.Ordinal)) Toast(StoryDb.Text(kv.Key, "", kv.Value), BannerKind.Progress);
+            RefreshHud();
+            GameRoot.Instance.Save();
+            if (talk.Lines.Count > 0) _dlg.Play(talk.Lines, null, "리에트", TalkAuto);
+        }
+
+        /// <summary>
+        /// 첫 장면(새 게임): 꿈(검은 화면 + 글) → 집 침대 옆에서 깨어나 혼잣말 → 지역 이름. 한 번만.
+        /// </summary>
+        public void PlayOpening()
+        {
+            if (!State.Flags.Add(Ch1.DreamSeen)) { ShowAreaName(); return; }
+            _busy = true;
+            if (GameAssets.Instance.Audio("bgm_dream") != null) AudioManager.Music("bgm_dream", 0.4f);
+            var blocks = new List<string[]>();
+            foreach (var id in StoryDb.Expand(new[] { "ch1_dream_*" })) { var l = StoryDb.Get(id); if (l != null && l.t != null) blocks.Add(l.t); }
+            _hud.Dream(blocks, TalkAuto, () =>
+            {
+                _busy = false;
+                AudioManager.SfxOr("sfx_wake", "sfx_card_place", 0.6f);
+                PlayMusic();
+                _dlg.Play(new[] { "ch1_wake_*" }, () => { ShowAreaName(); GameRoot.Instance.Save(); }, "리에트", TalkAuto);
+            });
+        }
+
+        // ── 자동 검증용(-cdCh1Run)
+        public int DebugPickAll()
+        {
+            int n = 0;
+            foreach (int key in new List<int>(_things.Keys))
+                if (_things.TryGetValue(key, out var th) && th.Kind == 'k') { TakePick(th, key); n++; }
+            return n;
+        }
+        public bool DebugShopBuy(int index) => _shop.DebugBuy(index);
+        public void DebugShopClose() => _shop.Close();
+        public bool ShopOpen => _shop != null && _shop.IsOpen;
 
         // ───────────────────────── 켜고 끄기 ─────────────────────────
 
@@ -489,8 +1261,38 @@ namespace Cardian
             StopPath();
             if (on)
             {
+                PlayMusic();
                 RefreshHud();
             }
+        }
+
+        /// <summary>이 지도의 배경음(전투에서 돌아올 때도 다시 건다).</summary>
+        public void PlayMusic()
+        {
+            if (_home) { AudioManager.Music(GameAssets.Instance.Audio("bgm_home") != null ? "bgm_home" : "bgm_village", 0.30f); AudioManager.Ambience(null); }
+            else if (_indoor) { AudioManager.Music(GameAssets.Instance.Audio("bgm_guild") != null ? "bgm_guild" : "bgm_village", 0.30f); AudioManager.Ambience(null); }
+            else if (MapName == "mornhill") { AudioManager.Music("bgm_village", 0.40f); AudioManager.Ambience(null); }
+            else { AudioManager.Music("bgm_forest_field", 0.40f); AudioManager.Ambience("amb_forest", 0.30f); }
+        }
+
+        /// <summary>한마디(패배 뒤 마을에서 모아의 말 등).</summary>
+        public void Say(string id, string speaker = null) => _dlg.Play(new[] { id }, null, speaker, TalkAuto);
+
+        public bool Busy => Paused;
+
+        public void Notify(string text, BannerKind kind = BannerKind.Plain) => Toast(text, kind);
+
+        // ── 캡처·자동 검증용(-cdCh1Run): 클릭 없이 1장의 사건을 일으킨다
+        public void DebugAccept()
+        {
+            var q = State.Quest;
+            if (q != null && q.Accept()) { Toast(StoryDb.Text("ch1_note_accept", "의뢰 수락"), BannerKind.Accept); RefreshHud(); GameRoot.Instance.Save(); }
+        }
+
+        public bool DebugTalk(string npcId)
+        {
+            foreach (var th in _things.Values) if (th.Kind == 'n' && th.Id == npcId) { TalkNpc(th); return true; }
+            return false;
         }
 
         public void WritePosition(GameState s)
@@ -508,8 +1310,10 @@ namespace Cardian
             {
                 Destroy(_fighting.Tr.gameObject);
                 Destroy(_fighting.Alert.gameObject);
+                foreach (var m in _fighting.Mates) Destroy(m.gameObject);
                 _foes.Remove(_fighting);
                 Toast(toast ?? "이끼 고블린 처치!", kind);
+                SpawnFoes(); // 다음 목격 지점
             }
             else if (_fighting != null)
             {
@@ -542,7 +1346,7 @@ namespace Cardian
             {
                 var c = _debugClick.Split(',');
                 _debugClick = null;
-                if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy)) SetGoal(cx, cy);
+                if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy) && !FogSay(cx, cy)) SetGoal(cx, cy);
             }
             if (_debugUse != null && Time.timeSinceLevelLoad > 0.5f)
             {
@@ -551,16 +1355,74 @@ namespace Cardian
                 if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy)) Interact(cx, cy);
             }
             // 대화·의뢰서가 떠 있는 동안, 그리고 닫힌 바로 그 프레임(닫는 클릭이 필드에 먹지 않게)은 입력을 받지 않는다
-            bool talking = _dlg.Active || _hud.SheetOpen || _deck.IsOpen;
-            _hud.SetModal(talking);
+            bool talking = _dlg.Active || _hud.SheetOpen || _hud.CardOpen || _deck.IsOpen || _shop.IsOpen || _menus.AnyOpen;
+            _hud.SetModal(talking || _decor);
+            _hud.SetCovered(_deck.IsOpen || _titleMode);
+            _hud.SetBannerHold(_decor || _shop.IsOpen || _deck.IsOpen || _hud.SheetOpen || _menus.AnyOpen);
+            // Esc = 일시정지(다른 창이 없을 때만. 창을 닫은 바로 그 Esc로 열리지 않게 한 프레임 쉰다)
+            if (!_titleMode && !_busy && !talking && !_dlgWas && !_decor && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                StopPath();
+                GameRoot.Instance.Save();
+                _menus.OpenPause(StoryDb.Text("menu_pause_saved", "자동 저장됨 · {n}장 {장 제목}").Replace("{n}장 {장 제목}", ChapterName), _fog); // 숲(안개 지도)에서만 "모른힐로 돌아가기"
+                talking = true;
+            }
+            // I = 가방 탭, C = 장비 탭(16-0, 전투 밖, 다른 창이 없을 때)
+            if (!_titleMode && !_busy && !talking && !_dlgWas && !_decor && Keyboard.current != null && (Keyboard.current.iKey.wasPressedThisFrame || Keyboard.current.cKey.wasPressedThisFrame))
+            {
+                OpenDeck(null, Keyboard.current.iKey.wasPressedThisFrame ? DeckInventory.TabBag : DeckInventory.TabEquip);
+                talking = true;
+            }
             // Tab = 덱 인벤토리(전투 밖이면 어디서나). 닫으면 저장.
             var kbd = Keyboard.current;
             bool wantDeck = kbd != null && kbd.tabKey.wasPressedThisFrame;
             if (_debugDeck && Time.timeSinceLevelLoad > 0.6f) { _debugDeck = false; wantDeck = true; }
-            if (wantDeck && !_busy && !talking && !_dlgWas)
+            if (_debugMenu != null && Time.timeSinceLevelLoad > 0.8f)
             {
-                StopPath();
-                _deck.Open(State, () => GameRoot.Instance.Save());
+                _debugMenuUsed = true;
+                if (_debugMenu == "pause") _menus.OpenPause($"자동 저장됨 · {ChapterName}", _fog);
+                else if (_debugMenu == "items" || _debugMenu == "bag") OpenDeck(null, DeckInventory.TabBag);
+                else if (_debugMenu == "equip") OpenDeck(null, DeckInventory.TabEquip);
+                else if (_debugMenu == "settings") _menus.OpenSettings();
+                else if (_debugMenu == "newgame") _menus.DebugNewGameConfirm();
+                else if (_debugMenu == "continue") { _debugMenu = null; GameRoot.Instance.ResumeGame(); return; }  // 타이틀에서 [이어 하기]를 누른 것처럼
+                else if (_debugMenu == "new") { _debugMenu = null; GameRoot.Instance.StartNewGame(); return; }       // [새로 시작] → 확인까지 누른 것처럼
+                _debugMenu = null; talking = true;
+            }
+            if (_debugShop != null && Time.timeSinceLevelLoad > 0.6f)
+            {
+                _shop.Open(_debugShop, State, RefreshHud);
+                if (int.TryParse(DebugAutomation.Arg("-cdShopPage"), out int sp)) _shop.DebugPage(sp);
+                if (int.TryParse(DebugAutomation.Arg("-cdShopBuy"), out int sb)) _shop.DebugBuy(sb);
+                _debugShop = null; talking = true;
+            }
+            if (_debugDecor && _indoor && Time.timeSinceLevelLoad > 0.6f)
+            {
+                _debugDecor = false;
+                ToggleDecor(true);
+                if (int.TryParse(DebugAutomation.Arg("-cdDecorTab"), out int dt)) _decorUi.DebugTab(dt);
+                if (_debugHold != null)
+                {
+                    var hp = _debugHold.Split(',');
+                    if (hp.Length == 3 && int.TryParse(hp[1], out int hx) && int.TryParse(hp[2], out int hy) && Furniture.Get(hp[0]) != null)
+                    {
+                        _holdId = hp[0];
+                        bool ok = State.Home.CanPlace(_holdId, hx, hy, false);
+                        DrawFurniture(Furniture.Get(_holdId), 0, hx, hy, _ghostObjs, new Color(1f, 1f, 1f, ok ? 0.5f : 0.25f));
+                        Home.Size(Furniture.Get(_holdId), false, out int dw, out int dh);
+                        ShowCellMarks(hx, hy, dw, dh, ok ? "ok" : "bad");
+                        _ghostKey = "debug";
+                        RefreshDecor();
+                        _debugHold = "held";
+                    }
+                }
+            }
+            // F = 집 꾸미기(집 안에서만)
+            if (_home && !_decor && !_busy && !talking && !_dlgWas && kbd != null && kbd.fKey.wasPressedThisFrame) { ToggleDecor(true); _dlgWas = true; }
+            else if (_decor && !talking && _debugHold != "held") UpdateDecor();
+            if (wantDeck && !_busy && !talking && !_dlgWas && !_decor)
+            {
+                OpenDeck();
                 talking = true;
                 if (DebugAutomation.Arg("-cdDeckPick") is string pick) _deck.Select(pick);
                 if (int.TryParse(DebugAutomation.Arg("-cdDeckRemove"), out int rm))
@@ -569,11 +1431,22 @@ namespace Cardian
                     _deck.DebugTryClose();
                 }
             }
-            if (!_busy && !talking && !_dlgWas) { MoveHero(); CheckExit(); }
+            if (!_busy && !talking && !_dlgWas && !_decor) { MoveHero(); CheckExit(); }
             else if (!_busy) PlayHero(false);
             _dlgWas = talking;
+            // G = 길 안내 켜고 끄기
+            if (!_titleMode && !_busy && !talking && !_decor && kbd != null && kbd.gKey.wasPressedThisFrame)
+            {
+                GameSettings.Guide = !GameSettings.Guide; // 배너 없이 HUD 따라가는 표시만 생기고 사라짐(UI_SPEC 14-1), 설정 파일에 저장
+                GameSettings.Save();
+                AudioManager.SfxOr("sfx_ui_click", "sfx_card_place", 0.6f);
+                _guideAt = 0f; _guideFrom = -1;
+                RefreshHud();
+            }
             UpdateFoes();
             PlaceHero();
+            UpdateGuide(_decor || _hud.CardOpen || _deck.IsOpen || _menus.TitleOpen, talking); // PlaceHero가 카메라를 옮긴 뒤라 UI 좌표가 이 프레임 것
+            UpdateHints(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
         }
 
         /// <summary>지역 이름(들어왔을 때 한 번).</summary>
@@ -596,7 +1469,8 @@ namespace Cardian
                 return;
             }
             StopPath();
-            AudioManager.SfxOr("sfx_area_enter", "sfx_ui_click", 0.7f);
+            bool door = _indoor || ex.to == "riet_home"; // 집을 드나들 때는 문 소리
+            AudioManager.SfxOr(door && GameAssets.Instance.Audio("sfx_door") != null ? "sfx_door" : "sfx_area_enter", "sfx_ui_click", 0.7f);
             GameRoot.Instance.Travel(ex.to, ex.toX, ex.toY);
         }
 
@@ -708,9 +1582,29 @@ namespace Cardian
             {
                 _repathAt = Time.unscaledTime + 0.2f;
                 _useAfterWalk = -1;
+                if (press && FogSay(gx, gy)) return;
                 if (SetGoal(gx, gy) && press) AudioManager.Sfx("sfx_ui_click", 0.6f);
             }
             if (mouse.leftButton.wasPressedThisFrame) Interact(gx, gy);
+        }
+
+        float _fogSaidAt = -99f;
+
+        /// <summary>
+        /// 안개 속 칸을 가라고 누르면 걷는 대신 리에트가 한마디 한다(대본 4-2절).
+        /// 처음은 긴 대사, 그 뒤로는 짧은 대사 — 연달아 누를 때 창이 계속 뜨지 않게 6초에 한 번만.
+        /// </summary>
+        bool FogSay(int gx, int gy)
+        {
+            if (!FogWall(gx, gy)) return false;
+            StopPath();
+            if (Time.unscaledTime - _fogSaidAt < 6f && State.Has(Ch1.FogSeen)) return true;
+            _fogSaidAt = Time.unscaledTime;
+            Face(ToScreen(gx, gy) - ToScreen(_pos.x, _pos.y));
+            PlayHero(false);
+            Say(Ch1.FogLine(State), "리에트");
+            GameRoot.Instance.Save();
+            return true;
         }
 
         Foe FoeAt(int gx, int gy)
@@ -733,7 +1627,18 @@ namespace Cardian
             Face(d);
             if (th.Kind == 'n') { TalkNpc(th); return; }
             if (th.Kind == 'b') { UseBoard(); return; }
-            if (th.Kind == 'l') { _dlg.Play(new[] { th.Id }, null, null, TalkAuto); return; }
+            if (th.Kind == 'h') { UseFurniture(th.Id); return; }
+            if (th.Kind == 'r')
+            {
+                // 쉬는 곳(숲의 모닥불): HP 가득. 집 침대와 같다.
+                State.Rest();
+                AudioManager.SfxOr("sfx_sleep", "sfx_heal", 0.7f);
+                _dlg.Play(new[] { th.Id }, () => { Toast(StoryDb.Text("ch1_note_rest", "한숨 돌렸다. HP가 가득 찼다"), BannerKind.Reward); RefreshHud(); GameRoot.Instance.Save(); }, "리에트", TalkAuto);
+                return;
+            }
+            if (th.Kind == 'k') { TakePick(th, gy * _w + gx); return; }
+            if (th.Kind == 't') { UseTrace(th); return; }
+            if (th.Kind == 'l') { State.Flags.Add(LookedPrefix + th.Id); _dlg.Play(new[] { th.Id }, null, null, TalkAuto); return; } // 읽은 조사 대상은 별을 흐리게(14-2)
             // 문구: Docs/STORY/04_ch1_script.md 4절. 재화 = 은화(단위 닢).
             if (th.Kind == 'C')
             {
@@ -754,15 +1659,120 @@ namespace Cardian
             else _dlg.Play(new[] { "ch1_look_redtree" }, null, null, TalkAuto);
         }
 
-        static string NpcName(string id) => id == "moa" ? "모아" : id == "dowin" ? "도윈" : id == "torben" ? "토르벤" : id == "mina" ? "미나" : null;
+        static string NpcName(string id) => id == "moa" ? "모아" : id == "dowin" ? "도윈" : id == "torben" ? "토르벤" : id == "mina" ? "미나"
+                                          : id == "stall" ? "보로" : id == "helda" ? "헬다" : id == "guruk" ? "구룩" : id == "mirel" ? "미렐"
+                                          : id == "woodcutter" ? "나무꾼" : id == "shepherd" ? "양치기 할멈" : null;
+
+        // ───────────────────────── 2장(Model/Ch2.cs) ─────────────────────────
+
+        void Note(string id, string fallback, BannerKind kind, int n = 0) => Toast(StoryDb.Text(id, fallback, n), kind);
+
+        void TalkNpc2(Thing th)
+        {
+            var talk = Ch2.TalkTo(th.Id, State);
+            if (talk.Lines.Count == 0) return;
+            string ev = talk.Event;
+            _dlg.Play(talk.Lines, () =>
+            {
+                if (ev == "guruk_met")
+                {
+                    State.Flags.Add(Ch2.GurukMet);
+                    Note("ch2_goal_home", "집에 가서 쉬기", BannerKind.Progress);
+                }
+                else if (ev == "ch2_accept" && Ch2.Accept(State))
+                {
+                    AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
+                    Note("ch2_note_accept", "의뢰 수락: 나무꾼 실종 수색", BannerKind.Accept);
+                }
+                else if (ev == "ch2_report")
+                {
+                    int got = Ch2.Report(State);
+                    AudioManager.SfxOr("sfx_chapter_end", "sfx_quest_report", 0.8f);
+                    Toast(StoryDb.Text("ch2_note_report", $"의뢰 완료: 은화 {got}닢", got), BannerKind.Reward);
+                    _hud.EndCard(StoryDb.Text("ch2_end_card_1", "2장 끝"), StoryDb.Text("ch2_end_card_2", ""), TalkAuto);
+                }
+                else if (ev == "ch2_hut")
+                {
+                    Ch2.FindWoodcutter(State);
+                    Note("ch2_note_done", "나무꾼을 찾았다", BannerKind.Done);
+                }
+                else if (ev == "rest")
+                {
+                    State.Rest();
+                    AudioManager.SfxOr("sfx_sleep", "sfx_heal", 0.7f);
+                    Note("ch1_note_rest", "한숨 돌렸다. HP가 가득 찼다", BannerKind.Reward);
+                }
+                else if (ev != null && ev.StartsWith("side:", System.StringComparison.Ordinal) && Ch2.TakeSide(State, ev.Substring(5)))
+                {
+                    AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.6f);
+                    Note("sq2_note_accept", "곁가지 의뢰를 맡았다", BannerKind.Accept);
+                }
+                else if (ev != null && ev.StartsWith("reward:", System.StringComparison.Ordinal))
+                {
+                    string note = Ch2.SideReward(State, ev.Substring(7));
+                    if (note != null) { AudioManager.SfxOr("sfx_side_done", "sfx_victory", 0.6f); Note(note, "보상을 받았다", BannerKind.Reward); }
+                }
+                else if (ev != null && ev.StartsWith("shop:", System.StringComparison.Ordinal))
+                    _shop.Open(ev.Substring(5), State, () => { RefreshHud(); GameRoot.Instance.Save(); });
+                RefreshHud();
+                GameRoot.Instance.Save();
+            }, NpcName(th.Id), TalkAuto);
+        }
+
+        /// <summary>흔적(06 3-1): 조사 문구 → 찾음 알림. 둘 다면 "흔적이 옛 회랑을 가리킨다" + 리에트 한마디.</summary>
+        void UseTrace(Thing th)
+        {
+            int n = th.Id == "ch2_trace2" ? 2 : 1;
+            if (State.Has(th.Id)) { _dlg.Play(new[] { $"ch2_trace{n}_look" }, null, null, TalkAuto); return; }
+            if (Ch2.StepOf(State) != Ch2.Step.Search) { _dlg.Play(new[] { $"ch2_trace{n}_look" }, null, null, TalkAuto); return; }
+            _dlg.Play(new[] { $"ch2_trace{n}_look", $"ch2_trace{n}_r" }, () =>
+            {
+                bool both = Ch2.FindTrace(State, n);
+                if (th.Sr != null) th.Sr.color = OpenedTint;
+                AudioManager.SfxOr("sfx_pick", "sfx_card_place", 0.7f);
+                Note($"ch2_note_trace_{n}", n == 1 ? "흔적을 찾았다: 박힌 도끼" : "흔적을 찾았다: 걸린 모자", BannerKind.Progress);
+                if (both)
+                {
+                    Note("ch2_note_trace_done", "흔적이 옛 회랑을 가리킨다", BannerKind.Done);
+                    _dlg.Play(new[] { "ch2_trace_done_r" }, null, "리에트", TalkAuto);
+                }
+                RefreshHud();
+                GameRoot.Instance.Save();
+            }, null, TalkAuto);
+        }
+
+        /// <summary>1장 끝 → 지부장실: 헬다 이야기(06 8-1) → 룬 각인 받음 → 2장 시작.</summary>
+        IEnumerator OfficeScene()
+        {
+            _busy = true;
+            yield return new WaitForSeconds(0.6f);
+            var ids = new List<string>();
+            for (int i = 1; i <= 15; i++) if (StoryDb.Get("ch2_office_" + i) != null) ids.Add("ch2_office_" + i);
+            if (ids.Count > 0) yield return TalkCo(ids.ToArray());
+            Ch2.StartChapter(State);
+            AudioManager.SfxOr("sfx_card_get", "sfx_victory", 0.8f);
+            Note("ch2_note_rune", "카드를 받았다: 룬 각인", BannerKind.Item);
+            RefreshHud();
+            GameRoot.Instance.Save();
+            _busy = false;
+        }
+
+        IEnumerator AfterCh1Card()
+        {
+            yield return new WaitForSeconds(TalkAuto > 0f ? 2.5f : 4.5f);
+            GameRoot.Instance.Travel("guild_office", 4, 3);
+        }
 
         /// <summary>NPC에게 말 걸기: 의뢰 단계에 맞는 대사(Ch1) → 끝난 뒤 사건(보고·도윈 이동).</summary>
         void TalkNpc(Thing th)
         {
+            if (Ch2.Active(State)) { TalkNpc2(th); return; }
             var talk = Ch1.TalkTo(th.Id, State);
             if (talk.Lines.Count == 0) return;
+            if (talk.Event == "report") { StartCoroutine(Ch1Ending(th)); return; } // 1장 끝: 헬다 등장 장면(대본 5-3절)
             _dlg.Play(talk.Lines, () =>
             {
+                if (talk.Event == "dowin_run") Toast(StoryDb.Text("ch1_note_bullet", "부싯돌 각인탄을 맡았다"), BannerKind.Item);
                 if (talk.Event == "dowin_run" && th.Data != null && th.Data.altX >= 0)
                 {
                     // 도윈이 숲 문으로 뛰어감: 자리만 옮긴다(달리는 연출은 나중에)
@@ -771,31 +1781,122 @@ namespace Cardian
                     int key = th.Data.altY * _w + th.Data.altX;
                     _things[key] = th;
                     _blocked.Add(key);
-                    var b = th.Sr.sprite.bounds;
                     Vector2 foot = ToScreen(th.Data.altX, th.Data.altY) + new Vector2(0, _top ? -6 : -3);
-                    th.Sr.transform.localPosition = new Vector3(Mathf.Round(foot.x) / PPU - b.center.x, Mathf.Round(foot.y) / PPU - b.min.y, 0f);
+                    th.Sr.transform.localPosition = StandPos(th.Sr.sprite, foot);
                     th.Sr.sortingOrder = Mathf.RoundToInt(Depth(th.Data.altX, th.Data.altY)) * 10 + 6;
                 }
-                else if (talk.Event == "report")
+                else if (talk.Event == "side_accept")
                 {
-                    int got = State.ReportQuest();
-                    State.Flags.Add(Ch1.Ended);
-                    AudioManager.SfxOr("sfx_quest_report", "sfx_victory", 0.8f);
-                    Toast(StoryDb.Text("ch1_note_report", $"의뢰 완료: 은화 {got}닢"), BannerKind.Reward);
-                    Toast(StoryDb.Text("ch1_end_card_1", "1장 끝"), BannerKind.Area);
-                    Toast(StoryDb.Text("ch1_end_card_2", ""), BannerKind.Area);
+                    AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.6f);
+                    Toast(StoryDb.Text("sq_note_accept", "곁가지 의뢰를 맡았다"), BannerKind.Accept);
                 }
+                else if (talk.Event == "sq_torben_reward" || talk.Event == "sq_mina_reward")
+                {
+                    string note = Ch1.SideReward(talk.Event, State);
+                    if (note != null) { AudioManager.SfxOr("sfx_side_done", "sfx_victory", 0.6f); Toast(StoryDb.Text(note, "보상을 받았다"), BannerKind.Reward); }
+                }
+                else if (talk.Event != null && talk.Event.StartsWith("shop:", System.StringComparison.Ordinal))
+                    _shop.Open(talk.Event.Substring(5), State, () => { RefreshHud(); GameRoot.Instance.Save(); });
                 RefreshHud();
                 GameRoot.Instance.Save();
             }, NpcName(th.Id), TalkAuto);
         }
 
+        // ───────────────────────── 1장 끝 장면(대본 5-3절) ─────────────────────────
+
+        IEnumerator TalkCo(params string[] ids)
+        {
+            bool done = false;
+            _dlg.Play(ids, () => done = true, null, TalkAuto);
+            while (!done) yield return null;
+        }
+
+        /// <summary>연출 중(_busy)에 리에트를 그 칸으로 걷게 한다.</summary>
+        IEnumerator WalkHeroTo(int x, int y)
+        {
+            if ((_pos - new Vector2(x, y)).sqrMagnitude < 0.05f || !SetGoal(x, y)) yield break;
+            _goal.enabled = false;
+            while (_path.Count > 0) { FollowPath(); PlayHero(true); yield return null; }
+            PlayHero(false);
+        }
+
+        /// <summary>등장인물 그림을 칸에서 칸으로 옮긴다(걷기 그림이 없는 NPC: 한 걸음마다 1px 오르내림). tag = 가는 동안의 그림, flip = 좌우 뒤집기.</summary>
+        IEnumerator WalkActor(SpriteRenderer sr, Vector2 from, Vector2 to, float seconds, string tag, bool flip)
+        {
+            var an = sr.GetComponent<SpriteAnimator>();
+            if (an != null && an.Has(tag) && an.CurrentTag != tag) an.Play(tag, loop: true);
+            sr.flipX = flip;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                Vector2 p = Vector2.Lerp(from, to, t / seconds);
+                int bob = (int)(t / 0.16f) % 2;
+                sr.transform.localPosition = StandPos(sr.sprite, ToScreen(p.x, p.y) + new Vector2(0, -3 + bob));
+                sr.sortingOrder = Mathf.RoundToInt(Depth(p.x, p.y) * 10f) + 6;
+                if (bob == 1 && (int)((t - Time.deltaTime) / 0.16f) % 2 == 0) AudioManager.SfxOr("sfx_helda_step", "sfx_ui_hover", 0.5f);
+                yield return null;
+            }
+            sr.transform.localPosition = StandPos(sr.sprite, ToScreen(to.x, to.y) + new Vector2(0, -3));
+            sr.sortingOrder = Mathf.RoundToInt(Depth(to.x, to.y) * 10f) + 6;
+        }
+
+        /// <summary>
+        /// 1장 끝: 보고 대사 → 지부장실 문이 열리고 헬다가 걸어 나와 리에트 옆에 멈춤 → "그거, 오르딘이 찾던 거다." → 헬다가 들어가고 리에트가 뒤따름 → 암전 → 장 끝 카드.
+        /// 자리(모른힐): 모아 (22,11) · 지부 문 앞 (22,9) · 리에트 (23,11) · 헬다가 멈추는 곳 (23,10).
+        /// </summary>
+        IEnumerator Ch1Ending(Thing moa)
+        {
+            _busy = true;
+            StopPath();
+            int mx = moa.Data != null ? moa.Data.x : 22, my = moa.Data != null ? moa.Data.y : 11;
+            Vector2 door = new Vector2(mx, my - 2), corner = new Vector2(mx + 1, my - 2), stop = new Vector2(mx + 1, my - 1);
+            yield return WalkHeroTo(mx + 1, my); // 창구 옆 정해진 자리로
+            Face(ToScreen(mx, my) - ToScreen(_pos.x, _pos.y));
+            PlayHero(false);
+            yield return TalkCo("ch1_moa_done_1", "ch1_moa_done_2", "ch1_moa_done_3", "ch1_moa_done_4", "ch1_end_1", "ch1_end_2");
+
+            // 지부장실 문이 열린다 → 헬다가 걸어 나온다
+            AudioManager.SfxOr("sfx_door", "sfx_area_enter", 0.8f);
+            yield return new WaitForSeconds(0.6f);
+            var a = GameAssets.Instance;
+            var set = a.Anim("npc_helda");
+            var helda = Stand("Npc_helda", set != null ? set.defaultSprite : IsoArt.Person("helda"), (int)door.x, (int)door.y, 0);
+            if (set != null) helda.gameObject.AddComponent<SpriteAnimator>().SetSet(set, set.Get("idle_se") != null ? "idle_se" : null);
+            yield return WalkActor(helda, door, corner, 0.7f, "idle_se", false);  // 문 → 길(화면 오른쪽 아래)
+            yield return WalkActor(helda, corner, stop, 0.7f, "idle_se", true);   // 길 → 리에트 옆 한 칸(화면 왼쪽 아래)
+            Face(ToScreen(stop.x, stop.y) - ToScreen(_pos.x, _pos.y));
+            PlayHero(false);
+            yield return new WaitForSeconds(0.3f);
+            yield return TalkCo("ch1_end_3", "ch1_end_4");
+            yield return new WaitForSeconds(TalkAuto > 0f ? 0.3f : 1.6f); // 빈 패를 집지 않고 내려다본다(대화창 없는 정적)
+            yield return TalkCo("ch1_end_5", "ch1_end_6", "ch1_end_7");
+
+            // 헬다가 돌아서 지부장실로 들어가고 리에트가 뒤따른다
+            yield return WalkActor(helda, stop, corner, 0.7f, "idle_n", false);
+            yield return WalkActor(helda, corner, door, 0.7f, "idle_n", true);
+            Destroy(helda.gameObject);
+            yield return WalkHeroTo((int)corner.x, (int)corner.y);
+            AudioManager.SfxOr("sfx_door", "sfx_area_enter", 0.8f);
+            yield return new WaitForSeconds(0.4f);
+
+            int got = State.ReportQuest();
+            State.Flags.Add(Ch1.Ended);
+            AudioManager.SfxOr("sfx_chapter_end", "sfx_quest_report", 0.8f);
+            Toast(StoryDb.Text("ch1_note_report", $"의뢰 완료: 은화 {got}닢"), BannerKind.Reward);
+            RefreshHud();
+            GameRoot.Instance.Save();
+            _busy = false;
+            // 장 끝 카드: 암전 → "1장 「출근」 끝" / "2장 「빈 패」" → 다시 필드
+            _hud.EndCard(StoryDb.Text("ch1_end_card_1", "1장 끝"), StoryDb.Text("ch1_end_card_2", ""), TalkAuto);
+            StartCoroutine(AfterCh1Card()); // 장 카드 뒤 → 지부장실(2장 [A])
+        }
+
         /// <summary>의뢰 게시판: 의뢰서(양피지)를 연다. 수락 전이면 [수락]/[닫기], 받은 뒤면 도장이 찍힌 채 [확인].</summary>
         void UseBoard()
         {
+            if (Ch2.Active(State)) { UseBoard2(); return; }
             var q = State.Quest;
             if (q == null) return;
-            string[] body = { "시작의 숲 초입, 돌다리 부근.", "이끼 고블린 3마리 목격. 퇴치 바람.", "" };
+            string[] body = { StoryDb.Text("ch1_sheet_1"), StoryDb.Text("ch1_sheet_2"), StoryDb.Text("ch1_sheet_3") };
             bool accepted = q.Stage != QuestStage.Offered;
             _hud.OpenSheet("시작의 숲", q.Title, body, $"보수: 은화 {q.RewardSilver}닢", "모른힐 지부 · 모아", accepted, () =>
             {
@@ -807,6 +1908,40 @@ namespace Cardian
                 GameRoot.Instance.Save();
             });
             if (!accepted && DebugAutomation.Arg("-cdAskAuto") != null) StartCoroutine(AutoAccept());
+        }
+
+        /// <summary>2장 게시판(06 16-2): 1일째는 조사 문구, 2일째는 본 의뢰서(수락은 모아에게) → 다시 보면 작은 의뢰 4장을 맡음.</summary>
+        void UseBoard2()
+        {
+            var st = Ch2.StepOf(State);
+            if (!State.Has(Ch2.Day2)) { _dlg.Play(new[] { "ch2_look_board" }, null, null, TalkAuto); return; }
+            var sides = Ch2.BoardSides(State);
+            if (State.Has(Ch2.SheetSeen) && sides.Count > 0)
+            {
+                var lines = new List<string>();
+                foreach (var q in sides) for (int i = 1; i <= 3; i++) if (StoryDb.Get($"{q}_sheet_{i}") != null) lines.Add($"{q}_sheet_{i}");
+                _dlg.Play(lines, () =>
+                {
+                    foreach (var q in sides) Ch2.TakeSide(State, q);
+                    AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.6f);
+                    Note("sq2_note_accept", "곁가지 의뢰를 맡았다", BannerKind.Accept);
+                    RefreshHud();
+                    GameRoot.Instance.Save();
+                }, null, TalkAuto);
+                return;
+            }
+            var quest = State.Quest ?? Ch2.Woodcutter();
+            string[] body = { StoryDb.Text("ch2_sheet_1"), StoryDb.Text("ch2_sheet_2"), StoryDb.Text("ch2_sheet_3") };
+            bool taken = st != Ch2.Step.Board;
+            _hud.OpenSheet("돌다리 너머", quest.Title, body, $"보수: 은화 {Ch2.Reward}닢", "모른힐 지부 · 모아", taken || State.Has(Ch2.SheetSeen), () =>
+            {
+                if (!State.Flags.Add(Ch2.SheetSeen)) return;
+                _hud.Stamp();
+                AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
+                Note("ch2_goal_board_moa", "모아에게 의뢰서를 내밀자", BannerKind.Progress);
+                RefreshHud();
+                GameRoot.Instance.Save();
+            });
         }
 
         /// <summary>캡처용(-cdAskAuto): [수락]을 누른 것처럼.</summary>
@@ -829,7 +1964,16 @@ namespace Cardian
             if (screenDelta.x < -0.5f) _west = true; else if (screenDelta.x > 0.5f) _west = false;
             if (screenDelta.y > 0.5f) _north = true; else if (screenDelta.y < -0.5f) _north = false;
             _sideways = Mathf.Abs(screenDelta.x) > Mathf.Abs(screenDelta.y);
+            // 8방향(아이소메트릭): 칸 축으로 걸으면 화면 대각선(2:1), 칸 대각선으로 걸으면 화면 상하좌우
+            float ax = Mathf.Abs(screenDelta.x), ay = Mathf.Abs(screenDelta.y);
+            if (ax > 0.5f || ay > 0.5f)
+            {
+                string v = screenDelta.y > 0 ? "n" : "s", h = screenDelta.x > 0 ? "e" : "w";
+                _dir8 = ay < ax * 0.236f ? h : ay > ax * 1.62f ? v : v + h;
+            }
         }
+
+        float[] _pfCost; int[] _pfPrev; bool[] _pfDone;
 
         bool Step(int ax, int ay, int bx, int by)
         {
@@ -837,60 +1981,376 @@ namespace Cardian
             return ha >= 0 && hb >= 0 && Mathf.Abs(ha - hb) <= 1; // 반 칸(계단)까지만 오르내림
         }
 
-        /// <summary>(tx,ty) 또는 거기서 가장 가까운 갈 수 있는 칸까지 길을 찾는다(8방향, 모서리 가로지르기 금지).</summary>
+        /// <summary>(tx,ty) 또는 거기서 가장 가까운 갈 수 있는 칸까지 걸어간다.</summary>
         bool SetGoal(int tx, int ty)
         {
             // 걷는 중이면 지금 향하던 칸부터 이어서(되돌아가는 떨림 방지)
             Vector2 keep = _path.Count > 0 ? _path[0] : new Vector2(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y));
-            int sx = (int)keep.x, sy = (int)keep.y;
-            if (Height(sx, sy) < 0) return false;
-            var cost = new float[_w, _h];
-            var prev = new int[_w, _h];
-            var done = new bool[_w, _h];
-            for (int y = 0; y < _h; y++) for (int x = 0; x < _w; x++) { cost[x, y] = float.MaxValue; prev[x, y] = -1; }
-            cost[sx, sy] = 0f;
-            var open = new List<int> { sy * _w + sx };
+            var rev = FindPath((int)keep.x, (int)keep.y, tx, ty);
+            if (rev == null) return false;
+            bool walking = _path.Count > 0;
+            _path.Clear();
+            if (walking) _path.AddRange(rev);            // 향하던 칸(= rev[0])까지는 지금 구간 그대로
+            else { _path.AddRange(rev); _segDur = 0f; }  // 서 있었으면 먼저 지금 칸 중심으로 맞춘 뒤 출발
+            var last = rev[rev.Count - 1];
+            PlaceMarker(_goal, (int)last.x, (int)last.y);
+            _goal.sortingOrder -= 1;
+            return true;
+        }
+
+        /// <summary>
+        /// (sx,sy)에서 (tx,ty) 또는 거기서 가장 가까운 갈 수 있는 칸까지의 길: [시작 칸, …, 끝 칸]. 8방향, 모서리 가로지르기 금지. 시작 칸이 막혀 있으면 null.
+        /// </summary>
+        List<Vector2> FindPath(int sx, int sy, int tx, int ty)
+        {
+            if (Height(sx, sy) < 0) return null;
+            if (_pfCost == null || _pfCost.Length != _w * _h) { _pfCost = new float[_w * _h]; _pfPrev = new int[_w * _h]; _pfDone = new bool[_w * _h]; }
+            var cost = _pfCost; var prev = _pfPrev; var done = _pfDone;
+            for (int i = 0; i < cost.Length; i++) { cost[i] = float.MaxValue; prev[i] = -1; done[i] = false; }
+            cost[sy * _w + sx] = 0f;
+            var open = new SortedSet<(float c, int n)> { (0f, sy * _w + sx) }; // 비용이 가장 작은 칸부터
             while (open.Count > 0)
             {
-                int bi = 0;
-                for (int i = 1; i < open.Count; i++) if (cost[open[i] % _w, open[i] / _w] < cost[open[bi] % _w, open[bi] / _w]) bi = i;
-                int cur = open[bi]; open.RemoveAt(bi);
+                var min = open.Min;
+                open.Remove(min);
+                int cur = min.n;
+                if (done[cur]) continue;
+                done[cur] = true;
                 int cx = cur % _w, cy = cur / _w;
-                if (done[cx, cy]) continue;
-                done[cx, cy] = true;
                 for (int dy = -1; dy <= 1; dy++)
                 for (int dx = -1; dx <= 1; dx++)
                 {
                     if (dx == 0 && dy == 0) continue;
                     int nx = cx + dx, ny = cy + dy;
-                    if (nx < 0 || ny < 0 || nx >= _w || ny >= _h || done[nx, ny] || !Step(cx, cy, nx, ny)) continue;
+                    if (nx < 0 || ny < 0 || nx >= _w || ny >= _h) continue;
+                    int ni = ny * _w + nx;
+                    if (done[ni] || !Step(cx, cy, nx, ny)) continue;
                     bool diag = dx != 0 && dy != 0;
                     if (diag && !(Step(cx, cy, nx, cy) && Step(cx, cy, cx, ny) && Step(nx, cy, nx, ny) && Step(cx, ny, nx, ny))) continue;
-                    // 아이소메트릭: 격자 대각선(화면에서 똑바로 가로·세로) = 축 이동 두 번과 같은 시간, 살짝 우선. 탑다운: 대각선이 조금 더 멂.
-                    float c = cost[cx, cy] + (diag ? (_top ? 1.41f : 1.99f) : 1f);
-                    if (c < cost[nx, ny]) { cost[nx, ny] = c; prev[nx, ny] = cur; open.Add(ny * _w + nx); }
+                    // 걸리는 시간에 맞춘 값(축 한 칸 = 1): 아이소메트릭에서 격자 대각선은 화면 상하(dx·dy 같은 부호) 1.01, 화면 좌우 1.34. 탑다운은 1.41
+                    float c = cost[cur] + (diag ? (_top ? 1.41f : dx == dy ? 1.01f : 1.34f) : 1f);
+                    if (c < cost[ni]) { cost[ni] = c; prev[ni] = cur; open.Add((c, ni)); }
                 }
             }
             int best = -1; float bestD = float.MaxValue;
-            for (int y = 0; y < _h; y++)
-            for (int x = 0; x < _w; x++)
+            for (int i = 0; i < done.Length; i++)
             {
-                if (!done[x, y]) continue;
-                float d = (x - tx) * (x - tx) + (y - ty) * (y - ty) + cost[x, y] * 0.001f;
-                if (d < bestD) { bestD = d; best = y * _w + x; }
+                if (!done[i]) continue;
+                int x = i % _w, y = i / _w;
+                float d = (x - tx) * (x - tx) + (y - ty) * (y - ty) + cost[i] * 0.001f;
+                if (d < bestD) { bestD = d; best = i; }
             }
-            if (best < 0) return false;
+            if (best < 0) return null;
             var rev = new List<Vector2>();
-            for (int n = best; n >= 0; n = prev[n % _w, n / _w]) rev.Add(new Vector2(n % _w, n / _w));
-            rev.Reverse(); // [시작 칸, …, 목표 칸]
-            bool walking = _path.Count > 0;
-            _path.Clear();
-            if (walking) _path.AddRange(rev);            // 향하던 칸(= rev[0])까지는 지금 구간 그대로
-            else { _path.AddRange(rev); _segDur = 0f; }  // 서 있었으면 먼저 지금 칸 중심으로 맞춘 뒤 출발
-            PlaceMarker(_goal, best % _w, best / _w);
-            _goal.sortingOrder -= 1;
-            return true;
+            for (int n = best; n >= 0; n = prev[n]) rev.Add(new Vector2(n % _w, n / _w));
+            rev.Reverse();
+            return rev;
         }
+
+        // ───────────────────────── 표시 층(UI 좌표) ─────────────────────────
+        // 길 안내 화살표·상호작용 별은 UI 그림이라 지도 위 UI 층(_marks)에 둔다(UI_SPEC 14-1·14-2). 지도 px → UI 좌표(960×540, 위가 0).
+
+        RectTransform _marks;
+
+        Vector2 MapToUi(Vector2 mapPx)
+        {
+            var w = _world.TransformPoint(new Vector3(mapPx.x / PPU, mapPx.y / PPU, 0f));
+            var v = _cam.WorldToViewportPoint(w);
+            return new Vector2(Mathf.Round(v.x * Layout.UiW), Mathf.Round((1f - v.y) * Layout.UiH));
+        }
+
+        /// <summary>그 칸 대상의 위 끝(지도 px): 그림이 있으면 그림 맨 위, 없으면 칸 위 24px.</summary>
+        Vector2 TopOf(SpriteRenderer sr, int gx, int gy)
+        {
+            if (sr != null && sr.enabled)
+            {
+                var b = sr.bounds;
+                var lo = _world.InverseTransformPoint(new Vector3(b.center.x, b.max.y, 0f));
+                return new Vector2(lo.x * PPU, lo.y * PPU);
+            }
+            return ToScreen(gx, gy) + new Vector2(0, 24 + Mathf.Max(0, GroundHeight(gx, gy)) * 8);
+        }
+
+        Image MarkImage(string name)
+        {
+            var img = Ui.Image(_marks, name, null);
+            img.raycastTarget = false;
+            img.enabled = false;
+            return img;
+        }
+
+        // ───────────────────────── 상호작용 표시(UI_SPEC 14-2) ─────────────────────────
+        // 사용자: "상호작용할 수 있는 사물 같은 경우에도 표시를 해 주었으면 함".
+        // 4.5칸 안의 대상(사람·조사·게시판·안 연 상자·쉬는 곳·침대·출구) 위 (cx−8, topY−16)에 ui_icons/hint, 300ms마다 0 ↔ −1.
+        // 길 안내 목표에는 별 대신 화살표. 한 번 읽은 조사 대상은 α0.4. 줍는 것은 자기 "!"가 있어 뺀다.
+
+        readonly List<Image> _hintPool = new List<Image>();
+        readonly HashSet<object> _hintSeen = new HashSet<object>();
+        const float HintRange = 4.5f;
+        public const string LookedPrefix = "looked:";
+
+        bool Usable(Thing th)
+        {
+            if (th.Kind == 'k') return false;                       // 줍는 것: 자기 표시가 있다
+            if (th.Kind == 'C') return !th.Used;                    // 연 상자는 빼고
+            if (th.Kind == 'h') return th.Id == "home_bed" || StoryDb.Get("home_look_" + th.Id.Substring("home_".Length)) != null;
+            return true;                                            // 사람 · 게시판 · 조사 지점 · 기둥 · 붉은 나무 · 쉬는 곳
+        }
+
+        void UpdateHints(bool hidden)
+        {
+            int used = 0;
+            _hintSeen.Clear();
+            var hint = GameAssets.Instance.Icon("hint");
+            int bob = (int)(Time.unscaledTime / 0.3f) % 2 == 0 ? 0 : -1;
+            int guideCell = _guideShown ? Mathf.RoundToInt(_guideCell.y) * _w + Mathf.RoundToInt(_guideCell.x) : -1;
+            void Show(Vector2 topMap, float alpha)
+            {
+                if (used >= _hintPool.Count) _hintPool.Add(MarkImage("Hint"));
+                var img = _hintPool[used++];
+                img.sprite = hint;
+                img.enabled = hint != null;
+                img.color = new Color(1f, 1f, 1f, alpha);
+                var u = MapToUi(topMap);
+                Ui.PlaceSprite(img, (int)u.x - 8, (int)u.y - 16 + bob, 16, 16);
+            }
+            if (!hidden && hint != null)
+            {
+                foreach (var kv in _things)
+                {
+                    var th = kv.Value;
+                    if (!Usable(th)) continue;
+                    int gx = kv.Key % _w, gy = kv.Key / _w;
+                    if ((new Vector2(gx, gy) - _pos).sqrMagnitude > HintRange * HintRange) continue;
+                    if (kv.Key == guideCell) continue;                       // 길 안내 목표: 화살표가 대신
+                    object key = th.Sr != null ? (object)th.Sr : th;         // 여러 칸을 차지한 가구는 그림 하나에 별도 하나
+                    if (!_hintSeen.Add(key)) continue;
+                    bool read = th.Kind == 'l' && State.Has(LookedPrefix + th.Id);
+                    Show(TopOf(th.Sr, gx, gy), read ? 0.4f : 1f);
+                }
+                // 출구: 같은 곳으로 가는 칸 묶음마다 하나(가장 가까운 칸 위)
+                var bestExit = new Dictionary<string, (float d, int key)>();
+                foreach (var kv in _exits)
+                {
+                    int gx = kv.Key % _w, gy = kv.Key / _w;
+                    float d = (new Vector2(gx, gy) - _pos).sqrMagnitude;
+                    if (d > HintRange * HintRange) continue;
+                    string to = kv.Value.to ?? "";
+                    if (!bestExit.TryGetValue(to, out var b) || d < b.d) bestExit[to] = (d, kv.Key);
+                }
+                foreach (var b in bestExit.Values)
+                {
+                    if (b.key == guideCell) continue;
+                    int gx = b.key % _w, gy = b.key / _w;
+                    Show(ToScreen(gx, gy) + new Vector2(0, 6 + Mathf.Max(0, GroundHeight(gx, gy)) * 8), 1f);
+                }
+            }
+            for (int i = used; i < _hintPool.Count; i++) _hintPool[i].enabled = false;
+        }
+
+        // ───────────────────────── 길 안내(UI_SPEC 14-1) ─────────────────────────
+        // 따라가는 의뢰(Ch1.Tracked)의 다음 할 일까지: 목표 위 ui_guide/target(화면 밖이면 가장자리 edge_* + 곳 이름),
+        // 발밑 다음 칸부터 목표까지 바닥 점 ui_guide_dot 최대 12개(on 하나가 120ms마다 먼 쪽으로, 끝에서 400ms 쉼).
+        // 목표가 다른 지도에 있으면 그쪽으로 가는 출구가 목표가 된다. G = 켜고 끄기(설정 파일에 저장).
+
+        Image _guideArrow;
+        TextMeshProUGUI _guideName;
+        readonly List<SpriteRenderer> _guideDots = new List<SpriteRenderer>();
+        float _guideAt, _waveT;
+        int _guideFrom = -1, _guideTo = -1, _guideDotCount;
+        bool _guideHas, _guideShown;
+        Vector2 _guideCell;
+        string _guidePlace;
+        const int GuideMaxDots = 12;
+        static readonly Rect GuideInner = new Rect(16, 100, 928, 408); // 화면 밖 화살표가 붙는 안쪽 사각형 (16,100)~(944,508)
+        static readonly string[] EdgeTags = { "edge_e", "edge_ne", "edge_n", "edge_nw", "edge_w", "edge_sw", "edge_s", "edge_se" };
+
+        static readonly Dictionary<string, List<MapObject>> ExitCache = new Dictionary<string, List<MapObject>>();
+
+        static List<MapObject> ExitsOf(string map)
+        {
+            if (ExitCache.TryGetValue(map, out var list)) return list;
+            list = new List<MapObject>();
+            var file = Resources.Load<TextAsset>("Maps/" + map + "_objects");
+            var mf = file != null ? JsonUtility.FromJson<MapFile>(file.text) : null;
+            if (mf != null && mf.objects != null) foreach (var o in mf.objects) if (o.kind == "exit") list.Add(o);
+            return ExitCache[map] = list;
+        }
+
+        /// <summary>이 지도에서 target 지도로 가려면 먼저 가야 하는 옆 지도(출구로 이어진 지도들을 넓이 우선으로). 길이 없으면 null.</summary>
+        string NextMapToward(string target)
+        {
+            var from = new Dictionary<string, string> { { MapName, null } };
+            var q = new Queue<string>();
+            q.Enqueue(MapName);
+            while (q.Count > 0)
+            {
+                string m = q.Dequeue();
+                if (m == target)
+                {
+                    while (from[m] != null && from[m] != MapName) m = from[m];
+                    return m;
+                }
+                foreach (var e in ExitsOf(m)) if (!string.IsNullOrEmpty(e.to) && !from.ContainsKey(e.to)) { from[e.to] = m; q.Enqueue(e.to); }
+            }
+            return null;
+        }
+
+        /// <summary>지금 지도에서 가야 할 칸을 찾는다(여럿이면 가장 가까운 것). place = 화면 밖 화살표 옆 곳 이름(다른 지도면 "→ 지역 이름").</summary>
+        bool ResolveGuide(out Vector2 cell, out string place)
+        {
+            cell = default; place = null;
+            var wp = Ch2.Active(State) ? Ch2Waypoint() : Ch1.CurrentWaypoint(State);
+            if (wp == null) return false;
+            float best = float.MaxValue;
+            bool found = false;
+            void Offer(float x, float y, ref Vector2 c) { float d = (new Vector2(x, y) - _pos).sqrMagnitude; if (d < best) { best = d; c = new Vector2(x, y); found = true; } }
+            if (wp.Map != MapName)
+            {
+                string next = NextMapToward(wp.Map);
+                if (next == null) return false;
+                foreach (var kv in _exits) if (kv.Value.to == next) Offer(kv.Key % _w, kv.Key / _w, ref cell);
+                string an = AreaName(next);
+                place = string.IsNullOrEmpty(an) ? null : "→ " + an;
+                return found;
+            }
+            if (wp.Kind == "foe")
+            {
+                foreach (var f in _foes) if (f.Flag == "foe:" + wp.Id) Offer(f.Pos.x, f.Pos.y, ref cell);
+                return found;
+            }
+            char kind = wp.Kind == "npc" ? 'n' : wp.Kind == "board" ? 'b' : wp.Kind == "trace" ? 't' : wp.Kind == "furn" ? 'h' : 'k';
+            foreach (var kv in _things)
+                if (kv.Value.Kind == kind && (wp.Id == null || kv.Value.Id == wp.Id)) Offer(kv.Key % _w, kv.Key / _w, ref cell);
+            return found;
+        }
+
+        /// <summary>2장 길 안내: 본 의뢰가 끝났으면 맡은 곁가지.</summary>
+        Ch1.Waypoint Ch2Waypoint()
+        {
+            var wp = Ch2.MainWaypoint(State);
+            if (wp != null) return wp;
+            foreach (var q in Ch2.Sides) { var w = Ch2.SideWaypoint(State, q); if (w != null) return w; }
+            return null;
+        }
+
+        void HideGuide()
+        {
+            if (_guideArrow != null) _guideArrow.enabled = false;
+            if (_guideName != null) _guideName.gameObject.SetActive(false);
+            foreach (var d in _guideDots) d.enabled = false;
+            _guideFrom = _guideTo = -1;
+            _guideShown = false;
+        }
+
+        /// <summary>안내 표시를 갱신한다. frozen = 대화·창이 떠 있음(그대로 두고 물결만 멈춤).</summary>
+        void UpdateGuide(bool hidden, bool frozen)
+        {
+            if (_top || hidden || _titleMode || !GameSettings.Guide) { HideGuide(); return; }
+            if (Time.unscaledTime >= _guideAt)
+            {
+                _guideAt = Time.unscaledTime + 0.35f;
+                _guideHas = ResolveGuide(out _guideCell, out _guidePlace);
+            }
+            if (!_guideHas) { HideGuide(); return; }
+            _guideShown = true;
+            int tx = Mathf.RoundToInt(_guideCell.x), ty = Mathf.RoundToInt(_guideCell.y);
+            if (_guideArrow == null)
+            {
+                _guideArrow = MarkImage("GuideArrow");
+                _guideName = Ui.Outline4(Ui.Text(_marks, "GuidePlace", "", Ui.Tiny, Palette.K('C'), TextAlignmentOptions.MidlineRight));
+                _guideName.raycastTarget = false;
+                var off = GameAssets.Instance.Sprite("ui_guide_dot/off") ?? IsoArt.GuideDot();
+                for (int i = 0; i < GuideMaxDots; i++) { var d = Put("GuideDot", off, Vector2.zero, -88); d.enabled = false; _guideDots.Add(d); }
+            }
+
+            // 목표 위 끝(UI): 사람·적·게시판은 그림 맨 위, 그 밖은 칸 위
+            SpriteRenderer tsr = null;
+            if (_things.TryGetValue(ty * _w + tx, out var th) && th.Kind != 'k') tsr = th.Sr;
+            var foe = FoeAt(tx, ty);
+            if (foe != null) tsr = foe.Sr;
+            var top = MapToUi(tsr != null ? TopOf(tsr, tx, ty) : ToScreen(tx, ty) + new Vector2(0, 10 + Mathf.Max(0, GroundHeight(tx, ty)) * 8));
+            bool on400 = (int)(Time.unscaledTime / 0.4f) % 2 == 1;
+            if (GuideInner.Contains(top))
+            {
+                _guideArrow.sprite = GameAssets.Instance.Sprite("ui_guide/target") ?? IsoArt.GuideArrow();
+                _guideArrow.enabled = true;
+                Ui.PlaceSprite(_guideArrow, (int)top.x - 8, (int)top.y - 20 + (on400 ? -2 : 0), 16, 16);
+                _guideName.gameObject.SetActive(false);
+            }
+            else
+            {
+                // 화면 가운데(480,270)에서 목표로 그은 선이 안쪽 사각형과 만나는 곳
+                var c = new Vector2(480, 270);
+                var d = top - c;
+                float t = 1f;
+                if (d.x > 0.01f) t = Mathf.Min(t, (GuideInner.xMax - c.x) / d.x); else if (d.x < -0.01f) t = Mathf.Min(t, (GuideInner.xMin - c.x) / d.x);
+                if (d.y > 0.01f) t = Mathf.Min(t, (GuideInner.yMax - c.y) / d.y); else if (d.y < -0.01f) t = Mathf.Min(t, (GuideInner.yMin - c.y) / d.y);
+                var p = c + d * t;
+                float ang = Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg; // 화면 위가 +
+                int oct = Mathf.RoundToInt(((ang % 360f) + 360f) % 360f / 45f) % 8;
+                var dir = new Vector2(Mathf.Cos(oct * 45f * Mathf.Deg2Rad), -Mathf.Sin(oct * 45f * Mathf.Deg2Rad));
+                var push = on400 ? new Vector2(Mathf.Round(dir.x), Mathf.Round(dir.y)) : Vector2.zero;
+                _guideArrow.sprite = GameAssets.Instance.Sprite("ui_guide/" + EdgeTags[oct]) ?? IsoArt.GuideArrow();
+                _guideArrow.enabled = true;
+                int ax = Mathf.RoundToInt(p.x) - 8, ay = Mathf.RoundToInt(p.y) - 8;
+                Ui.PlaceSprite(_guideArrow, ax + (int)push.x, ay + (int)push.y, 16, 16);
+                bool named = !string.IsNullOrEmpty(_guidePlace);
+                _guideName.gameObject.SetActive(named);
+                if (named)
+                {
+                    _guideName.text = _guidePlace;
+                    bool right = dir.x > 0.5f, left = dir.x < -0.5f;
+                    _guideName.alignment = right ? TextAlignmentOptions.MidlineRight : left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
+                    if (right) _guideName.rectTransform.Place(ax - 64, ay + 20, 60, 10);
+                    else if (left) _guideName.rectTransform.Place(ax + 20, ay + 20, 60, 10);
+                    else if (dir.y < 0) _guideName.rectTransform.Place(ax - 22, ay + 20, 60, 10); // 위쪽 화살표: 아래에
+                    else _guideName.rectTransform.Place(ax - 22, ay - 12, 60, 10);               // 아래쪽 화살표: 위에
+                }
+            }
+
+            // 바닥 점: 리에트가 칸을 옮겼거나 목표가 바뀌었을 때만 길을 다시 찾는다. 목표와 1칸 안이면 숨김
+            int from = Mathf.RoundToInt(_pos.y) * _w + Mathf.RoundToInt(_pos.x), to = ty * _w + tx;
+            bool near = Mathf.Abs(from % _w - tx) <= 1 && Mathf.Abs(from / _w - ty) <= 1;
+            if (near) { foreach (var dd in _guideDots) dd.enabled = false; _guideFrom = from; _guideTo = to; _guideDotCount = 0; return; }
+            if (from != _guideFrom || to != _guideTo)
+            {
+                _guideFrom = from; _guideTo = to;
+                var path = FindPath(from % _w, from / _w, tx, ty);
+                int n = 0;
+                if (path != null)
+                    for (int i = 1; i < path.Count && n < GuideMaxDots; i++) // 발밑 칸은 빼고
+                    {
+                        int gx = (int)path[i].x, gy = (int)path[i].y;
+                        var dot = _guideDots[n++];
+                        int hh = Mathf.Max(0, GroundHeight(gx, gy));
+                        dot.transform.localPosition = Px(ToScreen(gx, gy) + new Vector2(0, hh * 8));
+                        dot.sortingOrder = hh > 0 ? Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6 : -88;
+                        dot.enabled = true;
+                    }
+                for (int i = n; i < _guideDots.Count; i++) _guideDots[i].enabled = false;
+                _guideDotCount = n;
+            }
+            // 물결: on 하나가 120ms마다 먼 쪽으로, 끝에 닿으면 400ms 쉬고 다시(대화·창 중에는 멈춤)
+            if (!frozen) _waveT += Time.unscaledDeltaTime;
+            Sprite onS = GameAssets.Instance.Sprite("ui_guide_dot/on"), offS = GameAssets.Instance.Sprite("ui_guide_dot/off") ?? IsoArt.GuideDot();
+            float cycle = _guideDotCount * 0.12f + 0.4f;
+            int wave = _guideDotCount > 0 ? (int)((_waveT % cycle) / 0.12f) : -1;
+            for (int i = 0; i < _guideDotCount; i++) _guideDots[i].sprite = i == wave && onS != null ? onS : offS;
+        }
+
+        /// <summary>따라갈 의뢰를 바꾼다(HUD의 의뢰 줄을 누름).</summary>
+        void TrackQuest(string key)
+        {
+            if (!Ch1.Track(State, key)) return;
+            if (!GameSettings.Guide) { GameSettings.Guide = true; GameSettings.Save(); } // 고르면 안내도 켠다
+            AudioManager.SfxOr("sfx_target", "sfx_ui_click", 0.7f);
+            _guideAt = 0f; _guideFrom = -1;
+            RefreshHud();
+            GameRoot.Instance.Save();
+        }
+
+        const float CardinalSpeedX = 90f, CardinalSpeedY = 60f; // 화면 좌우·상하로 걸을 때의 속도(px/s)
 
         void FollowPath()
         {
@@ -902,8 +2362,12 @@ namespace Cardian
                 {
                     _segFrom = _pos;
                     Vector2 d = ToScreen(target.x, target.y) - ToScreen(_segFrom.x, _segFrom.y);
-                    // 가로 60px/s, 세로 30px/s(= 프레임당 1px·0.5px): 축 한 칸 0.27초, 대각선 한 칸 0.53초. 달리기는 2배.
-                    _segDur = Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / SpeedY) / (_run ? 2f : 1f);
+                    // 화면 대각선(격자 축 방향): 가로 60px/s · 세로 30px/s(프레임당 1px·0.5px) → 한 칸 0.27초.
+                    // 화면 좌우·상하(격자 대각선): 예전에는 같은 식이라 한 칸 0.53초로 눈에 띄게 느렸다(사용자: "3시 12시 6시 9시 이동은 너무 느려").
+                    // → 좌우 90px/s(한 칸 0.36초), 상하 60px/s(한 칸 0.27초). 프레임당 1.5px·1px이라 걸음이 고르게 보인다. 달리기는 2배.
+                    bool flatX = !_top && Mathf.Abs(d.y) < 0.5f, flatY = !_top && Mathf.Abs(d.x) < 0.5f;
+                    _segDur = (flatX ? Mathf.Abs(d.x) / CardinalSpeedX : flatY ? Mathf.Abs(d.y) / CardinalSpeedY
+                                     : Mathf.Max(Mathf.Abs(d.x) / 60f, Mathf.Abs(d.y) / SpeedY)) / (_run ? 2f : 1f);
                     _segT = 0f;
                     Face(d);
                     if (_segDur <= 0.0001f) { _pos = target; _path.RemoveAt(0); _segDur = 0f; continue; }
@@ -931,10 +2395,16 @@ namespace Cardian
             }
             else if (_fieldArt)
             {
-                string dir = _north ? "ne" : "se";
-                string tag = (moving ? "walk_" : "idle_") + dir;
-                string exact = (moving ? "walk_" : "idle_") + (_north ? "n" : "s") + (_west ? "w" : "e");
-                if (_heroAnim.Has(exact)) { tag = exact; _heroSr.flipX = false; } else _heroSr.flipX = _west;
+                // 그림이 있는 방향을 그대로 쓴다(s·n·e·se·ne, 서쪽은 동쪽 그림을 뒤집음).
+                // 상하좌우 그림이 아직 없으면 예전처럼 대각선 4방향으로.
+                string pre = moving ? "walk_" : "idle_";
+                string east = _dir8.Replace('w', 'e');
+                string diag = (_north ? "n" : "s") + (_west ? "w" : "e");
+                string tag;
+                if (_heroAnim.Has(pre + _dir8)) { tag = pre + _dir8; _heroSr.flipX = false; }
+                else if (_heroAnim.Has(pre + east)) { tag = pre + east; _heroSr.flipX = east != _dir8; }
+                else if (_heroAnim.Has(pre + diag)) { tag = pre + diag; _heroSr.flipX = false; }
+                else { tag = pre + (_north ? "ne" : "se"); _heroSr.flipX = _west; }
                 if (_heroAnim.CurrentTag != tag && _heroAnim.Has(tag)) _heroAnim.Play(tag, loop: true);
             }
             else
@@ -957,7 +2427,11 @@ namespace Cardian
             _heroSr.sortingOrder = order;
             _heroShadow.transform.localPosition = Px(feet + new Vector2(0, 1));
             _heroShadow.sortingOrder = order - 1;
-            _cam.transform.localPosition = Px(feet + new Vector2(0, 14)) + new Vector3(0, 0, -10f);
+            // 집 안은 방이 한 화면에 다 들어오므로 카메라를 방 가운데에 둔다(꾸미기 중에는 아래 가구 줄만큼 방을 올린다)
+            Vector2 look = _indoor ? ToScreen((Home.W - 1) / 2f, (Home.H - 1) / 2f) + new Vector2(0, 12) : feet + new Vector2(0, 14); // 방 가운데 = 화면 가운데(꾸미기 패널 사이 y 92~448에 방이 다 들어온다)
+            if (_titleMode) // 타이틀 배경: 광장 위를 천천히 떠돈다
+                look = ToScreen(_w / 2f, _h / 2f) + new Vector2(Mathf.Sin(Time.unscaledTime * 0.11f) * 90f, Mathf.Cos(Time.unscaledTime * 0.07f) * 40f);
+            _cam.transform.localPosition = Px(look) + new Vector3(0, 0, -10f);
         }
 
         void UpdateFoes()
@@ -991,7 +2465,17 @@ namespace Cardian
                 f.Sr.sortingOrder = Mathf.RoundToInt(Depth(f.Pos.x, f.Pos.y) * 10f) + 6;
                 f.Alert.enabled = f.Chasing;
                 f.Alert.transform.localPosition = Px(feet + new Vector2(0, 40));
-                if (!Paused && dist < 0.55f) StartCoroutine(Encounter(f));
+                for (int i = 0; i < f.Mates.Count; i++) // 무리: 대장 곁에 붙어 다닌다
+                {
+                    Vector2 mp = f.Pos + MateOffset[i];
+                    var msr = f.Mates[i];
+                    msr.transform.localPosition = Px(ToScreen(mp.x, mp.y) + new Vector2(0, -2));
+                    msr.sortingOrder = Mathf.RoundToInt(Depth(mp.x, mp.y) * 10f) + 6;
+                    msr.flipX = f.Sr.flipX;
+                    var man = msr.GetComponent<SpriteAnimator>();
+                    if (man.CurrentTag != tag) man.Play(tag, loop: true);
+                }
+                if (!Paused && dist < 0.55f) { StartCoroutine(Encounter(f)); break; }
             }
         }
 
@@ -1001,16 +2485,16 @@ namespace Cardian
             _fighting = f;
             f.Alert.enabled = true;
             AudioManager.SfxOr("sfx_encounter", "sfx_parry", 0.7f);
-            Toast(StoryDb.Text("ch1_battle_banner", "이끼 고블린과 마주쳤다!"));
+            Toast(f.Enc.Foes.Length > 1 ? StoryDb.Text("ch1_battle_banner_many", "이끼 고블린 무리가 길을 막는다!") : StoryDb.Text("ch1_battle_banner", "이끼 고블린과 마주쳤다!"));
             PlayHero(false);
             for (int i = 0; i < 4; i++) // 깜빡임으로 전환을 알림
             {
                 _cam.backgroundColor = Color.white; _heroSr.color = f.Sr.color = new Color(1f, 1f, 1f, 0.3f);
                 yield return new WaitForSeconds(0.07f);
-                _cam.backgroundColor = Palette.K('a'); _heroSr.color = f.Sr.color = Color.white;
+                _cam.backgroundColor = Sky; _heroSr.color = f.Sr.color = Color.white;
                 yield return new WaitForSeconds(0.07f);
             }
-            GameRoot.Instance.StartBattleFromField(Enemies.MossGoblin, FoeFlag(Mathf.RoundToInt(f.Home.x), Mathf.RoundToInt(f.Home.y)));
+            GameRoot.Instance.StartBattleFromField(f.Enc, f.Flag);
         }
     }
 
@@ -1080,6 +2564,169 @@ namespace Cardian
                     char col = h == 0 ? speckA : h == 1 || h == 2 ? speckB : top;
                     if (planks && ((x + 2 * y) % 8 == 0)) col = speckB;
                     p.Set(x, y, K(col));
+                }
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>
+        /// 방 벽 한 장(임시 그림) 16×48: 높이 40, 아래 변이 칸의 변을 따라 8px 기운다.
+        /// left = 왼쪽 벽(칸의 왼쪽 꼭짓점 → 윗꼭짓점, 오른쪽으로 갈수록 올라감), 아니면 오른쪽 벽(윗꼭짓점 → 오른쪽 꼭짓점).
+        /// </summary>
+        public static Sprite WallPanel(string style, bool left)
+        {
+            string name = style + (left ? "_l" : "_r");
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            bool stone = style == "wall_stone", wood = style == "wall_wood";
+            char face = stone ? '5' : wood ? 'h' : '7', shade = stone ? '4' : wood ? 'i' : '6', trim = stone ? '3' : 'v';
+            var p = new Pix(16, 48);
+            for (int x = 0; x < 16; x++)
+            {
+                int up = left ? x / 2 : (15 - x) / 2;
+                for (int k = 0; k < 40; k++)
+                {
+                    char col = left ? shade : face; // 왼쪽 벽은 그늘
+                    if (k < 3 || k >= 37) col = trim;                                   // 걸레받이 · 윗띠
+                    else if (wood && x % 4 == 0) col = trim;                             // 널빤지 틈
+                    else if (stone && (k % 8 == 3 || (x + (k / 8 % 2) * 4) % 8 == 0)) col = trim; // 돌 줄눈
+                    else if (!wood && !stone && k == 20) col = shade == col ? face : shade;     // 회벽 가운데 띠
+                    p.Set(x, 47 - up - k, K(col));
+                }
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>바닥 깔개 한 칸(임시 그림): 꽉 찬 마름모 + 테두리.</summary>
+        public static Sprite Rug(string name, char fill, char rim)
+        {
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(32, 16);
+            bool In(int x, int y) { if (y < 0 || y > 15) return false; int half = y < 8 ? 2 * (y + 1) : 2 * (16 - y); return x >= 16 - half && x < 16 + half; }
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                if (!In(x, y)) continue;
+                bool edge = !In(x - 2, y) || !In(x + 2, y) || !In(x, y - 1) || !In(x, y + 1);
+                p.Set(x, y, K(edge ? rim : fill));
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        static bool InTop(int x, int y) { if (y < 0 || y > 15) return false; int half = y < 8 ? 2 * (y + 1) : 2 * (16 - y); return x >= 16 - half && x < 16 + half; }
+
+        /// <summary>높은 칸 윗면을 밝게 덧칠할 흰 마름모(32×16). 알파는 쓰는 쪽에서 정한다.</summary>
+        public static Sprite TopTint()
+        {
+            if (Cache.TryGetValue("top_tint", out var c) && c != null) return c;
+            var p = new Pix(32, 16);
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 32; x++) if (InTop(x, y)) p.Set(x, y, new Color32(255, 255, 255, 255));
+            return Cache["top_tint"] = p.ToSprite("top_tint");
+        }
+
+        /// <summary>
+        /// 높은 칸 윗면의 한 변을 따라 긋는 선(32×16). e: 0 뒤 오른쪽 · 1 뒤 왼쪽(어두운 선 2줄) · 2 앞 오른쪽 · 3 앞 왼쪽(밝은 턱 선 1줄 + 바로 안쪽 옅은 줄).
+        /// 바닥 그림이 무엇이든 보이도록 반투명 어둠/밝음으로 그린다.
+        /// </summary>
+        public static Sprite TopEdge(int e)
+        {
+            string name = "top_edge_" + e;
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(32, 16);
+            bool back = e < 2, right = e == 0 || e == 2;
+            for (int y = back ? 0 : 8; y < (back ? 8 : 16); y++)
+            {
+                int half = y < 8 ? 2 * (y + 1) : 2 * (16 - y);
+                for (int k = 0; k < 4; k++) // 그 줄의 바깥쪽 4픽셀: 바깥 2 = 진한 줄, 안쪽 2 = 옅은 줄
+                {
+                    int x = right ? 16 + half - 1 - k : 16 - half + k;
+                    if (!InTop(x, y)) continue;
+                    byte a = (byte)(k < 2 ? (back ? 150 : 120) : (back ? 60 : 40));
+                    p.Set(x, y, back ? new Color32(13, 16, 30, a) : new Color32(255, 255, 240, a));
+                }
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>벼랑 밑 그늘(UI_SPEC 14-3): 낮은 칸 윗면의 뒤쪽 한 변을 따라 2px, 0 α0.35. e: 0 뒤 오른쪽 · 1 뒤 왼쪽.</summary>
+        public static Sprite BaseShade(int e)
+        {
+            string name = "base_shade_" + e;
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(32, 16);
+            for (int y = 0; y < 8; y++)
+            {
+                int half = 2 * (y + 1);
+                for (int k = 0; k < 4; k++) // 변이 2:1이라 가로 4px = 세로 2px(검수 #16 T3)
+                {
+                    int x = e == 0 ? 16 + half - 1 - k : 16 - half + k;
+                    if (InTop(x, y)) p.Set(x, y, new Color32(13, 16, 30, 89));
+                }
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>길 안내: 목표 위에 뜨는 아래쪽 화살표(11×9, 놋쇠 + 어두운 테두리).</summary>
+        public static Sprite GuideArrow()
+        {
+            if (Cache.TryGetValue("guide_arrow", out var c) && c != null) return c;
+            var p = new Pix(13, 11);
+            for (int y = 0; y < 4; y++) p.Rect(4, 1 + y, 5, 1, K('h'));           // 몸통
+            for (int y = 0; y < 5; y++) p.Rect(2 + y, 5 + y, 9 - 2 * y, 1, K('h')); // 화살촉
+            p.Rect(5, 2, 3, 2, K('n'));
+            p.Outline(K('0'));
+            return Cache["guide_arrow"] = p.ToSprite("guide_arrow");
+        }
+
+        /// <summary>상호작용 표시: 작은 흰 마름모(5×5) + 어두운 테두리. 길 안내(놋쇠)와 색으로 구분된다.</summary>
+        public static Sprite InteractDot()
+        {
+            if (Cache.TryGetValue("interact_dot", out var c) && c != null) return c;
+            var p = new Pix(7, 7);
+            p.Rect(3, 1, 1, 1, K('W')); p.Rect(2, 2, 3, 1, K('W')); p.Rect(1, 3, 5, 1, K('W')); p.Rect(2, 4, 3, 1, K('7')); p.Rect(3, 5, 1, 1, K('7'));
+            p.Outline(K('0'));
+            return Cache["interact_dot"] = p.ToSprite("interact_dot");
+        }
+
+        /// <summary>길 안내: 바닥에 찍는 점(6×3 마름모, 놋쇠).</summary>
+        public static Sprite GuideDot()
+        {
+            if (Cache.TryGetValue("guide_dot", out var c) && c != null) return c;
+            var p = new Pix(8, 5);
+            p.Rect(3, 1, 2, 1, K('h')); p.Rect(1, 2, 6, 1, K('h')); p.Rect(3, 3, 2, 1, K('h'));
+            p.Outline(K('0'));
+            return Cache["guide_dot"] = p.ToSprite("guide_dot");
+        }
+
+        const int FogExt = 72, FogFrontExt = 28;
+        /// <summary>안개 그림을 놓을 때 칸 중심에서 위로 올리는 값(그림 중심 → 마름모 중심).</summary>
+        public const int FogLift = (FogExt + 32) / 2 - 24;
+        static readonly int[] Bayer = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+        /// <summary>
+        /// 안개 기둥 한 칸(32×104): 아래 16px(바닥 블록 옆면) + 마름모 + 위로 72px. level 1~16 = 짙기(16이면 꽉 참).
+        /// 점묘 무늬는 4px 격자에 맞춰 있어 이웃 칸과 겹쳐도 어긋나지 않는다(칸은 가로 16·세로 8px씩 놓임).
+        /// mode 0 = 뒤쪽 변(기둥 전체가 같은 짙기), 1 = 앞쪽 변(위로 갈수록 옅어짐), 2 = 앞쪽 맨 끝 칸(1과 같되 마름모 아래 옆면은 꽉 채움).
+        /// </summary>
+        public static Sprite Fog(int level, int mode)
+        {
+            bool front = mode != 0;
+            string name = "fog_" + level + "_" + mode;
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            int hgt = FogExt + 32;
+            var p = new Pix(32, hgt);
+            var col = Palette.K('e');
+            for (int x = 0; x < 32; x++)
+            {
+                int dx = x < 16 ? 15 - x : x - 16;
+                for (int y = dx / 2; y <= hgt - 1 - dx / 2; y++)
+                {
+                    float k = level;
+                    int up = FogExt + 8 - y; // 마름모 중심보다 얼마나 위인가
+                    // 앞쪽 변: 옅은 칸일수록 기둥도 낮다(안쪽의 걸을 수 있는 땅을 덮지 않게)
+                    if (front && up > 0) k *= Mathf.Clamp01(1f - up / (FogFrontExt * (0.3f + 0.7f * level / 16f)));
+                    int yb = hgt - 1 - y;
+                    bool side = y > FogExt + 15 - dx / 2; // 마름모 아랫변보다 아래 = 바닥 블록 옆면 자리
+                    if ((mode == 2 && side) || Bayer[(x & 3) + ((yb & 3) << 2)] < k) p.Set(x, y, col);
                 }
             }
             return Cache[name] = p.ToSprite(name);

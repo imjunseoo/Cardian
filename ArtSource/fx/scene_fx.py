@@ -479,9 +479,9 @@ def scene_sequence(step=40):
 
 # ---------------------------------------------------------------- contact sheet
 ORDER = ["fx_slash", "fx_hit_spark", "fx_clash_spark", "fx_parry_flash", "fx_counter", "fx_enemy_hit",
-         "fx_chain", "fx_arcane", "fx_arcane_charge", "fx_arcane_wave", "fx_arcane_big", "fx_buff", "fx_guard", "fx_heal", "fx_dust", "fx_death",
-         "fx_key_hit", "fx_key_miss", "fx_card_place", "fx_slot_fire"]
-UI_FX = {"fx_key_hit", "fx_key_miss", "fx_card_place", "fx_slot_fire"}
+         "fx_chain", "fx_arcane", "fx_arcane_charge", "fx_arcane_wave", "fx_arcane_big", "fx_rune", "fx_buff", "fx_guard", "fx_heal", "fx_dust", "fx_death", "fx_death_quick", "fx_target", "fx_sling_stone", "fx_deflect", "fx_boss_bite", "fx_boss_wind", "fx_boss_chomp", "fx_boss_jam", "fx_field_dust",
+         "fx_key_hit", "fx_key_miss", "fx_card_place", "fx_slot_fire", "fx_card_get"]
+UI_FX = {"fx_key_hit", "fx_key_miss", "fx_card_place", "fx_slot_fire", "fx_card_get"}
 
 
 def contact_sheet(s=4):

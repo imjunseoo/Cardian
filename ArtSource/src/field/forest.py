@@ -93,6 +93,14 @@ PROPS = {
     "iso_bush": ("bush_9951", 23, "5", None, 16, TEAL),         # a lavender shadow disc under it -> cut
     "iso_rock": ("rock_9961", 99, "", None, 16, TEAL),
     "iso_log": ("log_9971", 12, "yzh", None, 24, {}),            # stood on a grass patch -> cut
+    # second batch (user 2026-11-25: more objects for a much bigger map)
+    "iso_fir": ("fir_9711", 52, "5u9v3", 56, 20, {}),           # a small soil square under the trunk -> cut
+    "iso_deadtree": ("deadtree_9721", 99, "", None, 19, TEAL),  # root moss lime -> teal
+    "iso_stump": ("stump_9731", 99, "", None, 16, TEAL),         # its moss ring stays (teal)
+    "iso_mushrooms": ("mushrooms_9741", 99, "", None, 16, TEAL),
+    "iso_fern": ("fern_9751", 23, "2v4u3", 28, 16, TEAL),      # soil diamond under it -> cut
+    "iso_ruin_arch": ("ruinarch_9761", 99, "", None, 28, {**TEAL, "o": "p"}),   # ~2 cells along gy, rubble kept
+    "iso_young_tree": ("youngtree_9771", 99, "", None, 16, {}),
 }
 
 
@@ -101,7 +109,32 @@ def props():
     for n, (src, y0, keys, last, fx, rec) in PROPS.items():
         img = strip(load(src), y0, keys, last)
         out[n] = anchor_bottom(recolor(img, rec) if rec else img, fx)
+    out["iso_flowerbush"] = flowerbush(out["iso_bush"])
+    # third batch (main 2026-11-25 asked for more scatter kinds: big rock, broken cart, ruin pieces)
+    from village import cut
+    out["iso_rock_big"] = anchor_bottom(recolor(load("rockbig_9781"), TEAL), 24)
+    # asked for a broken cart, the AI drew a lumber cart on a sand / grass patch -> kept as a log cart
+    cart = strip(strip(load("cartbroken_9791"), 22, "hzygp"), 0, "zy")
+    out["iso_cart_logs"] = anchor_bottom(cut(cart, [(8, 25), (24, 31), (42, 26)], 26), 24)
+    out["iso_ruin_pillar"] = anchor_bottom(recolor(load("ruinpillar_9801"), TEAL), 16)   # plinth kept
+    blocks = strip(load("ruinblocks_9811"), 20, "su8tyzo")
+    out["iso_ruin_blocks"] = anchor_bottom(cut(blocks, [(6, 21), (18, 25), (33, 20)], 17), 20)
     return out
+
+
+def flowerbush(bush):
+    """the bush with little pink / white blossoms on its lit upper half (hand-placed, 0 generations)"""
+    img = bush.copy()
+    h, w = img.shape
+    spots = [(7, 6, "8"), (13, 4, "7"), (18, 7, "8"), (10, 10, "7"), (16, 11, "8"), (21, 12, "7"),
+             (6, 13, "8"), (12, 15, "8")]
+    for x, y, petal in spots:
+        if 0 < x < w - 1 and 0 < y < h - 1 and img[y, x] >= 0 and KEYS[img[y, x]] in "pqrw":
+            for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+                if img[y + dy, x + dx] >= 0 and KEYS[img[y + dy, x + dx]] in "pqrw":
+                    put(img, x + dx, y + dy, petal)
+            put(img, x, y, "h" if petal == "7" else "9")
+    return img
 
 
 # ------------------------------------------------------------------ campfire (AI fire place + drawn flames)

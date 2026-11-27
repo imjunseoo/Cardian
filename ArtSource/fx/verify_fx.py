@@ -35,6 +35,20 @@ SPEC = {
     "fx_arcane_charge": (32, 32, {"play": (6, 60), "release": (2, 40)}),
     "fx_arcane_wave": (32, 32, {"fly": (3, 50)}),
     "fx_arcane_big": (48, 48, {"play": (7, 50)}),
+    # group battle + field (2026-11-25, FX_LOG 1-15 / 1-16)
+    "fx_death_quick": (32, 32, {"play": (5, 50)}),
+    "fx_target": (48, 16, {"play": (9, 40), "play_s": (9, 40), "play_l": (9, 40)}),
+    "fx_field_dust": (16, 8, {"step": (4, 80), "stop": (5, 60)}),
+    # chapter 2 (FX_LOG 1-17)
+    "fx_sling_stone": (24, 24, {"fly": (4, 50), "hit": (5, 40), "return": (4, 40)}),
+    "fx_boss_bite": (64, 48, {"play": (6, 40), "intro": (8, 70)}),
+    "fx_rune": (32, 32, {"play": (7, 60)}),
+    "fx_card_get": (160, 192, {"appear": (7, 50), "loop": (6, 100)}),
+    # deflect + Rust Fang set (drawn by the "dot initial production" session, FX_LOG 1-18b/1-18c)
+    "fx_deflect": (32, 32, {"play": (5, 40)}),
+    "fx_boss_wind": (32, 32, {"start": (6, 60), "loop": (4, 80)}),
+    "fx_boss_chomp": (48, 48, {"play": (6, 40)}),
+    "fx_boss_jam": (32, 32, {"play": (6, 60), "loop": (4, 120)}),
 }
 PAL = set(RGB)
 

@@ -5,6 +5,40 @@ namespace Cardian.Tests
 {
     public class BattleModelTests
     {
+        [Test]
+        public void MossGoblin_TargetsTheSlotThatHitItLast()
+        {
+            var m = new BattleModel(7, Enemies.MossGoblin, new[] { "slash", "slash", "slash", "slash", "slash", "slash", "guard", "guard", "guard", "guard", "guard", "guard" });
+            m.BeginTurn();
+            Assert.AreEqual(-1, m.LastAttackSlot);
+            int slash = m.Hand.IndexOf("slash");
+            Assert.IsTrue(m.Place(slash, 1));          // 2번 칸에서만 공격
+            m.Commit();
+            Assert.AreEqual(1, m.LastAttackSlot);
+            m.EnemyAttack();
+            m.EndTurn();
+            m.BeginTurn();
+            Assert.AreEqual(1, m.TargetSlot);          // 다음 턴: 맞았던 칸을 다시 노린다
+
+            // 공격하지 않은 턴 뒤에는 그대로(마지막으로 맞은 칸)
+            m.Commit(); m.EnemyAttack(); m.EndTurn(); m.BeginTurn();
+            Assert.AreEqual(1, m.TargetSlot);
+        }
+
+        [Test]
+        public void EnemyWithoutHabit_KeepsRandomTarget_AndForcedTargetWins()
+        {
+            var plain = new EnemyDef("dummy", "허수아비", 30, 1, 1);
+            var m = new BattleModel(7, plain) { ForcedTarget = 2 };
+            m.BeginTurn();
+            Assert.AreEqual(2, m.TargetSlot);
+            var g = new BattleModel(7, Enemies.MossGoblin) { ForcedTarget = 0 };
+            g.BeginTurn();
+            int idx = g.Hand.FindIndex(id => Cards.Get(id).Kind == CardKind.Attack);
+            g.Place(idx, 2); g.Commit(); g.EnemyAttack(); g.EndTurn(); g.BeginTurn();
+            Assert.AreEqual(0, g.TargetSlot);          // 강제 지정(디버그)이 버릇보다 먼저
+        }
+
         static BattleModel Model(int target = 0)
         {
             var m = new BattleModel(1) { ForcedTarget = target };

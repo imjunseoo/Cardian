@@ -32,24 +32,54 @@ namespace Cardian
             var src = _i._pool[_i._next];
             _i._next = (_i._next + 1) % _i._pool.Length;
             src.pitch = pitch;
-            src.PlayOneShot(clip, volume);
+            src.PlayOneShot(clip, volume * SfxScale);
         }
 
         /// <summary>name이 없으면 fallback을 대신 재생(새 효과음이 아직 안 왔을 때).</summary>
         public static void SfxOr(string name, string fallback, float volume = 1f, float pitch = 1f)
             => Sfx(GameAssets.Instance.Audio(name) != null ? name : fallback, volume, pitch);
 
-        public static void Music(string name, float volume = 0.45f) => Loop(_i?._music, name, volume);
-        public static void Ambience(string name, float volume = 0.35f) => Loop(_i?._amb, name, volume);
+        /// <summary>배경음. 다른 곡이 나오고 있으면 0.4초에 줄였다가 바꿔 0.6초에 키운다. name = null이면 끈다.</summary>
+        public static void Music(string name, float volume = 0.45f) { if (_i != null) { _i._musicVol = volume; _i.Switch(_i._music, name, volume * MusicScale, ref _i._musicCo); } }
+        public static void Ambience(string name, float volume = 0.35f) { if (_i != null) { _i._ambVol = volume; _i.Switch(_i._amb, name, volume * SfxScale, ref _i._ambCo); } }
 
-        static void Loop(AudioSource src, string name, float volume)
+        /// <summary>설정의 음량(0~1): 배경음, 효과음(환경음 포함). 지금 나오는 곡에도 바로 적용한다.</summary>
+        public static float MusicScale = 1f, SfxScale = 1f;
+        float _musicVol = 0.45f, _ambVol = 0.35f;
+
+        public static void SetScales(float music, float sfx)
         {
-            if (src == null) return;
-            var clip = GameAssets.Instance.Audio(name);
-            if (clip == null || src.clip == clip) return;
+            MusicScale = Mathf.Clamp01(music); SfxScale = Mathf.Clamp01(sfx);
+            if (_i == null) return;
+            if (_i._music.isPlaying) _i._music.volume = _i._musicVol * MusicScale;
+            if (_i._amb.isPlaying) _i._amb.volume = _i._ambVol * SfxScale;
+        }
+
+        Coroutine _musicCo, _ambCo;
+
+        void Switch(AudioSource src, string name, float volume, ref Coroutine co)
+        {
+            var clip = name != null ? GameAssets.Instance.Audio(name) : null;
+            if (name != null && clip == null) return;          // 파일이 없으면 지금 곡 그대로
+            if (src.clip == clip && (clip == null || src.isPlaying)) return;
+            if (co != null) StopCoroutine(co);
+            co = StartCoroutine(SwitchCo(src, clip, volume));
+        }
+
+        static System.Collections.IEnumerator SwitchCo(AudioSource src, AudioClip clip, float volume)
+        {
+            if (src.isPlaying && src.clip != null)
+            {
+                float from = src.volume;
+                for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime) { src.volume = Mathf.Lerp(from, 0f, t / 0.4f); yield return null; }
+            }
+            src.Stop();
             src.clip = clip;
-            src.volume = volume;
+            if (clip == null) yield break;
+            src.volume = 0f;
             src.Play();
+            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime) { src.volume = Mathf.Lerp(0f, volume, t / 0.6f); yield return null; }
+            src.volume = volume;
         }
     }
 }

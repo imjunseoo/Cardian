@@ -26,7 +26,10 @@ namespace Cardian
     {
         public RenderTexture Texture { get; private set; }
         public FighterView Hero { get; private set; }
-        public FighterView Enemy { get; private set; }
+        /// <summary>적 자리 3개(앞에서부터). 싸움마다 SetupFoes로 그림·자리를 정하고 안 쓰는 자리는 끈다.</summary>
+        public readonly FighterView[] Foes = new FighterView[3];
+        public FighterView Enemy => Foes[0];
+        static readonly int[][] FoeX = { new[] { Layout.EnemyX }, new[] { 158, 194 }, new[] { 142, 172, 202 } }; // UI_SPEC 12-1: 30px 이상 떨어져야 머리 위 표시가 안 겹친다
         Camera _cam;
         Transform _fxRoot;
         SpriteRenderer _dim, _flash;
@@ -64,7 +67,9 @@ namespace Cardian
 
             BuildBackground();
             Hero = FighterView.Create(transform, "Hero", GameAssets.Instance.Anim("heroine") ?? Placeholder.Heroine(), 10);
-            Enemy = FighterView.Create(transform, "Enemy", GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin(), 9);
+            for (int i = 0; i < Foes.Length; i++)
+                Foes[i] = FighterView.Create(transform, "Enemy" + (i + 1), GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin(), 9 - i);
+            Foes[1].gameObject.SetActive(false); Foes[2].gameObject.SetActive(false);
             _fxRoot = new GameObject("FX").transform;
             _fxRoot.SetParent(transform, false);
             _dim = Cover("Dim", 0, Palette.Ink);     // 배경(−100~−70)과 전투원(9·10) 사이: 배경만 어두워진다
@@ -204,6 +209,55 @@ namespace Cardian
             var c = go.AddComponent<ChainFx>();
             c.Begin(from, to, flyTime);
             return c;
+        }
+
+        /// <summary>이번 싸움의 적들을 자리에 세운다(그림·색·제자리). 전용 그림이 없으면 대신 쓸 그림 + 색으로 구분.</summary>
+        public void SetupFoes(IReadOnlyList<BattleFoe> foes)
+        {
+            var a = GameAssets.Instance;
+            int n = Mathf.Clamp(foes.Count, 1, Foes.Length);
+            for (int i = 0; i < Foes.Length; i++)
+            {
+                var v = Foes[i];
+                bool on = i < n;
+                v.gameObject.SetActive(on);
+                if (!on) continue;
+                var d = foes[i].Def;
+                var set = !string.IsNullOrEmpty(d.Art) ? a.Anim(d.Art) : null;
+                bool own = set != null;
+                set = set ?? (!string.IsNullOrEmpty(d.ArtAlt) ? a.Anim(d.ArtAlt) : null) ?? a.Anim("moss_goblin") ?? Placeholder.MossGoblin();
+                v.Anim.SetSet(set, "idle");
+                v.BaseTint = own ? Color.white : new Color(d.TintR, d.TintG, d.TintB, 1f);
+                v.Sr.color = v.BaseTint;
+                v.Sr.enabled = true;
+                v.OffsetX = v.OffsetY = 0;
+                v.Hold = false;
+                v.HomeX = FoeX[n - 1][i];
+            }
+        }
+
+        /// <summary>
+        /// 싸움 중 들어온 적(보스의 졸개 부르기): 그 칸 그림만 새로 세우고, 살아 있는 수에 맞춰 모두의 제자리(HomeX)를 다시 정한다.
+        /// 새 적은 화면 오른쪽 밖에서 시작(연출이 걸어 들어오게).
+        /// </summary>
+        public void AddFoe(int index, IReadOnlyList<BattleFoe> foes)
+        {
+            var a = GameAssets.Instance;
+            int n = Mathf.Clamp(foes.Count, 1, Foes.Length);
+            var v = Foes[index];
+            v.gameObject.SetActive(true);
+            var d = foes[index].Def;
+            var set = !string.IsNullOrEmpty(d.Art) ? a.Anim(d.Art) : null;
+            bool own = set != null;
+            set = set ?? (!string.IsNullOrEmpty(d.ArtAlt) ? a.Anim(d.ArtAlt) : null) ?? a.Anim("moss_goblin") ?? Placeholder.MossGoblin();
+            v.Anim.SetSet(set, "walk_in");
+            v.BaseTint = own ? Color.white : new Color(d.TintR, d.TintG, d.TintB, 1f);
+            v.Sr.color = v.BaseTint;
+            v.Sr.enabled = true;
+            v.OffsetX = v.OffsetY = 0;
+            v.Hold = false;
+            for (int i = 0; i < n; i++) Foes[i].HomeX = FoeX[n - 1][i];
+            v.SetX(Layout.WorldW + 24);
         }
 
         /// <summary>적 소멸 등: 전투원 숨기기/보이기.</summary>

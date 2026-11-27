@@ -57,3 +57,11 @@ Thumbs.db
 
 # Local-only reference images / experiments
 /ArtSource/compare/
+
+# Local agent tooling (holds auth headers)
+/.codex/
+/.agents/
+
+# Downloaded asset packs: keep the extracted files, not the original archives
+ArtSource/third_party/**/_archives/
+ArtSource/third_party/**/*.zip

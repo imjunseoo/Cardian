@@ -27,11 +27,34 @@ namespace Cardian
         bool _hintWanted, _modal;
         RectTransform _questPanel;
         Image _questIcon;
+        RectTransform _hudPanel;
+        bool _covered;
+        /// <summary>의뢰 줄을 눌렀다: 그 의뢰를 따라간다(Ch1.TrackMain · TrackTorben · TrackMina).</summary>
+        public Action<string> TrackRequested;
+        Image _trackMark;
+        readonly string[] _sideKey = new string[2];
+        readonly RectTransform[] _sidePanel = new RectTransform[2];
+        readonly bool[] _sideOn = new bool[2];
+
+        /// <summary>화면을 덮는 창(덱 인벤토리)이 떠 있는 동안 HUD·의뢰 줄을 숨긴다(UI 검수 #9 L1: 패널 바깥으로 비쳐 보임).</summary>
+        public void SetCovered(bool on)
+        {
+            if (_covered == on) return;
+            _covered = on;
+            _hudPanel.gameObject.SetActive(!on);
+            _questPanel.gameObject.SetActive(!on && _questWanted);
+            for (int i = 0; i < _sidePanel.Length; i++) _sidePanel[i].gameObject.SetActive(!on && _sideOn[i]);
+        }
+        bool _questWanted;
+        readonly TextMeshProUGUI[] _sideText = new TextMeshProUGUI[2];
         int _lastSilver = -1;
 
         // 배너
         readonly Queue<(string text, BannerKind kind)> _banners = new Queue<(string, BannerKind)>();
-        bool _bannerBusy;
+        bool _bannerBusy, _bannerHold;
+
+        /// <summary>창(가게·덱)이나 꾸미기가 떠 있는 동안 배너를 보류한다: 떠 있던 것은 바로 지우고, 기다리던 것은 닫힌 뒤에 띄운다(UI 검수 #11 N1).</summary>
+        public void SetBannerHold(bool on) => _bannerHold = on;
 
         // 의뢰서
         RectTransform _sheet, _paper, _stamp;
@@ -42,6 +65,130 @@ namespace Cardian
         TextMeshProUGUI _btnALabel, _btnBLabel;
         Action _onAccept;
         public bool SheetOpen => _sheet != null && _sheet.gameObject.activeSelf;
+        public bool CardOpen { get; private set; }
+
+        /// <summary>장 끝 카드: 화면이 0.8초에 어두워지고 두 줄이 차례로 뜬다. 좌클릭·Space(또는 auto초 뒤)에 0.6초로 걷힌다.</summary>
+        public void EndCard(string line1, string line2, float auto = 0f) => StartCoroutine(EndCardCo(line1, line2, auto));
+
+        IEnumerator EndCardCo(string line1, string line2, float auto)
+        {
+            CardOpen = true;
+            var rt = Ui.Rect("EndCard", _root).Place(0, 0, Layout.UiW, Layout.UiH);
+            rt.SetAsLastSibling();
+            var cg = rt.gameObject.AddComponent<CanvasGroup>();
+            Ui.Image(rt, "Black", Placeholder.White(), (Color)Palette.K('0'), raycast: true).rectTransform.Place(0, 0, Layout.UiW, Layout.UiH);
+            var a = T(rt, line1, Ui.Big, '7', 0, 244, Layout.UiW, 16, TextAlignmentOptions.Midline);
+            var b = T(rt, line2, Ui.Big, 'h', 0, 276, Layout.UiW, 16, TextAlignmentOptions.Midline);
+            b.alpha = 0f;
+            for (float t = 0f; t < 0.8f; t += Time.unscaledDeltaTime) { cg.alpha = t / 0.8f; yield return null; }
+            cg.alpha = 1f;
+            yield return new WaitForSecondsRealtime(1.2f);
+            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime) { b.alpha = t / 0.6f; yield return null; }
+            b.alpha = 1f;
+            float waited = 0f;
+            while (true)
+            {
+                waited += Time.unscaledDeltaTime;
+                var kb = UnityEngine.InputSystem.Keyboard.current; var ms = UnityEngine.InputSystem.Mouse.current;
+                if (waited > 0.5f && ((kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (ms != null && ms.leftButton.wasPressedThisFrame))) break;
+                if (auto > 0f && waited > 2.5f) break;
+                yield return null;
+            }
+            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime) { cg.alpha = 1f - t / 0.6f; yield return null; }
+            Destroy(rt.gameObject);
+            CardOpen = false;
+        }
+
+        /// <summary>모달 딤(11-0): 필드 위·HUD 아래. 가게 창처럼 HUD가 밝게 남아야 하는 창이 켜고 끈다.</summary>
+        public void SetDim(bool on) => _dim.gameObject.SetActive(on);
+
+        /// <summary>꿈 글의 알파 계단(UI_SPEC v2.2: Linear 섞임이라 낮은 값부터 — 0.1 → 0.4 → 1).</summary>
+        static readonly float[] DreamStep = { 0f, 0.1f, 0.4f, 1f };
+
+        static bool AdvancePressed()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current; var ms = UnityEngine.InputSystem.Mouse.current;
+            return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (ms != null && ms.leftButton.wasPressedThisFrame);
+        }
+
+        /// <summary>
+        /// 꿈 장면(UI_SPEC 12-6): 검은 바탕. 글은 가운데, 줄 간격 24, 한 화면 6줄까지(글 묶음 단위로 화면을 나눈다).
+        /// 한 줄씩 알파 0.33 → 0.66 → 1(200ms씩, 계단식), 다음 줄까지 1.2초. 서술은 연보라, 따옴표로 시작하는 목소리는 얼음빛.
+        /// 좌클릭·Space: 나오는 중이면 그 화면 줄을 모두 바로 보이고, 다 나왔으면 다음 화면. blocks = 글 묶음(대본 id 하나 = 1~3줄).
+        /// </summary>
+        public void Dream(List<string[]> blocks, float auto, Action done) => StartCoroutine(DreamCo(blocks, auto, done));
+
+        IEnumerator DreamCo(List<string[]> blocks, float auto, Action done)
+        {
+            CardOpen = true;
+            var rt = Ui.Rect("Dream", _root).Place(0, 0, Layout.UiW, Layout.UiH);
+            rt.SetAsLastSibling();
+            var cg = rt.gameObject.AddComponent<CanvasGroup>();
+            Ui.Image(rt, "Black", Placeholder.White(), (Color)Palette.K('0'), raycast: true).rectTransform.Place(0, 0, Layout.UiW, Layout.UiH);
+            var hint = T(rt, "클릭·Space", Ui.Tiny, '4', 400, 470, 160, 10, TextAlignmentOptions.Midline);
+            var nextSprite = A.Icon("next");
+            var next = Ui.Image(rt, "Next", nextSprite);
+            next.enabled = false;
+            hint.alpha = 0f;
+
+            // 화면 나누기: 글 묶음을 차례로 담다가 6줄을 넘으면 다음 화면
+            var screens = new List<List<string>>();
+            foreach (var b in blocks)
+            {
+                if (b == null || b.Length == 0) continue;
+                if (screens.Count == 0 || screens[screens.Count - 1].Count + b.Length > 6) screens.Add(new List<string>());
+                screens[screens.Count - 1].AddRange(b);
+            }
+            float gap = auto > 0f ? Mathf.Min(1.2f, auto) : 1.2f;
+            yield return new WaitForSecondsRealtime(0.6f);
+            foreach (var lines in screens)
+            {
+                int n = lines.Count, y0 = 270 - n * 12;
+                var texts = new TextMeshProUGUI[n];
+                for (int i = 0; i < n; i++)
+                {
+                    bool voice = lines[i].StartsWith("\"", StringComparison.Ordinal) || lines[i].StartsWith("“", StringComparison.Ordinal);
+                    texts[i] = T(rt, lines[i], Ui.Big, voice ? 'C' : '6', 160, y0 + 24 * i, 640, 16, TextAlignmentOptions.Midline);
+                    texts[i].alpha = 0f;
+                }
+                bool skip = false;
+                for (int i = 0; i < n && !skip; i++)
+                {
+                    for (int step = 1; step <= 3 && !skip; step++) // 알파 계단: 0.1 → 0.4 → 1
+                    {
+                        texts[i].alpha = DreamStep[step];
+                        for (float t = 0f; t < 0.2f; t += Time.unscaledDeltaTime) { if (AdvancePressed()) { skip = true; break; } yield return null; }
+                    }
+                    if (i < n - 1) for (float t = 0f; t < gap && !skip; t += Time.unscaledDeltaTime) { if (AdvancePressed()) skip = true; else yield return null; }
+                }
+                foreach (var t in texts) t.alpha = 1f;
+                yield return null; // 줄을 다 보이게 한 그 클릭이 바로 다음 화면으로 넘기지 않게
+                hint.alpha = 1f;
+                next.enabled = nextSprite != null;
+                float waited = 0f;
+                while (true)
+                {
+                    waited += Time.unscaledDeltaTime;
+                    if (next.enabled) Ui.PlaceSprite(next, 472, 484 + ((int)(Time.unscaledTime / 0.3f) % 2 == 0 ? 0 : 2), 16, 16);
+                    if (waited > 0.2f && AdvancePressed()) break;
+                    if (auto > 0f && waited > Mathf.Max(auto, 0.6f)) break;
+                    yield return null;
+                }
+                hint.alpha = 0f;
+                next.enabled = false;
+                for (int step = 2; step >= 0; step--) // 300ms에 지움(계단식)
+                {
+                    foreach (var t in texts) t.alpha = DreamStep[step];
+                    yield return new WaitForSecondsRealtime(0.1f);
+                }
+                foreach (var t in texts) Destroy(t.gameObject);
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime) { cg.alpha = 1f - t; yield return null; }
+            Destroy(rt.gameObject);
+            CardOpen = false;
+            done?.Invoke();
+        }
 
         public static FieldHud Create(RectTransform root)
         {
@@ -83,6 +230,7 @@ namespace Cardian
 
             // ── HUD(11-3): 패널 (6,6,176,56). 자식 좌표 = 화면 좌표 − (6,6)
             var hud = Ui.Panel(_root, "Hud", dark: true).rectTransform.Place(6, 6, 176, 56);
+            _hudPanel = hud;
             Ui.Panel(hud, "MiniFrame").rectTransform.Place(4, 4, 44, 44);
             // UI 검수 #8 K3·K4: 초상의 (60,46)부터 40×40만 보이게, 가장자리가 번지지 않게 스텐실 마스크, 깜빡임 없는 고정 프레임
             var clipImg = Ui.Image(hud, "MiniClip", Placeholder.White());
@@ -109,6 +257,21 @@ namespace Cardian
             _questIcon = Icon(_questPanel, "quest", 6, 4);
             _questText = T(_questPanel, "", Ui.Small, '7', 26, 6, 200, 12);
             _questPanel.gameObject.SetActive(false);
+            _questPanel.GetComponent<Image>().raycastTarget = true;
+            _questPanel.gameObject.AddComponent<UiClick>().Left = () => TrackRequested?.Invoke(Ch1.TrackMain);
+            var tm = A.Icon("pointer");
+            _trackMark = Ui.Image(_root, "TrackMark", tm);   // 따라가는 의뢰 줄 왼쪽의 손가락 표시
+            _trackMark.enabled = false;
+            for (int i = 0; i < _sidePanel.Length; i++) // 곁가지 의뢰 줄(본 의뢰 줄 아래)
+            {
+                int k = i;
+                _sidePanel[i] = Ui.Panel(_root, "SideLine" + i, dark: true, raycast: true).rectTransform;
+                _sidePanel[i].gameObject.AddComponent<UiClick>().Left = () => { if (_sideKey[k] != null) TrackRequested?.Invoke(_sideKey[k]); };
+                var si = Icon(_sidePanel[i], "side", 4, 2);
+                if (!si.enabled) { si.sprite = A.Icon("quest"); si.enabled = si.sprite != null; if (si.enabled) Ui.PlaceSprite(si, 4, 2, 16, 16); }
+                _sideText[i] = T(_sidePanel[i], "", Ui.Small, '6', 22, 4, 200, 12);
+                _sidePanel[i].gameObject.SetActive(false);
+            }
 
             _hint = T(_root, "우클릭: 이동 · 좌클릭: 말 걸기·조사 · Tab: 덱 · 휠: 확대", Ui.Tiny, '6', 8, 524, 600, 10);
             Ui.Outline4(_hint);
@@ -125,6 +288,23 @@ namespace Cardian
         }
 
         /// <summary>대화·의뢰서·덱 화면이 떠 있는 동안에는 조작 안내 줄을 숨긴다(UI 검수 #8 K5).</summary>
+        /// <summary>지금 보이는 지도(필드가 알려 줌). 진행 상태의 지도와 다를 수 있다(캡처용 지도 바꾸기 등).</summary>
+        public string ViewMap;
+
+        /// <summary>2장 목표 줄 기본 문구(대본 06 3절 표 — 데이터에 아직 없으면).</summary>
+        static string Ch2Fallback(string id) => id switch
+        {
+            "ch2_goal_guruk" => "광장의 구룩 만나기",
+            "ch2_goal_home" => "집에 가서 쉬기",
+            "ch2_goal_board" => "게시판 확인하기",
+            "ch2_goal_board_moa" => "모아에게 의뢰서 내밀기",
+            "ch2_goal_trace" => "나무꾼의 흔적 {n}/2",
+            "ch2_goal_colonnade" => "옛 회랑으로",
+            "ch2_goal_hut" => "벌목지 오두막으로",
+            "ch2_goal_report" => "길드에 보고하기",
+            _ => id,
+        };
+
         public void SetModal(bool on)
         {
             if (_modal == on) return;
@@ -146,12 +326,21 @@ namespace Cardian
             _blank.text = s.BlankCards > 0 ? $"{s.BlankCards}장" : "";
 
             var q = s.Quest;
-            bool show = q != null && q.Stage != QuestStage.Offered && q.Stage != QuestStage.Reported;
-            _questPanel.gameObject.SetActive(show);
+            bool ch2 = Ch2.Active(s);
+            bool toGuild = !ch2 && q != null && q.Stage == QuestStage.Offered && s.Has(Ch1.DreamSeen); // 첫 장면 뒤: "길드로 출근하기"
+            string goal2 = ch2 ? Ch2.GoalLine(s) : null;
+            bool show = ch2 ? goal2 != null : q != null && (toGuild || (q.Stage != QuestStage.Offered && q.Stage != QuestStage.Reported));
+            _questWanted = show;
+            _questPanel.gameObject.SetActive(show && !_covered);
             if (show)
             {
-                bool done = q.Stage == QuestStage.Done;
-                _questText.text = done ? "길드에 보고하기" : $"{q.Title} {q.Count}/{q.Goal}";
+                bool done = q != null && q.Stage == QuestStage.Done;
+                string goal = Ch1.GoalLine(s);
+                _questText.text = ch2 ? StoryDb.Text(goal2, Ch2Fallback(goal2), Ch2.Traces(s)).Replace("{n}", Ch2.Traces(s).ToString())
+                                : done ? StoryDb.Text("ch1_goal_report", "길드에 보고하기")
+                                : toGuild ? StoryDb.Text("ch1_goal_guild", "길드로 출근하기")
+                                : goal != null ? $"{StoryDb.Text(goal, Ch1.GoalFallback[Mathf.Clamp(q.Count, 0, 2)])} {q.Count}/{q.Goal}"
+                                : $"{q.Title} {q.Count}/{q.Goal}";
                 _questText.color = Palette.K(done ? 'w' : '7');
                 int tw = Mathf.CeilToInt(_questText.GetPreferredValues(_questText.text).x);
                 int w = 26 + tw + 10;
@@ -159,7 +348,34 @@ namespace Cardian
                 _questPanel.Place(954 - w, 6, w, 24);
                 _questText.rectTransform.Place(26, 6, tw + 2, 12);
             }
-            _hintWanted = q != null && q.Stage == QuestStage.Offered; // 첫 의뢰 수락 전까지만
+            var side = Ch2.Active(s) ? Ch2.SideLines(s) : Ch1.SideLines(s);
+            int sy = show ? 32 : 6;
+            for (int i = 0; i < _sidePanel.Length; i++)
+            {
+                bool on = i < side.Count;
+                _sideOn[i] = on;
+                _sideKey[i] = on ? (side[i].Key.StartsWith("sq_torben", StringComparison.Ordinal) ? Ch1.TrackTorben : Ch1.TrackMina) : null;
+                _sidePanel[i].gameObject.SetActive(on && !_covered);
+                if (!on) continue;
+                string text = StoryDb.Text(side[i].Key, "", side[i].Value);
+                _sideText[i].text = text;
+                _sideText[i].color = Palette.K(side[i].Key.EndsWith("_return", StringComparison.Ordinal) ? 'w' : '6');
+                int sw = 22 + Mathf.CeilToInt(_sideText[i].GetPreferredValues(text).x) + 8; // 12-5: W = 22 + 글자 폭 + 8
+                if (sw % 2 == 1) sw++;
+                _sidePanel[i].Place(954 - sw, sy, sw, 20);
+                _sideText[i].rectTransform.Place(22, 4, sw - 28, 12);
+                sy += 22;
+            }
+            // 따라가는 의뢰 줄 왼쪽에 손가락 표시(길 안내를 껐으면 숨김)
+            string tracked = !GameSettings.Guide ? null : Ch1.Tracked(s);
+            RectTransform trackedRt = tracked == Ch1.TrackMain && show ? _questPanel : null;
+            for (int i = 0; i < _sidePanel.Length; i++) if (_sideOn[i] && _sideKey[i] == tracked) trackedRt = _sidePanel[i];
+            _trackMark.enabled = trackedRt != null && _trackMark.sprite != null && !_covered;
+            if (_trackMark.enabled) Ui.PlaceSprite(_trackMark, Mathf.RoundToInt(trackedRt.anchoredPosition.x) - 16, Mathf.RoundToInt(-trackedRt.anchoredPosition.y) + (trackedRt == _questPanel ? 4 : 2), 16, 16);
+            bool home = (ViewMap ?? s.Map) == "riet_home"; // 집 문구는 리에트의 집 안에서만(검수 #14 R2)
+            _hint.text = home ? "우클릭: 이동 · 좌클릭: 조사(침대 = 쉬기) · F: 집 꾸미기 · Tab: 덱 · I: 가방 · C: 장비 · G: 길 안내 · Esc: 메뉴 · 휠: 확대"
+                              : "우클릭: 이동 · 좌클릭: 말 걸기·조사 · Tab: 덱 · I: 가방 · C: 장비 · G: 길 안내 · Esc: 메뉴 · 휠: 확대";
+            _hintWanted = home || (q != null && q.Stage == QuestStage.Offered); // 집 안에서는 늘, 밖에서는 첫 의뢰 수락 전까지만
             _hint.gameObject.SetActive(_hintWanted && !_modal);
         }
 
@@ -174,17 +390,32 @@ namespace Cardian
 
         void OnEnable() { _bannerBusy = false; if (_banners.Count > 0) StartCoroutine(BannerCo()); }
 
+        /// <summary>
+        /// 필드가 꺼질 때(전투로 넘어감 등) 떠 있던 배너를 지운다. 코루틴은 꺼지는 순간 멈추므로, 지우지 않으면
+        /// 그 배너가 화면에 영영 남고 다음 배너가 그 위에 겹친다(사용자 보고: "한번 나왔다가 다신 안 사라짐").
+        /// </summary>
+        void OnDisable()
+        {
+            if (_bannerObj != null) Destroy(_bannerObj);
+            _bannerObj = null;
+            _bannerBusy = false;
+        }
+
+        GameObject _bannerObj;
+
         IEnumerator BannerCo()
         {
             _bannerBusy = true;
             while (_banners.Count > 0)
             {
+                while (_bannerHold) yield return null;
                 var (text, kind) = _banners.Dequeue();
                 string icon = kind == BannerKind.Accept || kind == BannerKind.Progress || kind == BannerKind.Done ? "quest"
                             : kind == BannerKind.Item ? "blank" : kind == BannerKind.Reward ? "coin" : null;
                 char color = kind == BannerKind.Accept ? 'h' : kind == BannerKind.Item ? 'C' : kind == BannerKind.Done ? 'w' : kind == BannerKind.Reward ? 'n' : '7';
                 var img = Sliced(_root, "Banner", kind == BannerKind.Area ? "ui_dialog" : "ui_panel_dark");
                 var rt = img.rectTransform;
+                _bannerObj = rt.gameObject;
                 var cg = rt.gameObject.AddComponent<CanvasGroup>();
                 cg.blocksRaycasts = false;
                 var sp = icon != null ? A.Icon(icon) : null;
@@ -196,7 +427,7 @@ namespace Cardian
                 if (sp != null) Ui.PlaceSprite(Ui.Image(rt, "Icon", sp), 10, 6, 16, 16);
                 t.rectTransform.Place(sp != null ? 30 : 12, 7, tw + 2, 14);
                 // y 24 → 40 (4px 단위, 120ms) + 알파
-                for (float e = 0f; e < 0.12f; e += Time.unscaledDeltaTime)
+                for (float e = 0f; e < 0.12f && !_bannerHold; e += Time.unscaledDeltaTime)
                 {
                     float k = e / 0.12f;
                     rt.Place(x, 24 + Mathf.Floor(k * 4f) * 4f, w, 28);
@@ -205,9 +436,10 @@ namespace Cardian
                 }
                 rt.Place(x, 40, w, 28);
                 cg.alpha = 1f;
-                yield return new WaitForSecondsRealtime(2.2f);
-                for (float e = 0f; e < 0.3f; e += Time.unscaledDeltaTime) { cg.alpha = 1f - e / 0.3f; yield return null; }
-                Destroy(rt.gameObject);
+                for (float e = 0f; e < 2.2f && !_bannerHold; e += Time.unscaledDeltaTime) yield return null;
+                for (float e = 0f; e < 0.3f && !_bannerHold; e += Time.unscaledDeltaTime) { cg.alpha = 1f - e / 0.3f; yield return null; }
+                Destroy(rt.gameObject); // 보류가 걸리면 떠 있던 배너는 바로 지운다
+                _bannerObj = null;
             }
             _bannerBusy = false;
         }

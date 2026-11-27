@@ -46,6 +46,7 @@ namespace Cardian
             _shadow.alignment = _src.alignment;
             _shadow.textWrappingMode = _src.textWrappingMode;
             _shadow.overflowMode = _src.overflowMode;
+            if (_shadow.margin != _src.margin) _shadow.margin = _src.margin; // TextSnap의 세로 보정(K2)을 그림자도 같이
             _shadow.richText = true;
             if (force || _lastText != _src.text)
             {

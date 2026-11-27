@@ -1,0 +1,8 @@
+; riet_home — Tools/build_maps.py가 만든 파일(직접 고치지 말고 스크립트를 고칠 것). 줄 = gy, 글자 = gx.
+ffffffff 
+fSffffff 
+ffffffff 
+fffffffff
+ffffffff 
+ffffffff 
+ffffffff 

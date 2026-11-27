@@ -25,9 +25,22 @@ namespace Cardian
         /// <summary>자동 검증용: 경합 중 매 프레임 키 입력을 대신 넣는다(null이면 키보드).</summary>
         public static Func<Clash, char?> ClashInputOverride;
         public static Action<Phase> OnPhase;
+        /// <summary>튜토리얼 안내(없으면 null): (전투, 시점 plan·enemy·clash) → 띄울 글 쪽들(쪽마다 1~3줄). 클릭으로 넘길 때까지 전투가 멈춘다.</summary>
+        public static Func<BattleModel, string, System.Collections.Generic.List<BattleUi.TipPage>> TipSource;
+
+        IEnumerator Tips(string moment)
+        {
+            var pages = TipSource?.Invoke(_m, moment);
+            if (pages == null || pages.Count == 0) yield break;
+            yield return _ui.TipCo(pages);
+            yield return null; // 안내를 넘긴 Space가 같은 프레임에 [전투 개시]로 먹지 않게
+        }
 
         FighterView Hero => _w.Hero;
-        FighterView Enemy => _w.Enemy;
+        /// <summary>지금 상대하는 적의 그림: 내 공격 때는 지목한 적, 적 차례에는 공격하는 적.</summary>
+        FighterView Enemy => _cur != null ? _cur : _w.Foes[0];
+        FighterView _cur;
+        FighterView View(int foe) => _w.Foes[Mathf.Clamp(foe, 0, _w.Foes.Length - 1)];
         Vector2 H(float dx, float dy) => Hero.Feet + new Vector2(dx, dy);
         Vector2 E(float dx, float dy) => Enemy.Feet + new Vector2(dx, dy);
         Vector2 M(float dx, float dy) => (Hero.Feet + Enemy.Feet) / 2f + new Vector2(dx, dy);
@@ -39,14 +52,18 @@ namespace Cardian
             _freezing = false;
             Time.timeScale = 1f;
             _m = m; _w = w; _ui = ui;
+            WorldTime.Scale = 1f;
+            ClearBossFx();
+            _sayDeflect = false;
             _ui.CommitRequested -= OnCommit;
             _ui.CommitRequested += OnCommit;
             _ui.Bind(m);
-            Hero.OffsetX = Enemy.OffsetX = 0;
-            Hero.OffsetY = Enemy.OffsetY = 0;
-            Hero.Hold = Enemy.Hold = false;
+            _ui.Bag.Use = UseBagItem;
+            Hero.OffsetX = Hero.OffsetY = 0;
+            Hero.Hold = false;
             _w.ResetCovers();
-            _w.SetVisible(Enemy, true);
+            _w.SetupFoes(m.Foes);
+            _cur = View(m.Focus);
             StartCoroutine(Battle());
         }
 
@@ -61,11 +78,38 @@ namespace Cardian
 
         void OnCommit() { if (_m != null && _m.Phase == Phase.Plan) _commit = true; }
 
+        /// <summary>전투 가방(16-4): 카드 칸을 안 쓰고 한 턴에 하나. 회복 = 리에트 머리 숫자, 덩굴 감은 돌 = 그 적이 맞음.</summary>
+        void UseBagItem(ConsumableDef d, int foe)
+        {
+            var s = GameRoot.Instance != null ? GameRoot.Instance.State : null;
+            if (_m == null || s == null || _m.ItemBlock(d) != null || s.ItemCount(d.Id) <= 0) return;
+            bool alive = foe >= 0 && _m.Foes[foe].Alive;
+            int v = _m.UseItem(d, foe);
+            if (v < 0) return;
+            s.SpendInBattle(d.Id);
+            if (d.Use == UseEffect.Heal)
+            {
+                AudioManager.SfxOr("sfx_heal", "sfx_ui_click", 0.8f);
+                _ui.Float(Hero.Feet, "+" + v, FloatKind.Heal);
+            }
+            else if (d.Use == UseEffect.Throw)
+            {
+                var view = View(foe);
+                AudioManager.SfxOr("sfx_stone_hit", "sfx_hit_enemy", 0.8f);
+                view.Play("hurt", next: _m.Foes[foe].Alive ? "stance" : null);
+                view.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
+                _ui.Float(view.Feet, v.ToString(), FloatKind.EnemyDamage);
+                if (alive && !_m.Foes[foe].Alive && !_m.IsOver) StartCoroutine(FoeDown(view));
+                if (_m.IsOver) _cur = view;
+            }
+            GameRoot.Instance.Save();
+        }
+
         public void RequestCommit() => OnCommit();
 
         void Update()
         {
-            if (_m != null && _m.Phase == Phase.Plan && _ui.PlanEnabled && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+            if (_m != null && _m.Phase == Phase.Plan && _ui.PlanEnabled && !_ui.TipOpen && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
                 _commit = true;
         }
 
@@ -104,22 +148,21 @@ namespace Cardian
         IEnumerator Battle()
         {
             Hero.HomeX = Layout.HeroX;
-            Enemy.HomeX = Layout.EnemyX;
+            int foes = _m.Foes.Count;
 
             // 1-1 Encounter
             Signal(Phase.Encounter);
             AudioManager.Music("bgm_forest_battle");
             AudioManager.Ambience("amb_forest");
             _ui.SetPlanEnabled(false);
-            Hero.SetX(-24); Enemy.SetX(Layout.WorldW + 24);
-            Hero.Loop("walk_in"); Enemy.Loop("walk_in");
-            _ui.Banner($"시작의 숲 — {_m.Enemy.Name} 출현!", 'h', 1.2f);
-            StartCoroutine(Enemy.MoveTo(Enemy.HomeX, 1.1f));
+            Hero.SetX(-24);
+            Hero.Loop("walk_in");
+            for (int i = 0; i < foes; i++) { var v = View(i); v.SetX(Layout.WorldW + 24 + 26 * i); v.Loop("walk_in"); StartCoroutine(v.MoveTo(v.HomeX, 1.1f)); }
+            _ui.Banner(foes > 1 ? $"시작의 숲 — 이끼 고블린 {foes}마리 출현!" : $"시작의 숲 — {BattleUi.EnemyName(_m.Enemy)} 출현!", 'h', 1.2f);
             yield return Hero.MoveTo(Hero.HomeX, 1.1f);
             Dust(H(-6, 4), false);
-            Dust(E(6, 4), true);
+            for (int i = 0; i < foes; i++) { var v = View(i); Dust(v.Feet + new Vector2(6, 4), true); v.Play("ready", next: "stance"); }
             Hero.Play("ready", next: "stance");
-            Enemy.Play("ready", next: "stance");
             yield return Ms(Mathf.Max(Hero.Length("ready") * 1000f, 350f));
 
             while (!_m.IsOver)
@@ -127,16 +170,21 @@ namespace Cardian
                 // 1-2 Plan
                 _m.BeginTurn();
                 _ui.BeginDeal(); // 같은 프레임: 새 카드를 숨기고 덱 숫자를 뽑기 전으로
-                Hero.Loop("stance"); Enemy.Loop("stance");
+                Hero.Loop("stance");
+                for (int i = 0; i < foes; i++) if (_m.Foes[i].Alive) View(i).Loop("stance");
+                _cur = View(_m.Focus);
                 _ui.Portrait("neutral");
                 _ui.Banner($"턴 {_m.Turn} · 카드 배치", '7');
                 yield return _ui.DealCo(); // 덱 → 손패 한 장씩
                 _ui.RebuildCards();
+                yield return FoeArrivals(); // 2장: 보스 울음 · 졸개 등장
+                yield return Tips("plan");
                 _commit = false;
                 _ui.SetPlanEnabled(true);
                 Signal(Phase.Plan);
                 OnPlanStarted?.Invoke(_m, _ui);
-                while (!_commit) yield return null;
+                while (!_commit && !_m.IsOver) yield return null;
+                if (_m.IsOver) break; // 덩굴 감은 돌로 마지막 적을 쓰러뜨림
                 _ui.SetPlanEnabled(false);
                 _ui.HideBanner();
                 AudioManager.Sfx("sfx_commit");
@@ -174,6 +222,8 @@ namespace Cardian
         IEnumerator PlayAction(SlotAction a)
         {
             _ui.FireSlot(a.Slot);
+            _cur = View(_m.Focus); // 앞 칸에서 지목한 적이 쓰러졌으면 다음 적으로 넘어가 있다
+            _m.HitSlot = a.Slot;
             yield return Ms(120);
             string id = a.Card.Id;
 
@@ -294,9 +344,9 @@ namespace Cardian
             yield return HitEnemy(a.DamagePerHit, 50, 1, 80);
             yield return Ms(60);
             if (chain != null) Destroy(chain.gameObject);
-            if (a.Hits > 1 && !_m.IsOver)
+            if (a.Hits > 1 && !_m.IsOver && _hitFoeAlive)
             {
-                // 두 번째 찌르기: 4 → 5프레임을 한 번 더
+                // 두 번째 찌르기: 4 → 5프레임을 한 번 더(처음 겨눈 적이 쓰러졌으면 남은 타는 사라진다)
                 Hero.ShowFrame(tag, 4, hold: false);
                 yield return Ms(60);
                 _w.Fx("fx_hit_spark", E(-1, 15), 61, "play", false, Palette.Gold, 12);
@@ -382,27 +432,333 @@ namespace Cardian
         /// <summary>적에게 한 타: 큰 피해(≥12) +20ms·흔들림+1, 마무리 일격 200ms·4/300. 숫자는 히트스톱 끝에.</summary>
         IEnumerator HitEnemy(int dmg, int stopMs, int shakeA, int shakeMs)
         {
+            var foe = _m.Cur;
+            var view = Enemy;
             _m.HitEnemy(dmg);
+            _hitFoeAlive = foe.Alive;
             AudioManager.Sfx("sfx_hit_enemy", 0.9f);
             if (dmg >= 12) { stopMs += 20; shakeA += 1; }
             if (_m.IsOver) { stopMs = Mathf.Max(stopMs, 200); shakeA = Mathf.Max(shakeA, 4); shakeMs = Mathf.Max(shakeMs, 300); }
-            Enemy.Play("hurt", next: _m.IsOver ? null : "stance");
-            Enemy.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
+            else if (!foe.Alive) { stopMs = Mathf.Max(stopMs, 140); shakeA = Mathf.Max(shakeA, 3); }
+            view.Play("hurt", next: foe.Alive ? "stance" : null);
+            view.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
             _ui.Shake(shakeA, shakeMs, +1);
             yield return StopWait(stopMs);
-            _ui.Float(Enemy.Feet, dmg.ToString(), FloatKind.EnemyDamage);
+            _ui.Float(view.Feet, dmg.ToString(), FloatKind.EnemyDamage);
+            if (!foe.Alive && !_m.IsOver) StartCoroutine(FoeDown(view));
+        }
+
+        bool _hitFoeAlive = true;
+
+        /// <summary>여러 마리 가운데 한 마리가 쓰러짐(마지막 한 마리는 Victory가 맡는다).</summary>
+        IEnumerator FoeDown(FighterView v)
+        {
+            v.Play("death");
+            AudioManager.SfxOr("sfx_foe_down", "sfx_ui_click", 0.8f); // 마지막이 아닌 적이 쓰러질 때(SOUND_LOG)
+            yield return Ms(630);
+            _w.Fx("fx_death", v.Feet + new Vector2(0, 12), 70, "play", false, Palette.Moss, 32);
+            yield return Ms(60);
+            _w.SetVisible(v, false);
         }
 
         // ───────────────────────── 1-5 ~ 1-11 적 공격 · 패링 경합 · 반격 ─────────────────────────
 
+        /// <summary>살아 있는 적이 앞에서부터 한 번씩 공격한다.</summary>
         IEnumerator EnemyTurn()
         {
             Signal(Phase.EnemyAttack);
-            _ui.Banner("적의 공격", 'm', 0.5f);
-            Dust(E(6, 4), true);
-            yield return Enemy.MoveTo(Hero.X + 28, 0.15f);
+            yield return Tips("enemy");
+            while (!_m.IsOver && _m.NextAttacker >= 0)
+            {
+                _cur = View(_m.NextAttacker);
+                if (_m.Foes[_m.NextAttacker].Def.Ranged) yield return RangedTurn();
+                else yield return EnemyTurnOne();
+                if (!_m.IsOver && _m.NextAttacker >= 0) yield return Ms(180);
+            }
+            if (!_m.IsOver) yield return FoeStillMoves(); // 감기 · 톱니 걸림 · 가만히
+        }
+
+        // ───────────────────────── 2장: 보스 행동 · 졸개 · 돌 튕겨내기 (FX_LOG 1-18b·1-18c, UI_SPEC 15-3) ─────────────────────────
+
+        GameObject _windFx, _jamFx;
+        bool _sayDeflect;
+
+        static string Tx(string id, string fallback) => StoryDb.Text(id, fallback);
+
+        /// <summary>보스 턱 톱니 자리 J(태그마다 다름, FX_LOG 1-18c 실측).</summary>
+        Vector2 Jaw(FighterView v, string tag) => v.Feet + (tag == "wind" ? new Vector2(-16, 31) : tag == "jammed" ? new Vector2(-12, 29) : tag == "call" ? new Vector2(-8, 36) : new Vector2(-16, 36));
+
+        void ClearBossFx()
+        {
+            if (_windFx != null) Destroy(_windFx);
+            if (_jamFx != null) Destroy(_jamFx);
+            _windFx = _jamFx = null;
+        }
+
+        /// <summary>Plan 시작: 체력 반 보스의 울음 → 투석 둘이 걸어 들어옴(06 15절 안 B).</summary>
+        IEnumerator FoeArrivals()
+        {
+            if (_jamFx != null) { Destroy(_jamFx); _jamFx = null; }
+            for (int i = 0; i < _m.Foes.Count; i++)
+            {
+                var f = _m.Foes[i];
+                if (!f.Alive || f.Move != FoeMove.Howl) continue;
+                var v = View(i);
+                _ui.Banner(Tx("ch2_boss_call", "녹슨 이빨이 톱니를 갈며 운다!"), 'm', 1.0f);
+                v.Play("call", next: "stance");
+                _w.Fx("fx_boss_bite", Jaw(v, "call"), 70, "intro", false, Palette.Gold, 48);
+                AudioManager.SfxOr("sfx_boss_call", "sfx_enemy_attack", 0.9f);
+                _ui.Shake(3, 250);
+                yield return Ms(900);
+            }
+            if (_m.Joined.Count == 0) yield break;
+            int n = _m.Foes.Count;
+            foreach (int j in _m.Joined) _w.AddFoe(j, _m.Foes);
+            for (int i = 0; i < n; i++)
+            {
+                var v = View(i);
+                if (_m.Joined.Contains(i)) { v.Loop("walk_in"); StartCoroutine(v.MoveTo(v.HomeX, 1.1f)); }
+                else if (_m.Foes[i].Alive) StartCoroutine(v.MoveTo(v.HomeX, 0.4f));
+            }
+            _ui.Banner(Tx("ch2_boss_call_join", "투석 고블린이 달려왔다!"), 'h', 1.0f);
+            yield return Ms(1150);
+            foreach (int j in _m.Joined) { var v = View(j); Dust(v.Feet + new Vector2(6, 4), true); v.Play("ready", next: "stance"); }
+            _ui.SyncFoes();
+            yield return Ms(300);
+        }
+
+        /// <summary>적 차례 끝: 치지 않는 적의 행동(감기 예고 · 톱니 걸림).</summary>
+        IEnumerator FoeStillMoves()
+        {
+            for (int i = 0; i < _m.Foes.Count; i++)
+            {
+                var f = _m.Foes[i];
+                if (!f.Alive) continue;
+                var v = View(i);
+                if (f.Move == FoeMove.Wind)
+                {
+                    _ui.Banner(Tx("ch2_boss_wind", "녹슨 이빨이 턱 톱니를 감는다!"), 'm', 1.0f);
+                    v.Loop("wind");
+                    if (_windFx != null) Destroy(_windFx);
+                    _windFx = _w.FxObject("fx_boss_wind", Jaw(v, "wind"), 69, "loop", loop: true, phColor: Palette.Gold, phSize: 24);
+                    _w.Fx("fx_boss_wind", Jaw(v, "wind"), 70, "start", false, Palette.Gold, 24);
+                    AudioManager.SfxOr("sfx_boss_wind", "sfx_card_place", 0.8f);
+                    _ui.Shake(1, 200);
+                    yield return Ms(900);
+                }
+                else if (f.Move == FoeMove.Jammed)
+                {
+                    _ui.Banner(Tx("ch2_boss_jam_turn", "톱니가 걸려 움직이지 못한다!"), 'B', 0.9f);
+                    v.Loop("jammed");
+                    if (_jamFx != null) Destroy(_jamFx);
+                    _jamFx = _w.FxObject("fx_boss_jam", Jaw(v, "jammed"), 70, "loop", loop: true, phColor: Palette.Gold, phSize: 24);
+                    yield return Ms(800);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 투석 고블린의 차례(FX_LOG 1-18·1-18b): 제자리에서 던짐. 노린 칸에 패링이 있으면 같은 칸으로 날아오는 돌을 묶어 튕겨내기 경합 한 번 —
+        /// 돌이 비행 60%에 오면 월드만 느려지고(0.05) 경합이 열린다. 돌마다 성공하면 던진 놈에게 되돌아가고, 실패한 돌만 맞는다.
+        /// </summary>
+        IEnumerator RangedTurn()
+        {
+            _ui.Banner(Tx("ch2_battle_banner_sling", "돌이 날아온다!"), 'm', 0.5f);
             var r = _m.EnemyAttack();
-            Enemy.Play("attack");
+            int n = r.Stones.Count > 0 ? r.Stones.Count : 1;
+            var thrower = new int[n];
+            for (int k = 0; k < n; k++) thrower[k] = r.Stones.Count > 0 ? r.Stones[k].Foe : r.Foe;
+            foreach (int t in thrower) View(t).Play("attack", next: "stance");
+            AudioManager.SfxOr("sfx_sling_throw", "sfx_enemy_attack", 0.8f);
+            yield return Ms(280);
+            _ui.RevealTarget(r.Slot, true);
+
+            var stones = new GameObject[n];
+            var from = new Vector2[n]; var to = new Vector2[n]; var dur = new float[n]; var u = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                from[k] = View(thrower[k]).Feet + new Vector2(-25, 13);
+                to[k] = !r.Parried ? H(2, 14) : k == 0 ? H(16, 15) : H(17, 9);
+                dur[k] = 0.3f + 0.12f * k;
+                stones[k] = _w.FxObject("fx_sling_stone", from[k], 72, "fly", loop: true, phColor: Palette.Stone, phSize: 8);
+            }
+            void Place(int k)
+            {
+                if (stones[k] == null) return;
+                float t = Mathf.Clamp01(u[k]);
+                float top = Mathf.Max(from[k].y, to[k].y) + 16f;
+                // 포물선: x 등속, 최고점 = 두 끝 중 높은 쪽 +16
+                float y = Mathf.Lerp(from[k].y, to[k].y, t) + (top - Mathf.Max(from[k].y, to[k].y)) * 4f * t * (1f - t) + Mathf.Abs(from[k].y - to[k].y) * 0f;
+                WorldView.MoveFx(stones[k], new Vector2(Mathf.Round(Mathf.Lerp(from[k].x, to[k].x, t)), Mathf.Round(y)));
+            }
+
+            if (!r.Parried)
+            {
+                while (u[0] < 1f) { u[0] += WorldTime.Dt / dur[0]; Place(0); yield return null; }
+                Destroy(stones[0]);
+                _w.Fx("fx_sling_stone", r.Blocked > 0 ? H(14, 15) : H(2, 14), 72, "hit", false, Palette.Stone, 12);
+                yield return HeroHurt(r);
+                yield return Ms(200);
+                _ui.RevealTarget(r.Slot, false);
+                yield break;
+            }
+
+            // ── 튕겨내기 경합 ──
+            Signal(Phase.ParryClash);
+            var cap = new float[n];
+            for (int k = 0; k < n; k++) cap[k] = k == 0 ? 0.95f : 0.55f;
+            while (u[0] < 0.6f)
+            {
+                for (int k = 0; k < n; k++) { u[k] = Mathf.Min(cap[k], u[k] + WorldTime.Dt / dur[k]); Place(k); }
+                yield return null;
+            }
+            string deflect = n > 1 ? "deflect_2" : "deflect";
+            StartCoroutine(SlowTo(0.05f, 0.15f));
+            _w.Dim(0.3f, 0.15f);
+            _ui.SlowBands(true);
+            AudioManager.SfxOr("sfx_slow_in", "sfx_parry", 0.6f);
+            Hero.ShowFrame(deflect, 2, hold: true);
+            _ui.Portrait("focus");
+
+            var c = _m.Clash;
+            _ui._clashGroupEnd = j => { int g = c.GroupOf(j); return g + 1 < c.GroupCount ? c.GroupStart[g + 1] : c.Keys.Length; };
+            yield return Tips("clash");
+            _ui.ShowClash(c, thrower);
+            float wait = 0.12f + 0.03f * c.Keys.Length;
+            for (float t = 0f; t < wait; t += Time.unscaledDeltaTime)
+            {
+                for (int k = 0; k < n; k++) { u[k] = Mathf.Min(cap[k], u[k] + WorldTime.Dt / dur[k]); Place(k); }
+                yield return null;
+            }
+            while (c.State == ClashState.Running)
+            {
+                char? key = ClashInputOverride != null ? ClashInputOverride(c) : ReadWasd();
+                if (key.HasValue)
+                {
+                    int idx = c.Index;
+                    bool ok = c.Press(key.Value);
+                    _ui.ClashKeyResult(idx, ok);
+                    if (ok) { AudioManager.Sfx("sfx_clash_key_" + Mathf.Clamp(idx % Stats.StoneKeys + 1, 1, 6)); _w.Fx("fx_clash_spark", H(14, 16), 70, "play", false, Palette.Gold, 12); }
+                    else AudioManager.SfxOr("sfx_key_miss", "sfx_clash_fail", 0.6f);
+                }
+                int before = c.Index;
+                c.Tick(Time.unscaledDeltaTime); // 경합 타이머는 실제 시간
+                if (c.State != ClashState.Running && !key.HasValue && before < c.Keys.Length) _ui.ClashTimeout(before);
+                for (int k = 0; k < n; k++) { u[k] = Mathf.Min(cap[k], u[k] + WorldTime.Dt / dur[k]); Place(k); }
+                _ui.UpdateClash(c);
+                yield return null;
+            }
+            _ui.UpdateClash(c);
+            _m.FinishClash();
+            StartCoroutine(SlowTo(1f, 0.08f));
+            _w.Dim(0f, 0.15f);
+            _ui.SlowBands(false);
+            _ui.HideClashAfter(0.5f);
+
+            int okN = 0;
+            for (int k = 0; k < n; k++)
+            {
+                var s = r.Stones[k];
+                // 접점까지(80ms) — 결과 시각이 늘 같게
+                float u0 = u[k];
+                for (float t = 0f; t < 0.08f; t += Time.deltaTime) { u[k] = Mathf.Lerp(u0, 1f, t / 0.08f); Place(k); yield return null; }
+                u[k] = 1f; Place(k);
+                if (s.Ok)
+                {
+                    okN++;
+                    Hero.ShowFrame(deflect, k == 0 ? 3 : 5, hold: false);
+                    _w.Fx("fx_deflect", to[k], 73, "play", false, Palette.Cyan, 16);
+                    AudioManager.SfxOr("sfx_deflect", "sfx_parry_success", 0.9f);
+                    _ui.Shake(2, 100, +1);
+                    Stop(60);
+                    StartCoroutine(StoneReturn(stones[k], to[k], s));
+                    stones[k] = null;
+                    yield return Ms(180);
+                }
+                else
+                {
+                    var go = stones[k]; stones[k] = null;
+                    for (float t = 0f; t < 0.12f && go != null; t += Time.deltaTime) { WorldView.MoveFx(go, Vector2.Lerp(to[k], H(2, 14 - 4 * k), t / 0.12f)); yield return null; }
+                    if (go != null) Destroy(go);
+                    _w.Fx("fx_sling_stone", H(2, 14 - 4 * k), 72, "hit", false, Palette.Stone, 12);
+                    Hero.Play("hurt", next: _m.IsOver ? null : "stance");
+                    Hero.Flash(new Color(1f, 0.7f, 0.7f), 0.04f);
+                    AudioManager.Sfx("sfx_hit_player");
+                    _ui.Portrait("hurt");
+                    _ui.Shake(2 + k, 120 + 20 * k, -1);
+                    yield return StopWait(70);
+                    if (s.Blocked > 0) _ui.Float(Hero.Feet, $"막음 {s.Blocked}", FloatKind.Blocked);
+                    if (s.Taken > 0) _ui.Float(Hero.Feet, "-" + s.Taken, FloatKind.HeroDamage);
+                    yield return Ms(120);
+                }
+            }
+            if (okN > 0)
+            {
+                string line = n == 1 ? Tx("ch2_sling_deflect", "돌을 튕겨 냈다!")
+                            : okN == n ? Tx("ch2_sling_deflect_many", "돌 {n}개를 다 튕겨 냈다!").Replace("{n}", n.ToString())
+                            : Tx("ch2_sling_deflect_some", "돌 {n}개 중 {m}개를 튕겼다!").Replace("{n}", n.ToString()).Replace("{m}", okN.ToString());
+                _ui.Banner(line, 'B', 0.8f);
+                if (!_sayDeflect) { _sayDeflect = true; _ui.Portrait("smile"); }
+            }
+            yield return Ms(520);
+            if (!_m.IsOver)
+            {
+                Hero.Loop("stance");
+                _ui.Portrait("neutral");
+            }
+            _ui.RevealTarget(r.Slot, false);
+            _ui._clashGroupEnd = null;
+        }
+
+        /// <summary>튕겨낸 돌이 던진 놈에게 직선으로 돌아가 맞는다(160ms) → 부서짐(flipX) + 반사 숫자.</summary>
+        IEnumerator StoneReturn(GameObject fly, Vector2 at, StoneHit s)
+        {
+            if (fly != null) Destroy(fly);
+            var v = View(s.Foe);
+            var go = _w.FxObject("fx_sling_stone", at, 72, "return", loop: true, phColor: Palette.Stone, phSize: 8);
+            Vector2 end = v.Feet + new Vector2(-4, 12);
+            for (float t = 0f; t < 0.16f; t += WorldTime.Dt) { WorldView.MoveFx(go, Vector2.Lerp(at, end, t / 0.16f)); yield return null; }
+            Destroy(go);
+            _w.Fx("fx_sling_stone", end, 72, "hit", true, Palette.Stone, 12);
+            AudioManager.Sfx("sfx_hit_enemy", 0.8f);
+            bool alive = _m.Foes[s.Foe].Alive;
+            v.Play("hurt", next: alive ? "stance" : null);
+            v.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
+            _ui.Shake(2, 120, +1);
+            yield return Ms(70);
+            if (s.Reflected > 0) _ui.Float(v.Feet, s.Reflected.ToString(), FloatKind.Counter);
+            if (!alive)
+            {
+                if (_m.IsOver) _cur = v; // 마지막 적이면 Victory가 쓰러뜨림
+                else StartCoroutine(FoeDown(v));
+            }
+        }
+
+        /// <summary>월드 시간 배율을 실제 시간 dur 동안 옮김(들어갈 때 ease-out, 나올 때 ease-in).</summary>
+        IEnumerator SlowTo(float target, float dur)
+        {
+            float a = WorldTime.Scale;
+            for (float t = 0f; t < dur; t += Time.unscaledDeltaTime)
+            {
+                float k = t / dur;
+                k = target < a ? 1f - (1f - k) * (1f - k) : k * k;
+                WorldTime.Scale = Mathf.Lerp(a, target, k);
+                yield return null;
+            }
+            WorldTime.Scale = target;
+        }
+
+        IEnumerator EnemyTurnOne()
+        {
+            var actor = _m.Foes[_m.NextAttacker];
+            bool boss = actor.Def.Habit == EnemyHabit.Boss, bite = actor.Move == FoeMove.Bite;
+            _ui.Banner(bite ? Tx("ch2_boss_bite", "톱니 턱이 1칸을 문다!") : _m.Foes.Count > 1 ? $"{BattleUi.EnemyName(actor.Def)}의 공격" : "적의 공격", 'm', bite ? 0.8f : 0.5f);
+            if (bite && _windFx != null) { Destroy(_windFx); _windFx = null; } // 예고 끔
+            Dust(E(6, 4), true);
+            yield return Enemy.MoveTo(Hero.X + (bite ? 34 : 28), 0.15f);
+            var r = _m.EnemyAttack();
+            Enemy.Play(bite ? "attack_big" : "attack");
+            if (bite) yield return Ms(Mathf.Max(0f, Enemy.TimeToFrame("attack_big", 7) * 1000f - 210f));
             AudioManager.Sfx("sfx_enemy_attack");
             yield return Ms(210);
             if (r.Parried) Hero.Play("parry", next: "clash");
@@ -411,6 +767,7 @@ namespace Cardian
 
             if (!r.Parried)
             {
+                if (boss) { _w.Fx(bite ? "fx_boss_chomp" : "fx_boss_bite", bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(bite ? 5 : 4, bite ? 260 : 200, -1); }
                 yield return HeroHurt(r);
                 yield return EnemyReturn();
                 _ui.RevealTarget(r.Slot, false);
@@ -431,6 +788,9 @@ namespace Cardian
             Hero.Loop("clash"); Enemy.Loop("clash");
 
             var c = _m.Clash;
+            _clashN = c.Keys.Length;
+            _bossClash = boss;
+            yield return Tips("clash"); // 타이머는 ShowClash 뒤에 돈다
             _ui.ShowClash(c);
             yield return new WaitForSecondsRealtime(0.12f + 0.03f * c.Keys.Length); // 키 등장 끝 → 타이머 시작
             _push = 0;
@@ -470,6 +830,14 @@ namespace Cardian
                 yield return Ms(240);
                 _ui.RevealTarget(r.Slot, false);
 
+                if (r.Bite)
+                {
+                    // 톱니 걸림(06 15절 안 A): 다음 턴 멈춤
+                    _w.Fx("fx_boss_jam", Jaw(Enemy, "jammed"), 71, "play", false, Palette.Gold, 24);
+                    _ui.Banner(Tx("ch2_boss_jam", "톱니가 걸려 멈췄다!"), 'B', 0.7f);
+                    _ui.Shake(5, 240);
+                    yield return Ms(500);
+                }
                 // 1-11 Counter
                 int dmg = _m.FinishClash();
                 Signal(Phase.Counter);
@@ -483,7 +851,8 @@ namespace Cardian
                 _w.Fx("fx_counter", H(14, 15), 70, "play", false, Palette.Cyan, 32);
                 _w.Fx("fx_hit_spark", E(-4, 18), 71, "play", false, Palette.Gold, 12);
                 AudioManager.Sfx("sfx_hit_enemy");
-                Enemy.Play("hurt", next: _m.IsOver ? null : "stance");
+                bool down = !_m.Cur.Alive; // 반격에 쓰러짐(다른 적이 남았으면 싸움은 이어진다)
+                Enemy.Play("hurt", next: down ? null : "stance");
                 Enemy.Flash(new Color(1f, 0.75f, 0.75f), 0.04f);
                 bool fatal = _m.IsOver;
                 _ui.Shake(5, fatal ? 300 : 240, +1);
@@ -493,9 +862,14 @@ namespace Cardian
                 yield return Ms(200);
                 if (!_m.IsOver)
                 {
-                    Hero.Loop("stance"); Enemy.Loop("stance");
-                    StartCoroutine(Hero.MoveTo(Hero.HomeX, 0.2f));
-                    yield return Enemy.MoveTo(Enemy.HomeX, 0.2f);
+                    Hero.Loop("stance");
+                    if (down) { StartCoroutine(FoeDown(Enemy)); yield return Hero.MoveTo(Hero.HomeX, 0.2f); }
+                    else
+                    {
+                        Enemy.Loop("stance");
+                        StartCoroutine(Hero.MoveTo(Hero.HomeX, 0.2f));
+                        yield return Enemy.MoveTo(Enemy.HomeX, 0.2f);
+                    }
                 }
             }
             else
@@ -511,7 +885,8 @@ namespace Cardian
                 if (DebugAutomation.Flag("-cdClashFailHold")) yield return Ms(1500); // 캡처용
                 _ui.HideClash();
                 _m.FinishClash();
-                Enemy.Play("attack");
+                Enemy.Play(r.Bite ? "attack_big" : "attack");
+                if (boss) { _w.Fx(r.Bite ? "fx_boss_chomp" : "fx_boss_bite", r.Bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(r.Bite ? 5 : 4, r.Bite ? 260 : 200, -1); }
                 yield return HeroHurt(_m.LastEnemyAttack);
                 if (!_m.IsOver)
                 {
@@ -525,9 +900,13 @@ namespace Cardian
         }
 
         /// <summary>1-7 경합 키 k번째 성공(마지막 키 제외): 단계·스톱·흔들림이 점점 커지고 칼 맞댄 지점이 적 쪽으로 1px씩.</summary>
+        int _clashN = 4;
+        bool _bossClash;
+
         void ClashBeat(int k)
         {
-            int lv = Mathf.Min(3, 1 + (k - 1) / 2);
+            // FX_LOG 1-18: lv = min(3, 1 + ⌊3(k−1)/(N−1)⌋) — 4키 1·2·3, 5키 1·1·2·3, 6키 1·1·2·2·3
+            int lv = Mathf.Min(3, 1 + 3 * (k - 1) / Mathf.Max(1, _clashN - 1));
             AudioManager.Sfx("sfx_clash_key_" + Mathf.Clamp(k, 1, 6));
             Hero.Play("clash_push", next: "clash");
             Enemy.Play("clash_push", next: "clash");
@@ -537,7 +916,7 @@ namespace Cardian
             Hero.SetX(Hero.X); Enemy.SetX(Enemy.X);
             Vector2[] jitter = { new Vector2(-1, 1), new Vector2(1, 0), new Vector2(0, -1), new Vector2(-1, 0), new Vector2(1, 1) };
             _w.Fx("fx_clash_spark", H(12, 17) + jitter[(k - 1) % jitter.Length], 70, lv == 1 ? "play" : "play_" + lv, false, Palette.Gold, 12 + 4 * lv);
-            _ui.Shake(lv, 60 + 10 * k);
+            _ui.Shake(lv + (_bossClash ? 1 : 0), 60 + 10 * k);
             Stop(25 + 10 * (k - 1)); // 애니만 정지, 타이머·입력은 계속
         }
 

@@ -108,8 +108,11 @@ def cut(img, base, outside_y, boxes=(), keep_boxes=()):
     h, w = out.shape
     xs = [p[0] for p in base]
     keep = np.zeros_like(out, bool)
-    for x0, y0, x1, y1 in keep_boxes:
-        keep[y0:y1, x0:x1] = True
+    for kb in keep_boxes:   # (x0, y0, x1, y1) or (x0, y0, x1, y1, plate colours that still go)
+        x0, y0, x1, y1 = kb[:4]
+        sub = out[y0:y1, x0:x1]
+        ok = (sub >= 0) & ~np.isin(sub, [K[k] for k in kb[4]]) if len(kb) > 4 else np.ones_like(sub, bool)
+        keep[y0:y1, x0:x1] |= ok
     for x in range(w):
         if x < xs[0] or x > xs[-1]:
             lim = outside_y
@@ -172,6 +175,13 @@ BUILD = {
     "iso_guild": ("guild_9121", [(26, 96), (74, 120), (110, 102)], 62, [(10, 74, 27, 112)], [], (74, 120), (3, 2)),
     "iso_house_a": ("house_a_9201", [(14, 64), (44, 79), (78, 62)], 46, [], [], (44, 79), (2, 2)),
     "iso_house_b": ("house_b_9301", [(17, 60), (46, 75), (78, 59)], 40, [], [], (46, 75), (2, 2)),
+    # second batch (user 2026-11-25: "맵 ... 훨씬 더 크게, 배치되는 오브젝트도 많이")
+    "iso_mill": ("mill_9131", [(34, 75), (68, 92), (102, 75)], 50, [(66, 60, 110, 96, "yz")],
+                 [(26, 54, 68, 93, "opqrwyzx")], (68, 92), (2, 2)),      # water wheel kept down to the ground line (its foot is in the stream)
+    "iso_inn": ("inn_9141", [(24, 86), (64, 107), (104, 86)], 68, [],
+                [(17, 84, 46, 99, "ghvu"), (69, 82, 83, 104, "gvu")], (64, 107), (2, 2)),   # bench + lantern kept
+    "iso_house_c": ("house_c_9251", [(0, 999), (95, 999)], 999, [], [], (46, 83), (2, 2)),   # no plate
+    "iso_house_d": ("house_d_9261", [(0, 999), (95, 999)], 999, [], [], (49, 85), (2, 2)),   # no plate
     "iso_gate": ("gate_9401", [(12, 43), (20, 46), (47, 62), (56, 58)], 40, [(20, 38, 38, 60, "hnyzqrw"), (34, 40, 42, 52, "hn"), (33, 40, 37, 49), (33, 49, 37, 57, "giy"), (38, 55, 39, 57, "y"), (26, 49, 27, 50), (22, 47, 24, 48)], [], (48, 67), (3, 1)),
 }
 
@@ -182,6 +192,11 @@ PROPS = {
     "iso_signpost": ("signpost_9701", 36, PLATE, 44, 16),
     "iso_crate": ("crate_9801", 99, "", None, 18),
     "iso_lamp": ("lamp_9901", 99, "", None, 12),
+    "iso_stall": ("stall_9511", 32, "49htsuv3", 37, 24),    # a striped rug under it -> cut
+    "iso_haystack": ("haystack_9521", 18, PLATE, None, 17),
+    "iso_cart": ("cart_9531", 20, "56", None, 30),
+    "iso_barrels": ("barrels_9541", 99, "", None, 20),
+    "iso_bench": ("bench_9551", 99, "", None, 16),
 }
 
 
@@ -191,6 +206,21 @@ def props():
         out[name] = anchor_bottom(strip(load(src), y0, keys, last), fx)
     out["iso_fence"] = fence(1)
     out["iso_fence_b"] = fence(-1)
+    out["iso_well_dry"] = well_dry(out["iso_well"])
+    return out
+
+
+def well_dry(well):
+    """the empty goblin village's dry well (06_ch2_script 2: `goblin_village` 마른 우물): the village well with
+    its water gone — a dark shaft, a few dead leaves at the bottom (same canvas / foot as iso_well)"""
+    out = well.copy()
+    for y in range(24, 31):
+        for x in range(10, 26):
+            if out[y, x] >= 0 and KEYS[out[y, x]] in "Bbcpq":
+                out[y, x] = K["1"] if y > 26 or x > 13 else K["2"]
+    for x, y in ((14, 28), (15, 28), (19, 29), (17, 27)):
+        out[y, x] = K["i"]                                  # dead leaves
+    out[28, 20] = K["j"]
     return out
 
 
@@ -228,10 +258,18 @@ def buildings():
     for name, (src, base, oy, boxes, keeps, (fx, fy), fp) in BUILD.items():
         out[name] = anchor_bottom(cut(load(src), base, oy, boxes, keeps), fx, fy)
     out["iso_gate_b"] = fliph(out["iso_gate"])   # the same gate along gy (mirrored, so lit from the right)
+    # mirrored buildings (main 2026-11-25 lays out doors / the water wheel on the +gx side): the AI drew
+    # house_c / house_d with the door on the LEFT wall (+gy) and the mill's wheel on the left wall (+gy).
+    # _b = left-right mirror: door / wheel on the right wall (+gx). Same 2x2 footprint and anchor; the light
+    # then comes from the top-right on these three.
+    for n in ("iso_mill", "iso_house_c", "iso_house_d"):
+        out[n + "_b"] = fliph(out[n])
     return out
 
 
 def footprint(name):
+    if name.endswith("_b") and name[:-2] in BUILD and name != "iso_gate_b":
+        return BUILD[name[:-2]][-1]
     if name == "iso_gate_b":
         w, d = BUILD["iso_gate"][-1]
         return d, w

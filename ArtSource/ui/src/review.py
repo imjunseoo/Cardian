@@ -9,9 +9,9 @@ rows = []
 tmp = tempfile.mkdtemp()
 for n in names:
     f = os.path.join(UI, n + ".aseprite"); p = os.path.join(tmp, n + ".png")
-    args = [ASE, "-b"] + (["--split-layers"] if n == "ui_icons" else []) + [f]
+    args = [ASE, "-b"] + (["--split-layers"] if n in ("ui_icons", "ui_items", "ui_equip") else []) + [f]
     args += ["--sheet", p, "--sheet-type", "horizontal"]
-    if n == "ui_icons":
+    if n in ("ui_icons", "ui_items", "ui_equip"):
         args += ["--border-padding", "0", "--shape-padding", "2"]
     else:
         args += ["--shape-padding", "4"]

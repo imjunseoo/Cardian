@@ -35,8 +35,20 @@ namespace Cardian
     public sealed class DeckInventory : MonoBehaviour
     {
         public bool IsOpen => _rt != null && _rt.gameObject.activeSelf;
+        /// <summary>가방 탭에서 각인 부싯깃을 썼다: 화면을 닫고 쉬기 연출.</summary>
+        public Action RestRequested;
+        public const int TabDeck = 0, TabBag = 1, TabEquip = 2;
+        /// <summary>지금 탭(UI_SPEC 16-0: 덱 Tab · 가방 I · 장비 C).</summary>
+        public int Tab { get; private set; }
+        static int _lastTab;
 
-        RectTransform _rt, _grid, _rows, _detail, _warn;
+        RectTransform _rt, _deckRoot, _grid, _rows, _detail, _warn, _float;
+        readonly Button[] _tabBtn = new Button[3];
+        readonly TextMeshProUGUI[] _tabL = new TextMeshProUGUI[3], _tabNew = new TextMeshProUGUI[3];
+        TextMeshProUGUI _hp, _silver, _blank;
+        readonly BagTab _bag = new BagTab();
+        readonly EquipTab _equip = new EquipTab();
+        static readonly string[] TabNames = { "덱 Tab", "가방 I", "장비 C" };
         TextMeshProUGUI _total, _deckCount, _warnBody1, _warnBody2;
         readonly TextMeshProUGUI[] _kindCount = new TextMeshProUGUI[4];
         readonly Button[] _tabs = new Button[5];
@@ -95,37 +107,57 @@ namespace Cardian
             _rt = Ui.Rect("DeckInventory", root).Place(0, 0, Layout.UiW, Layout.UiH);
             Ui.Image(_rt, "Dim", Placeholder.White(), (Color)Palette.A('0', 0.75f), raycast: true).rectTransform.Place(0, 0, Layout.UiW, Layout.UiH);
 
-            // ── 보유 카드(왼쪽)
-            Panel(_rt, "Owned", "ui_panel_inventory", 12, 12, 588, 516);
-            T(_rt, "보유 카드", Ui.Big, '7', 22, 19, 120, 14);
-            _total = T(_rt, "", Ui.Small, '8', 440, 20, 150, 12, TextAlignmentOptions.MidlineRight);
+            // ── 머리띠(16-0): 탭 셋 · HP · 은화 · 빈 패 · ×
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                _tabBtn[i] = Btn(_rt, TabNames[i], 12 + 92 * i, 6, 88, 22, () => SetTab(k, true), Ui.Small, out _tabL[i]);
+                _tabNew[i] = T(_rt, "새", Ui.Tiny, 'h', 12 + 92 * i + 70, 12, 14, 10);
+            }
+            Header(_rt, "hp", "heart", 686, out _hp, 60);
+            Header(_rt, "coin", null, 778, out _silver, 50);
+            Header(_rt, "blank", null, 850, out _blank, 40);
+            Btn(_rt, "×", 926, 6, 22, 22, TryClose, Ui.Small, out _);
+
+            _deckRoot = Ui.Rect("DeckTab", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
+            var dr = _deckRoot;
+            // ── 보유 카드(왼쪽) — 11-2를 20 내림(16-1)
+            Panel(dr, "Owned", "ui_panel_inventory", 12, 32, 588, 496);
+            T(dr, "보유 카드", Ui.Big, '7', 22, 39, 120, 14);
+            _total = T(dr, "", Ui.Small, '8', 440, 40, 150, 12, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < 5; i++)
             {
                 int k = i;
-                _tabs[i] = Btn(_rt, Filters[i], 24 + 56 * i, 42, 52, 18, () => { _filter = k; AudioManager.Sfx("sfx_ui_click", 0.6f); Refresh(); }, Ui.Small, out _tabLabels[i]);
+                _tabs[i] = Btn(dr, Filters[i], 24 + 56 * i, 62, 52, 18, () => { _filter = k; AudioManager.Sfx("sfx_ui_click", 0.6f); Refresh(); }, Ui.Small, out _tabLabels[i]);
             }
-            _grid = Ui.Rect("Grid", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
-            T(_rt, "좌클릭: 고르기 · 더블클릭·우클릭: 넣기/빼기 · Tab·Esc: 닫기", Ui.Tiny, '5', 24, 500, 564, 10);
+            _grid = Ui.Rect("Grid", dr).Place(0, 0, Layout.UiW, Layout.UiH);
+            T(dr, "좌클릭: 고르기 · 더블클릭·우클릭: 넣기/빼기 · Tab·Esc: 닫기 · I·C: 화면 바꾸기", Ui.Tiny, '5', 24, 510, 564, 10);
 
             // ── 덱(오른쪽 위)
-            Panel(_rt, "Deck", "ui_panel_deck", 608, 12, 340, 300);
-            T(_rt, "덱", Ui.Big, '7', 618, 19, 40, 14);
-            _deckCount = T(_rt, "", Ui.Big, '7', 780, 19, 136, 14, TextAlignmentOptions.MidlineRight);
-            Btn(_rt, "×", 922, 17, 18, 18, TryClose, Ui.Small, out _);
+            Panel(dr, "Deck", "ui_panel_deck", 608, 32, 340, 280);
+            T(dr, "덱", Ui.Big, '7', 618, 39, 40, 14);
+            _deckCount = T(dr, "", Ui.Big, '7', 780, 39, 156, 14, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < 4; i++)
             {
                 var sp = A.Icon(KindIcons[i]);
-                var ic = Ui.Image(_rt, "Icon", sp);
-                Ui.PlaceSprite(ic, 618 + 80 * i, 42, 16, 16);
+                var ic = Ui.Image(dr, "Icon", sp);
+                Ui.PlaceSprite(ic, 618 + 80 * i, 62, 16, 16);
                 ic.enabled = sp != null;
-                _kindCount[i] = T(_rt, "", Ui.Small, '7', 636 + 80 * i, 44, 56, 12);
+                _kindCount[i] = T(dr, "", Ui.Small, '7', 636 + 80 * i, 64, 56, 12);
             }
-            Ui.Image(_rt, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(618, 62, 320, 1);
-            _rows = Ui.Rect("Rows", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
+            Ui.Image(dr, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(618, 82, 320, 1);
+            _rows = Ui.Rect("Rows", dr).Place(0, 0, Layout.UiW, Layout.UiH);
 
             // ── 상세(오른쪽 아래)
-            Panel(_rt, "Detail", "ui_panel_portrait", 608, 320, 340, 208);
-            _detail = Ui.Rect("DetailBody", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
+            Panel(dr, "Detail", "ui_panel_portrait", 608, 320, 340, 208);
+            _detail = Ui.Rect("DetailBody", dr).Place(0, 0, Layout.UiW, Layout.UiH);
+
+            _bag.Build(_rt);
+            _bag.Healed = n => { RefreshHeader(); FloatUp(n); };
+            _bag.RestRequested = () => { ForceClose(); RestRequested?.Invoke(); };
+            _equip.Build(_rt);
+            _equip.HpChanged = n => { RefreshHeader(); if (n > 0) FloatUp(n); };
+            _float = Ui.Rect("Float", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
 
             // ── 경고창(10장 미만으로 닫으려 할 때)
             _warn = Ui.Rect("Warn", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
@@ -145,9 +177,68 @@ namespace Cardian
             _rt.gameObject.SetActive(false);
         }
 
+        void Header(Transform p, string icon, string alt, int x, out TextMeshProUGUI t, int w)
+        {
+            var sp = A.Icon(icon) ?? (alt != null ? A.Icon(alt) : null);
+            if (sp != null) Ui.PlaceSprite(Ui.Image(p, "Icon", sp), x, 9, 16, 16);
+            t = T(p, "", Ui.Small, '7', x + 18, 11, w, 12);
+        }
+
+        void RefreshHeader()
+        {
+            if (_s == null) return;
+            _hp.text = $"{_s.Hp}/{_s.MaxHp}";
+            _hp.color = Palette.K(_s.Hp <= _s.MaxHp * 0.3f ? 'm' : '7');
+            _silver.text = $"{_s.Silver}닢";
+            _blank.text = $"{_s.BlankCards}장";
+            bool[] nw = { false, BagTab.HasNew(_s), EquipTab.HasNew(_s) };
+            for (int i = 0; i < 3; i++)
+            {
+                bool on = i == Tab;
+                if (_tabL[i] != null) _tabL[i].color = Palette.K(on ? 'W' : '7');
+                var sp = A.UiSprite("ui_button", on ? "ui_button/hover" : "ui_button/normal", "ui_button");
+                if (sp != null) _tabBtn[i].GetComponent<Image>().sprite = sp;
+                _tabNew[i].gameObject.SetActive(nw[i] && !on);
+            }
+        }
+
+        /// <summary>HP 숫자 위로 "+n"이 떠오름(600ms, 8px).</summary>
+        void FloatUp(int n)
+        {
+            if (n <= 0) return;
+            var t = T(_float, "+" + n, Ui.Small, 'w', 704, -2, 60, 12);
+            Ui.Outline4(t);
+            StartCoroutine(FloatCo(t));
+        }
+
+        System.Collections.IEnumerator FloatCo(TextMeshProUGUI t)
+        {
+            for (float a = 0f; a < 0.6f && t != null; a += Time.unscaledDeltaTime)
+            {
+                t.rectTransform.Place(704, Mathf.Round(-2 - 8 * a / 0.6f), 60, 12);
+                yield return null;
+            }
+            if (t != null) Destroy(t.gameObject);
+        }
+
+        /// <summary>탭 바꾸기(딤·틀 그대로). 떠나는 탭의 "새"를 지운다.</summary>
+        public void SetTab(int t, bool sound = false)
+        {
+            if (t == Tab) return;
+            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave();
+            Tab = _lastTab = t;
+            _deckRoot.gameObject.SetActive(t == TabDeck);
+            _bag.Root.gameObject.SetActive(t == TabBag);
+            _equip.Root.gameObject.SetActive(t == TabEquip);
+            if (t == TabBag) _bag.Open(_s); else if (t == TabEquip) _equip.Open(_s); else Refresh();
+            if (sound) AudioManager.SfxOr("sfx_ui_tab", "sfx_ui_click", 0.6f);
+            RefreshHeader();
+        }
+
         // ───────────────────────── 열기 · 닫기 ─────────────────────────
 
-        public void Open(GameState s, Action onClose)
+        /// <summary>tab: -1 = 마지막으로 본 탭(처음엔 덱).</summary>
+        public void Open(GameState s, Action onClose, int tab = -1)
         {
             _s = s; _onClose = onClose;
             _snapshot = new List<string>(s.Deck);
@@ -157,7 +248,8 @@ namespace Cardian
             _rt.SetAsLastSibling();
             _warn.gameObject.SetActive(false);
             AudioManager.SfxOr("sfx_menu_open", "sfx_card_pick", 0.7f);
-            Refresh();
+            Tab = -1;
+            SetTab(tab >= 0 ? tab : _lastTab);
         }
 
         void TryClose()
@@ -174,8 +266,16 @@ namespace Cardian
             Close();
         }
 
+        /// <summary>덱 검사 없이 닫음(부싯깃 쉬기). 덱이 모자라면 연 순간의 덱으로 되돌린다.</summary>
+        void ForceClose()
+        {
+            if (_s.Deck.Count < GameState.DeckMin) { _s.Deck.Clear(); _s.Deck.AddRange(_snapshot); }
+            Close();
+        }
+
         void Close()
         {
+            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave();
             _rt.gameObject.SetActive(false);
             AudioManager.SfxOr("sfx_menu_close", "sfx_card_return", 0.7f);
             var cb = _onClose; _onClose = null;
@@ -187,19 +287,25 @@ namespace Cardian
             if (!IsOpen || Time.frameCount == _openFrame) return;
             var kb = Keyboard.current;
             if (kb == null) return;
-            if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+            if (_warn.gameObject.activeSelf)
             {
-                if (_warn.gameObject.activeSelf) _warn.gameObject.SetActive(false); else TryClose();
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) _warn.gameObject.SetActive(false);
+                return;
             }
+            if (kb.escapeKey.wasPressedThisFrame) { if (!(Tab == TabEquip && _equip.Cancel())) TryClose(); return; }
+            int want = kb.tabKey.wasPressedThisFrame ? TabDeck : kb.iKey.wasPressedThisFrame ? TabBag : kb.cKey.wasPressedThisFrame ? TabEquip : -1;
+            if (want >= 0) { if (want == Tab) TryClose(); else SetTab(want, true); return; } // 지금 탭의 키 = 닫기(덱 10장 검사는 닫을 때만)
+            if (Tab == TabBag) _bag.HandleKeys(kb); else if (Tab == TabEquip) _equip.HandleKeys(kb);
         }
 
         // ───────────────────────── 조작 ─────────────────────────
 
-        public void Select(string id) { _sel = id; Refresh(); }
+        public void Select(string id) { if (Tab != TabDeck) SetTab(TabDeck); _sel = id; Refresh(); }
 
         public void Add(string id)
         {
             _sel = id;
+            if (Tab != TabDeck) SetTab(TabDeck);
             if (_s.AddToDeck(id)) AudioManager.SfxOr("sfx_deck_add", "sfx_card_place");
             Refresh();
         }
@@ -207,6 +313,7 @@ namespace Cardian
         public void Remove(string id)
         {
             _sel = id;
+            if (Tab != TabDeck) SetTab(TabDeck);
             if (_s.RemoveFromDeck(id, enforceMin: false)) AudioManager.SfxOr("sfx_deck_remove", "sfx_card_return"); // 닫을 때 장수를 검사한다
             Refresh();
         }
@@ -264,7 +371,7 @@ namespace Cardian
                 var def = Cards.Get(id);
                 if (_filter > 0 && KindIndex(def) != _filter - 1) continue;
                 if (k >= 21) break; // 한 쪽 21칸(지금 카드 수로는 넘지 않음 — 쪽 넘김은 카드가 늘면)
-                int x = 30 + 80 * (k % 7), y = 68 + 120 * (k / 7);
+                int x = 30 + 80 * (k % 7), y = 88 + 120 * (k / 7);
                 string cid = id;
                 if (cid == _sel || cid == _hover)
                 {
@@ -288,6 +395,7 @@ namespace Cardian
             Clear(_rows);
             int n = _s.Deck.Count;
             _deckCount.text = $"{n} / {GameState.DeckMax}장";
+            RefreshHeader();
             _deckCount.color = Palette.K(n < GameState.DeckMin || n > GameState.DeckMax ? 'm' : '7');
             var kindTotals = new int[4];
             int j = 0;
@@ -297,7 +405,7 @@ namespace Cardian
                 var def = Cards.Get(id);
                 kindTotals[KindIndex(def)] += c;
                 if (c == 0 || j >= 12) continue;
-                int ry = 68 + 18 * j;
+                int ry = 88 + 18 * j;
                 string cid = id;
                 bool sel = cid == _sel;
                 var bg = Ui.Image(_rows, "Row", Placeholder.White(), sel ? (Color)Palette.K('o') : new Color(0, 0, 0, 0), raycast: true);

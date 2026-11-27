@@ -2,12 +2,27 @@ name                          dur ch     TP  LUFS-I  LUFS-M   2-5k  5-10k   >10k
 amb_forest                  44.74  2   -5.6   -24.1   -15.7   -5.5  -15.6  -49.5   1639
    seam ch0: step 0.00199 (p99.9 0.09164, ratio 0.02) HF@seam vs median -7.2 dB, vs p95 -21.2 dB
    seam ch1: step 0.00213 (p99.9 0.18119, ratio 0.01) HF@seam vs median -7.9 dB, vs p95 -23.5 dB
+bgm_boss                    54.86  2   -2.9   -17.0   -14.6  -20.4  -35.4  -58.8    310
+   seam ch0: step 0.00164 (p99.9 0.03759, ratio 0.04) HF@seam vs median +1.8 dB, vs p95 -5.4 dB
+   seam ch1: step 0.00741 (p99.9 0.04351, ratio 0.17) HF@seam vs median +3.4 dB, vs p95 -3.7 dB
+bgm_dream                   48.00  2   -8.1   -21.0   -17.5  -30.3  -61.1  -84.3     92
+   seam ch0: step 0.00731 (p99.9 0.01936, ratio 0.38) HF@seam vs median -12.1 dB, vs p95 -25.3 dB
+   seam ch1: step 0.00489 (p99.9 0.02118, ratio 0.23) HF@seam vs median -16.3 dB, vs p95 -34.6 dB
 bgm_forest_battle          153.59  2   -3.4   -18.0   -13.6  -14.7  -19.4  -35.9    558
    seam ch0: step 0.00865 (p99.9 0.06827, ratio 0.13) HF@seam vs median -3.1 dB, vs p95 -8.3 dB
    seam ch1: step 0.00775 (p99.9 0.06872, ratio 0.11) HF@seam vs median -2.9 dB, vs p95 -8.1 dB
 bgm_forest_field            91.43  2   -5.6   -19.0   -15.9  -14.2  -26.4  -49.1    655
    seam ch0: step 0.00808 (p99.9 0.06846, ratio 0.12) HF@seam vs median +12.7 dB, vs p95 -0.8 dB
    seam ch1: step 0.00124 (p99.9 0.05101, ratio 0.02) HF@seam vs median +6.1 dB, vs p95 -4.9 dB
+bgm_home                   109.71  2   -6.4   -20.0   -17.0  -14.3  -27.0  -49.8    656
+   seam ch0: step 0.00710 (p99.9 0.06073, ratio 0.12) HF@seam vs median +14.4 dB, vs p95 +0.1 dB
+   seam ch1: step 0.00924 (p99.9 0.05432, ratio 0.17) HF@seam vs median +13.6 dB, vs p95 -0.6 dB
+bgm_ruin_field              85.33  2   -4.3   -19.0   -16.2  -13.5  -27.4  -50.1    612
+   seam ch0: step 0.00051 (p99.9 0.06445, ratio 0.01) HF@seam vs median -15.6 dB, vs p95 -28.1 dB
+   seam ch1: step 0.00139 (p99.9 0.07100, ratio 0.02) HF@seam vs median -18.1 dB, vs p95 -29.7 dB
+bgm_title                   72.00  2   -5.5   -18.0   -15.4  -14.4  -26.6  -49.4    642
+   seam ch0: step 0.00328 (p99.9 0.06612, ratio 0.05) HF@seam vs median +3.0 dB, vs p95 -6.8 dB
+   seam ch1: step 0.00153 (p99.9 0.05545, ratio 0.03) HF@seam vs median +9.3 dB, vs p95 +0.8 dB
 bgm_village                 68.57  2   -6.1   -19.0   -16.4  -15.5  -26.8  -49.5    636
    seam ch0: step 0.00455 (p99.9 0.06010, ratio 0.08) HF@seam vs median +12.3 dB, vs p95 -5.7 dB
    seam ch1: step 0.00147 (p99.9 0.07279, ratio 0.02) HF@seam vs median +8.8 dB, vs p95 -9.3 dB
@@ -15,12 +30,18 @@ sfx_arcane                   1.81  1   -3.0   -20.9   -14.5  -16.3  -23.2  -31.0
 sfx_arcane_charge            0.44  1  -10.5   -20.1   -20.0   -2.0   -7.9  -25.9   3677
 sfx_arcane_wave              1.17  1   -6.2   -20.5   -18.5   -5.3   -4.4  -12.2   4679
 sfx_area_enter               1.13  1  -17.0   -24.2   -23.0   -0.9  -20.8  -35.6   3109
+sfx_boss_bite                1.37  1   -6.2   -17.3   -15.0   -5.1   -6.6  -18.9   2897
+sfx_boss_roar                1.58  1   -5.8   -17.5   -15.0  -20.3  -34.9  -48.8    240
 sfx_buff                     1.43  1  -15.8   -23.9   -21.0   -2.8  -13.6  -52.6   2591
+sfx_buy                      0.46  1  -11.5   -21.0   -21.0   -0.6  -11.9  -50.3   2735
+sfx_buy_fail                 0.38  1  -10.1   -23.0   -23.0   -8.0  -13.0  -39.6   1776
+sfx_card_get                 1.63  1   -5.9   -22.1   -19.0  -13.3  -14.8  -42.3    959
 sfx_card_pick                0.54  1   -5.9   -27.0   -27.0  -10.1  -18.3  -43.6    727
 sfx_card_place               0.65  1   -1.2   -23.3   -23.3  -10.3  -15.3  -41.0   1022
 sfx_card_return              0.59  1   -5.5   -26.0   -26.0   -9.3  -13.3  -39.9    933
 sfx_chain_dash               1.02  1  -10.6   -21.7   -19.5   -6.2   -2.8  -10.0   6358
 sfx_chain_throw              0.42  1   -8.7   -20.5   -20.5  -14.5   -6.2   -2.1   8661
+sfx_chapter_end              4.95  1  -10.1   -20.4   -18.0  -18.5  -29.6  -63.5    338
 sfx_chest_open               0.73  1   -1.1   -21.4   -20.0   -2.2  -12.0  -50.9   2463
 sfx_clash_fail               0.77  1   -7.4   -19.9   -19.0   -4.0   -4.4  -31.2   4208
 sfx_clash_key_1              0.77  1  -10.7   -23.6   -21.0  -10.7   -1.5   -7.2   8045
@@ -35,28 +56,45 @@ sfx_deck_add                 0.31  1   -3.0   -25.0   -25.0   -9.0  -12.1  -36.9
 sfx_deck_remove              0.30  1   -5.4   -25.0   -25.0   -8.4  -11.3  -33.1   1372
 sfx_defeat                   0.98  1  -11.8   -18.9   -18.0  -21.2  -33.1  -52.1    394
 sfx_discard                  0.47  1   -4.5   -25.0   -25.0   -5.0   -8.0  -32.4   2330
+sfx_door                     1.12  1   -7.3   -24.4   -22.0   -8.4  -12.6  -43.1   1266
 sfx_draw                     0.17  1   -7.3   -27.0   -27.0  -15.7  -16.2  -43.2    415
 sfx_encounter                1.67  1   -6.2   -18.1   -16.0   -9.1  -18.5  -29.0    698
 sfx_enemy_attack             0.83  1  -10.6   -21.4   -20.5   -6.6   -2.0  -13.3   5949
+sfx_foe_down                 0.52  1   -6.3   -23.5   -21.0  -27.2  -36.4  -46.8    134
+sfx_furn_bad                 0.12  1   -6.8   -24.0   -24.0  -12.7  -21.3  -35.3    506
+sfx_furn_pick                0.38  1   -4.4   -24.0   -24.0  -17.9  -21.8  -39.6    432
+sfx_furn_place               0.40  1   -3.5   -22.0   -22.0  -35.9  -41.4  -44.2    205
+sfx_furn_rotate              0.33  1   -1.8   -24.0   -24.0  -16.5  -18.4  -53.4    742
 sfx_guard                    0.79  1   -1.7   -21.6   -19.0  -19.5  -27.3  -36.0    252
 sfx_heal                     2.08  1   -7.9   -24.8   -21.0  -11.9  -19.9  -39.3    947
+sfx_helda_step               0.25  1   -4.9   -24.0   -24.0  -29.5  -18.5  -36.5    198
 sfx_hit_enemy_01             0.79  1   -6.9   -21.4   -19.0  -19.4  -25.1  -36.0    202
 sfx_hit_enemy_02             0.66  1   -8.7   -21.5   -19.0  -13.7  -27.6  -37.1    270
 sfx_hit_enemy_03             0.82  1   -7.2   -21.7   -19.0  -21.7  -27.8  -38.4    152
 sfx_hit_player_01            0.85  1   -8.1   -21.0   -18.5  -29.5  -35.9  -54.7    107
 sfx_hit_player_02            0.85  1   -6.0   -22.6   -18.5  -27.0  -33.7  -51.3    138
 sfx_menu_close               0.25  1   -7.4   -24.0   -24.0   -5.2  -14.4  -48.8   1607
+sfx_menu_move                0.04  1   -7.2   -29.0   -29.0   -6.7  -22.8  -40.5   1179
 sfx_menu_open                0.26  1  -18.3   -24.1   -24.1   -0.3  -18.4  -42.9   3621
+sfx_menu_select              0.29  1  -14.0   -24.0   -24.0  -19.9  -41.2  -52.4    590
 sfx_parry                    0.98  1   -4.4   -19.4   -15.0  -12.9   -1.7   -6.6   7287
 sfx_parry_success            1.83  1   -1.3   -18.2   -13.9  -12.2   -7.8  -12.3   2243
+sfx_pause_close              0.35  1  -18.0   -25.0   -25.0   -1.4   -6.2  -58.0   4155
+sfx_pause_open               0.27  1  -15.8   -25.0   -25.0   -0.5  -15.4  -49.4   3674
+sfx_pick                     0.36  1   -3.5   -23.0   -23.0   -6.9  -12.5  -53.8   1522
 sfx_quest_accept             0.53  1  -12.3   -21.2   -21.0  -18.6  -27.1  -38.5    455
 sfx_quest_done               0.54  1   -9.7   -19.9   -19.0  -23.4  -32.1  -54.2    328
 sfx_quest_report             0.90  1   -6.7   -22.0   -20.0  -17.0  -18.9  -45.0    527
+sfx_rune                     1.98  1   -6.2   -25.9   -20.0   -3.7  -15.3  -47.7   1977
 sfx_shuffle                  1.26  1   -1.6   -25.0   -24.0   -5.4   -6.7  -27.7   2654
+sfx_side_done                0.79  1  -13.2   -21.7   -20.0  -22.1  -32.5  -52.7    366
 sfx_silver                   0.35  1   -1.1   -22.3   -22.3   -3.9   -6.5  -46.8   3161
 sfx_slash_01                 1.16  1   -9.9   -22.3   -20.5   -5.6   -4.7   -4.4   7498
 sfx_slash_02                 0.69  1   -8.0   -21.0   -20.5   -5.7   -2.4   -8.6   6756
 sfx_slash_03                 0.76  1   -5.8   -22.3   -20.5   -7.2   -2.4   -6.4   7978
+sfx_sleep                    2.34  1  -15.0   -24.6   -21.0  -16.5  -19.4  -38.9   1076
+sfx_sling_hit                0.51  1   -1.1   -22.9   -20.3   -7.9  -18.8  -33.1    803
+sfx_sling_throw              0.61  1   -3.5   -22.6   -22.0  -20.9  -26.6  -34.9    680
 sfx_step_grass_01            0.22  1   -9.3   -31.0   -31.0  -15.1  -22.0  -39.1    413
 sfx_step_grass_02            0.22  1   -8.6   -31.0   -31.0  -15.0  -21.7  -38.3    399
 sfx_step_grass_03            0.22  1   -8.9   -31.0   -31.0  -14.8  -21.2  -37.8    442
@@ -64,9 +102,12 @@ sfx_step_stone_01            0.12  1  -11.5   -31.0   -31.0  -19.0  -21.4  -32.1
 sfx_step_stone_02            0.12  1  -12.4   -31.0   -31.0  -13.5  -20.2  -32.5    665
 sfx_step_stone_03            0.12  1  -12.0   -31.0   -31.0  -19.5  -21.6  -33.1    410
 sfx_talk_blip                0.06  1  -13.3   -30.0   -30.0  -16.2  -31.4  -51.4    906
+sfx_target                   0.11  1   -3.1   -24.0   -24.0   -6.5   -1.5  -16.5   5811
+sfx_tip                      0.23  1   -3.3   -27.0   -27.0   -2.8   -4.5  -34.2   4079
 sfx_ui_click                 0.09  1   -1.3   -29.0   -29.0   -3.5  -14.0  -36.6   2193
 sfx_ui_hover                 0.06  1   -6.7   -33.0   -33.0   -5.0  -17.8  -42.1   1675
 sfx_victory                  0.94  1   -9.3   -17.7   -16.0  -21.0  -32.1  -50.8    397
+sfx_wake                     1.49  1   -6.8   -24.2   -21.0   -6.2  -15.5  -57.0   1490
 
 ALL CHECKS PASSED
 
@@ -75,7 +116,11 @@ WARNINGS (guideline: 5-10 kHz <= -18 dB, >10 kHz <= -32 dB):
   - sfx_arcane: bright (5-10k -23.24 dB, >10k -31.02 dB)
   - sfx_arcane_charge: bright (5-10k -7.89 dB, >10k -25.92 dB)
   - sfx_arcane_wave: bright (5-10k -4.36 dB, >10k -12.2 dB)
+  - sfx_boss_bite: bright (5-10k -6.6 dB, >10k -18.87 dB)
   - sfx_buff: bright (5-10k -13.6 dB, >10k -52.59 dB)
+  - sfx_buy: bright (5-10k -11.86 dB, >10k -50.31 dB)
+  - sfx_buy_fail: bright (5-10k -13.01 dB, >10k -39.65 dB)
+  - sfx_card_get: bright (5-10k -14.82 dB, >10k -42.29 dB)
   - sfx_card_place: bright (5-10k -15.27 dB, >10k -40.95 dB)
   - sfx_card_return: bright (5-10k -13.26 dB, >10k -39.87 dB)
   - sfx_chain_dash: bright (5-10k -2.8 dB, >10k -9.96 dB)
@@ -93,16 +138,24 @@ WARNINGS (guideline: 5-10 kHz <= -18 dB, >10 kHz <= -32 dB):
   - sfx_deck_add: bright (5-10k -12.08 dB, >10k -36.85 dB)
   - sfx_deck_remove: bright (5-10k -11.26 dB, >10k -33.14 dB)
   - sfx_discard: bright (5-10k -7.97 dB, >10k -32.37 dB)
+  - sfx_door: bright (5-10k -12.58 dB, >10k -43.08 dB)
   - sfx_draw: bright (5-10k -16.19 dB, >10k -43.22 dB)
   - sfx_encounter: bright (5-10k -18.54 dB, >10k -29.04 dB)
   - sfx_enemy_attack: bright (5-10k -2.05 dB, >10k -13.31 dB)
   - sfx_menu_close: bright (5-10k -14.44 dB, >10k -48.81 dB)
   - sfx_parry: bright (5-10k -1.68 dB, >10k -6.62 dB)
   - sfx_parry_success: bright (5-10k -7.85 dB, >10k -12.34 dB)
+  - sfx_pause_close: bright (5-10k -6.23 dB, >10k -58.03 dB)
+  - sfx_pause_open: bright (5-10k -15.38 dB, >10k -49.4 dB)
+  - sfx_pick: bright (5-10k -12.46 dB, >10k -53.82 dB)
+  - sfx_rune: bright (5-10k -15.27 dB, >10k -47.68 dB)
   - sfx_shuffle: bright (5-10k -6.66 dB, >10k -27.68 dB)
   - sfx_silver: bright (5-10k -6.55 dB, >10k -46.84 dB)
   - sfx_slash_01: bright (5-10k -4.7 dB, >10k -4.4 dB)
   - sfx_slash_02: bright (5-10k -2.4 dB, >10k -8.57 dB)
   - sfx_slash_03: bright (5-10k -2.39 dB, >10k -6.37 dB)
+  - sfx_target: bright (5-10k -1.46 dB, >10k -16.5 dB)
+  - sfx_tip: bright (5-10k -4.5 dB, >10k -34.25 dB)
   - sfx_ui_click: bright (5-10k -14.04 dB, >10k -36.64 dB)
   - sfx_ui_hover: bright (5-10k -17.75 dB, >10k -42.11 dB)
+  - sfx_wake: bright (5-10k -15.47 dB, >10k -56.99 dB)
