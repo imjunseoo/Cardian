@@ -13,6 +13,8 @@ namespace Cardian
         public AnimSet Set { get; private set; }
         public string CurrentTag { get; private set; }
         public bool IsPlaying => _clip != null && !_finished;
+        /// <summary>지금 보이는 프레임(0부터, 태그 안 번호).</summary>
+        public int Frame => _frame;
 
         SpriteRenderer _sr;
         Image _img;

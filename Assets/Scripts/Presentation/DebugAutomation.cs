@@ -83,6 +83,12 @@ namespace Cardian
         public static void ApplyModel(BattleModel m)
         {
             if (int.TryParse(Arg("-cdTarget"), out int t)) m.ForcedTarget = t - 1;
+            // -cdDeckOnly a,b,c…: 덱을 이 카드들로 바꾼다(새 카드·석상 시험 캡처용, 뽑기는 목록 끝에서)
+            if (Arg("-cdDeckOnly") is string only && only.Length > 0)
+            {
+                m.DrawPile.Clear();
+                foreach (var id in only.Split(',')) if (Cards.Get(id.Trim()) != null) m.DrawPile.Add(id.Trim());
+            }
             // -cdHand a,b,c: 첫 손패에 그 카드들이 오도록 덱 맨 위로(뽑기는 목록 끝에서)
             var hand = Arg("-cdHand");
             if (!string.IsNullOrEmpty(hand))

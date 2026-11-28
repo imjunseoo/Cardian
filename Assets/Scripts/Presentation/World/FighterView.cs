@@ -87,6 +87,7 @@ namespace Cardian
             ("parry", "guard"), ("guard", "stance"), ("stagger", "hurt"), ("counter", "slash"), ("chain_thrust", "slash"),
             ("arcane_slash", "slash"), ("buff", "stance"), ("potion", "stance"), ("victory", "idle"), ("attack", "slash"),
             ("deflect_2", "deflect"), ("deflect", "parry"), ("attack_big", "attack"), ("wind", "stance"), ("jammed", "stance"), ("call", "stance"), ("throw", "attack"),
+            ("hurt", "bounce"), ("death", "burst"),
         };
 
         public string Resolve(string tag)

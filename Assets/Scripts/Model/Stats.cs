@@ -28,6 +28,16 @@ namespace Cardian
         public const float PerfectMul = 1.5f;
         public const int ClashMinKeys = 4;
         public const int ClashMaxKeys = 6;
+
+        // ── 3장(07 6·15절) ──
+        /// <summary>문지기 석상 시험 n번째(0부터 = 넘은 시험 수)의 경합 키: 4 → 5 → 6.</summary>
+        public static int TrialKeys(int passed) => 4 + passed;
+        /// <summary>시험 경합 시간: 키가 늘수록 0.5초씩 더(6키 = 4초). 07 11-4 "경합 시간은 메인이 정함".</summary>
+        public static float TrialTime(int keys) => ClashTime + 0.5f * (keys - 4);
+        /// <summary>사슬 걸기: 맞은 적의 이번 턴 공격 피해 −3(최소 1).</summary>
+        public const int HookWeaken = 3;
+        /// <summary>흘려받기: 경합 키 −1, 최소 3개.</summary>
+        public const int DeftKeyMinus = 1, DeftMinKeys = 3;
         public const int CounterBase = 6;
         public const int CounterPerKey = 2;
         /// <summary>튕겨내기 경합(UI_SPEC 15-3): 돌 하나마다 키 3개 · 2.0초. 돌이 여럿이면 무리로 이어 붙인다.</summary>
@@ -52,7 +62,7 @@ namespace Cardian
     /// None = 매 턴 무작위(톱니쥐: 두 마리가 같은 칸도) · RepeatHit = 맞은 칸 다시 · FirstSlot = 늘 1칸(투석) ·
     /// IdleFirst = 첫 턴엔 안 치고 그 뒤 RepeatHit(서 있는 놈) · Boss = 1→2→3 → 감기 → 물기(녹슨 이빨, 06 15절).
     /// </summary>
-    public enum EnemyHabit { None, RepeatHit, FirstSlot, IdleFirst, Boss }
+    public enum EnemyHabit { None, RepeatHit, FirstSlot, IdleFirst, Boss, Trial }
 
     public sealed class EnemyDef
     {
@@ -69,6 +79,8 @@ namespace Cardian
         public bool Ranged;
         /// <summary>경합 키 수(0 = 보통 4~6). 녹슨 이빨 = 5.</summary>
         public int ClashKeys;
+        /// <summary>3장 문지기 석상: 긴 칼(멀리서 침)·돌에 튕김·경합 쇳불꽃·마지막에 터져 가루(11-28). 시험 세 칸 규칙은 3장 구현 때(07 15절).</summary>
+        public bool Statue;
 
         public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax, int silverMin = 0, int silverMax = 0)
         {
@@ -95,6 +107,12 @@ namespace Cardian
             { Habit = EnemyHabit.IdleFirst, Art = "stander", ArtAlt = "moss_goblin_big" };
         public static readonly EnemyDef RustTooth = new EnemyDef("rusttooth", "녹슨 이빨", 90, 8, 10, 30, 40)
             { Habit = EnemyHabit.Boss, ClashKeys = 5, Art = "rust_fang", ArtAlt = "moss_goblin_big" };
+
+        // ── 3장 (07 15절) — 지금은 그림·연출 확인용 임시 수치(체력제). 시험 세 칸은 3장 구현 때 ──
+        /// <summary>문지기 석상(07 15절 안 A): 체력 = 남은 시험 3칸. 공격 카드는 튕김(피해 0), 2칸 경합에 이기면 시험 한 칸. 첫 턴은 기다림, 그 뒤 늘 2칸.
+        /// 한 방이 큼(이끼 덩치 8~10보다 아프게, 07 14-1).</summary>
+        public static readonly EnemyDef GateStatue = new EnemyDef("gate_statue", "문지기 석상", 3, 11, 13, 0, 0)
+            { Habit = EnemyHabit.Trial, ClashKeys = 4, Statue = true, Art = "gate_statue", ArtAlt = "moss_goblin_big" };
     }
 
     /// <summary>필드에서 닿으면 벌어지는 싸움 한 판: 적 1~3마리(앞에서부터).</summary>
@@ -134,7 +152,12 @@ namespace Cardian
         public static readonly EncounterDef StanderFight = new EncounterDef("ch2_fight_stander", 0, Enemies.Stander);
         public static readonly EncounterDef Colonnade = new EncounterDef("ch2_fight_colonnade", 0, Enemies.MossGoblin, Enemies.SlingGoblin, Enemies.MossGoblin) { Bg = "colonnade_bg" };
         public static readonly EncounterDef Boss = new EncounterDef("ch2_boss_rusttooth", 0, Enemies.RustTooth, Enemies.MossGoblin) { Bg = "colonnade_bg" };
-        public static readonly EncounterDef[] All = { Lone, Sight1, Sight2, Sight3, Trace1, Trace2, Vine, Cellar, StanderFight, Colonnade, Boss };
+        // 3장(07 5절). 석상 배경은 붉은 잎 마당 그림이 오기 전까지 옛 회랑
+        public static readonly EncounterDef Path3 = new EncounterDef("ch3_fight_path", 0, Enemies.MossGoblin, Enemies.MossGoblin);
+        public static readonly EncounterDef Roots3 = new EncounterDef("ch3_fight_roots", 0, Enemies.MossGoblinBig, Enemies.MossGoblin, Enemies.SlingGoblin);
+        public static readonly EncounterDef Sheep3 = new EncounterDef("ch3_fight_sheep", 0, Enemies.MossGoblinSmall, Enemies.SlingGoblin, Enemies.MossGoblinSmall);
+        public static readonly EncounterDef StatueBoss = new EncounterDef("ch3_boss_statue", 0, Enemies.GateStatue) { Bg = "colonnade_bg" };
+        public static readonly EncounterDef[] All = { Lone, Sight1, Sight2, Sight3, Trace1, Trace2, Vine, Cellar, StanderFight, Colonnade, Boss, Path3, Roots3, Sheep3, StatueBoss };
 
         public static EncounterDef Get(string id)
         {

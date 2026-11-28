@@ -42,6 +42,7 @@ import encode_ogg as E  # noqa: E402  (encode, rotations)
 import make_sfx  # noqa: E402  (per-sound loudness targets of the original set)
 
 ASSETS = HERE.parent / "Assets" / "Audio"
+STAGE = HERE / "build" / "ch3"  # candidates waiting for the user's listening check (opt stage=True); not in Assets
 
 
 def L(src, rel, at=0.0, db=0.0, rate=1.0, maxdur=None, key=None, rev=False, tail=None, ramp=None, hpf=None,
@@ -51,7 +52,10 @@ def L(src, rel, at=0.0, db=0.0, rate=1.0, maxdur=None, key=None, rev=False, tail
     db      gain;  rate: playback-rate pitch change (0.9 = 10 % lower, longer);  ramp=(r0, r1): rate glides
     rev     reverse (a decay becomes a swell);  tail: keep only the last N s (after rev)
     maxdur  cap the length with a fade;  hpf / lpf: per-layer filters"""
-    path = C.RAW / rel if (key or src) == "raw" else C.x(key or src, rel)
+    if src == "synth":  # our own synthesized material (ch3_synth.py)
+        path = HERE / "build" / "synth" / "ch3" / rel
+    else:
+        path = C.RAW / rel if (key or src) == "raw" else C.x(key or src, rel)
     return {"src": src, "path": path, "at": at, "db": db, "rate": rate, "maxdur": maxdur, "rev": rev, "tail": tail,
             "ramp": ramp, "hpf": hpf, "lpf": lpf, "peak_at": peak_at}
 
@@ -404,6 +408,91 @@ add("sfx_ui_tab",
     [L("kenney_ui", "switch7.ogg", lpf=5000.0), L("kenney_rpg", "bookFlip1.ogg", peak_at=0.02, maxdur=0.15, db=-14.0, lpf=5000.0)],
     "탭 넘기기(신규): 가벼운 스위치 '탁' + 아주 작은 종이 넘김(가방·장비·덱 탭)", target=-27.0)
 
+# ---------------------------------------------------------------- ch3 「붉은 나무 아래」 (2026-11-28) — 검수용(stage=True → build/ch3/SFX)
+# "synth" layers = ch3_synth.py (stone grinding, spreading cracks, ash dust, leaves, door breath, rune glow)
+R3 = "rubberduck"
+add("sfx_statue_crack",
+    [L("synth", "crack_spread.wav"), L("synth", "crack_small.wav", at=0.2, db=-6.0), L("synth", "crack_small.wav", at=0.38, db=-4.0),
+     L(R3, "stones_02.ogg", rate=0.7, at=0.1, db=-8.0), L(R3, "stones_01.ogg", rate=1.2, at=0.3, db=-10.0),
+     L("artisticdude", "inventory/metal-ringing.wav", rev=True, tail=0.45, hpf=1200.0, db=-14.0),
+     L("kenney_impact", "impactMining_004.ogg", rev=True, tail=0.45, rate=0.8, db=-8.0)],
+    "석상 금 번짐(3장): 칼끝이 닿은 자리에서 '빠지직' 금이 점점 빨라지며 온몸으로 번짐 + 낮게 차오르는 울림 + 새어 나오는 빛의 '이잉'. "
+    "0.5초 동안 커지다 끝 → 바로 sfx_statue_burst(석상 burst 시작에 재생, 7번째 프레임 = +500 ms에 터짐)",
+    target=-19.0, verb=(0.4, 0.1), fade_out=0.05, stage=True)
+add("sfx_statue_slam",
+    [boom(0), L("kenney_impact", "impactMining_003.ogg", rate=0.8, db=-3.0), L("kenney_impact", P.format(1), rate=0.7, db=-4.0),
+     ring("impactPlate_heavy_000.ogg", rate=0.55, db=-5.0), L(R3, "stones_04.ogg", rate=0.7, db=-3.0),
+     L("kenney_impact", "footstep_concrete_000.ogg", rate=0.6, db=-2.0), L("synth", "dust_small.wav", at=0.02, db=-8.0)]
+    + [L(R3, f"item_stone_0{_k + 1}.ogg", rate=_r, at=_t, db=_d) for _k, (_t, _r, _d) in
+       enumerate(((0.12, 0.9, -12.0), (0.2, 1.1, -14.0), (0.31, 0.8, -15.0)))],
+    "석상 내려찍기(3장): 큰 돌칼이 바닥을 '쿠웅' 찍음(저음 폭발 + 돌바닥 깨짐 + 칼날 쇳소리) + 먼지 + 돌 부스러기 튐. 파일 시작 = 맞는 순간",
+    target=-14.5, verb=(1.2, 0.2), drive=1.2, stage=True)
+add("sfx_statue_burst",
+    [boom(0), boom(2, rate=0.7, db=-2.0), boom(3, rate=0.6, at=0.03, db=-4.0), L("kenney_impact", "impactMining_001.ogg", rate=0.5, db=-4.0),
+     L(R3, "stones_03.ogg", rate=0.8, db=-3.0), L(R3, "stones_02.ogg", rate=0.9, at=0.05, db=-6.0),
+     L("synth", "dust_burst.wav", db=-2.0), L("synth", "leaves_burst.wav", at=0.02, db=-8.0)]
+    + [L(R3, f"item_stone_0{1 + _k % 4}.ogg", rate=_r, at=_t, db=_d) for _k, (_t, _r, _d) in
+       enumerate(((0.16, 0.9, -10.0), (0.27, 1.1, -12.0), (0.36, 0.8, -13.0), (0.5, 1.2, -15.0), (0.68, 1.0, -17.0), (0.9, 0.9, -19.0)))]
+    + [L(R3, "item_gem_03.ogg", db=-16.0, rate=_r, at=_t) for _t, _r in ((0.30, 1.0), (0.38, 1.26), (0.46, 1.5))],
+    "석상 터짐(3장, 가장 큰 한 방): 돌이 '펑' 하고 터짐(깊은 저음 폭발 여러 겹 + 돌 깨짐) + 잿빛 가루 '화악' + 붉은 잎 바스락 + 돌 조각이 "
+    "흩어져 떨어짐 → 0.3초부터 금빛 알갱이 '띵띵띵'(보상 카드가 떠오름), 긴 잔향(월드 슬로 동안). 파일 시작 = 깨지는 순간",
+    target=-13.0, verb=(2.2, 0.3), drive=1.3, fade_out=0.8, stage=True)
+add("sfx_statue_grind",
+    [L("synth", "grind_wake.wav"), L(R3, "stones_03.ogg", rate=0.5, at=0.3, db=-8.0),
+     L("kenney_rpg", "creak2.ogg", rate=0.5, at=0.2, lpf=1500.0, db=-10.0),
+     L(R3, "item_stone_04.ogg", rate=0.8, at=0.6, db=-16.0), L(R3, "item_stone_03.ogg", rate=0.8, at=0.95, db=-16.0),
+     L("kenney_impact", "impactMining_004.ogg", rate=0.8, at=1.3, db=-6.0)],
+    "석상 깨어남(3장): 돌 관절이 '그그극' 갈리며 고개를 듦 + 낮은 돌 신음 + 부스러기가 떨어짐 → 1.3초 자세를 잡으며 '쿵'(약 2초)",
+    target=-18.0, verb=(1.0, 0.18), fade_out=0.3, stage=True)
+add("sfx_statue_bounce",
+    [L(R3, "stones_04.ogg"), L("kenney_impact", "footstep_concrete_000.ogg", rate=0.8, db=-2.0),
+     L("kenney_impact", "impactPunch_medium_001.ogg", db=-6.0),
+     L("starninjas", CL.format(4), key="starninjas_clash", rate=0.85, maxdur=0.3, lpf=2500.0, db=-6.0),
+     L("synth", "crack_small.wav", at=0.01, db=-10.0), L(R3, "item_stone_04.ogg", at=0.06, db=-14.0)],
+    "공격이 돌에 튕김(3장, 자주 남): 칼이 돌에 '퉁' 막히는 둔탁한 소리 + 먹먹한 칼 소리 + 돌 부스러기. 반짝임 없음(적 타격과 구분, 약 0.4초)",
+    target=-20.0, verb=(0.4, 0.1), fade_out=0.1, stage=True)
+add("sfx_trial_pass",
+    [L("synth", "crack_small.wav", db=-4.0), L(R3, "stones_01.ogg", rate=1.3, db=-10.0),
+     ring("impactBell_heavy_000.ogg", rate=1.5, at=0.03, db=-2.0), ring("impactBell_heavy_003.ogg", rate=2.0, at=0.03, db=-8.0),
+     L("jaggedstone", MAG.format(2), key="raw", at=0.05, db=-6.0)]
+    + [L(R3, "item_gem_03.ogg", db=-12.0, rate=_r, at=_t) for _t, _r in ((0.12, 1.0), (0.2, 1.26), (0.28, 1.5))],
+    "시험 한 칸 넘김(3장): 석상에 금이 '빡' 가고 맑은 종이 '댕—' 길게 울림 + 마법음 + 올라가는 금빛 반짝임 3번(약 1.8초)",
+    target=-16.0, bright=True, verb=(1.6, 0.24), stage=True)
+add("sfx_door_insert",
+    [L("kenney_casino", "card-slide-5.ogg"), L("kenney_impact", "impactWood_medium_000.ogg", rate=0.8, at=0.32, db=-6.0),
+     L(R3, "item_stone_02.ogg", rate=0.8, at=0.32, db=-6.0), L("synth", "rune_glow.wav", at=0.3, hpf=500.0, db=-12.0)],
+    "돌문 홈에 카드를 끼움(3장): 패가 홈으로 '스르륵' 미끄러져 들어가고 0.32초 '똑' 자리 잡음 + 홈이 낮게 '웅' 받아들임(약 1.5초)",
+    target=-21.0, verb=(0.8, 0.16), fade_out=0.3, stage=True)
+add("sfx_door_roll",
+    [L("synth", "door_breath.wav"), boom(4, rate=0.6, at=0.05, db=-6.0), L("synth", "grind_roll.wav", at=0.8),
+     L(R3, "stones_03.ogg", rate=0.6, at=1.0, db=-10.0), L(R3, "stones_02.ogg", rate=0.5, at=2.0, db=-12.0),
+     L("synth", "dust_small.wav", at=0.9, db=-14.0),
+     L("kenney_impact", "impactMining_002.ogg", rate=0.6, at=3.3, db=-3.0),
+     L("kenney_impact", "footstep_concrete_000.ogg", rate=0.5, at=3.3, db=-6.0)],
+    "둥근 돌문이 굴러 열림(3장): 돌문이 숨 쉬듯 한 번 '우웅' 떨리고(0~0.9초) → 0.8초부터 무겁게 '그르르릉' 굴러감 + 틈의 가루 → "
+    "3.3초 다 열려 '쿵'(약 4.5초)", target=-17.0, verb=(1.6, 0.25), fade_out=0.6, stage=True)
+add("sfx_rune_glow",
+    [L("synth", "rune_glow.wav"), L("jaggedstone", MAG.format("6_0"), key="raw", rev=True, tail=0.5, db=-8.0),
+     L("jaggedstone", MAG.format(3), key="raw", at=0.45, db=-12.0), L(R3, "item_gem_01.ogg", rate=0.8, db=-12.0)],
+    "뿌리 문양·각인이 푸르게 켜짐(3장): 작은 '팅'과 함께 부드러운 화음이 '우우웅' 차오르고 작은 반짝임이 떠오름(약 1.5초). "
+    "sfx_rune(칼에 찍는 '칭')과 구분", target=-21.0, verb=(1.4, 0.25), fade_out=0.3, stage=True)
+add("sfx_mural_read",
+    [L(R3, "item_gem_04.ogg", rate=0.75, lpf=4000.0), L(R3, "item_gem_02.ogg", rate=0.9, at=0.1, db=-8.0, lpf=4000.0),
+     L("jaggedstone", MAG.format(5), key="raw", lpf=6000.0, db=-14.0), L(R3, "book_01.ogg", db=-14.0)],
+    "벽화 읽기(3장): 손끝이 벽을 스치는 아주 작은 소리 + 부드러운 '띠링' 반짝임(약 1초)", target=-24.0, verb=(1.2, 0.22), stage=True)
+add("sfx_chain_hook",
+    [L("artisticdude", "battle/swing.wav", rate=1.3, db=-8.0), L(R3, "chain_02.ogg", peak_at=0.06, db=-4.0),
+     L("kenney_rpg", "metalLatch.ogg", rate=0.8, peak_at=0.16), L("kenney_rpg", "metalClick.ogg", rate=0.7, peak_at=0.17, db=-6.0),
+     L(R3, "chain_01.ogg", rate=0.8, at=0.22, db=-2.0), L(R3, "chain_03.ogg", rate=0.7, at=0.3, maxdur=0.5, db=-6.0),
+     L("vehicle", "sword-thermos-scrape-01.wav", rate=0.6, at=0.25, maxdur=0.35, hpf=800.0, db=-12.0)],
+    "사슬 걸기(3장 새 카드): '휙' 던진 사슬이 0.16초에 '철컥' 걸리고 → 0.22초부터 '촤르륵' 팽팽하게 당겨짐(약 0.9초). sfx_chain_throw와 구분",
+    target=-19.5, bright=True, verb=(0.4, 0.1), drive=1.1, stage=True)
+add("sfx_deft_parry",
+    [L("starninjas", CL.format(5), key="starninjas_clash", rate=1.25, maxdur=0.4, db=-4.0), shing(db=-8.0, at=0.02),
+     sparkle(2, db=-16.0, rate=1.3, maxdur=0.3), L("artisticdude", "battle/swing2.wav", rate=1.6, at=0.04, db=-14.0)],
+    "흘려받기(3장 새 카드): 칼끝으로 가볍게 '챙' 받아 '스르릉' 흘려보냄 + 스치는 바람 + 작은 반짝임. sfx_parry보다 가볍고 짧음(약 0.6초)",
+    target=-18.0, bright=True, verb=(0.6, 0.14), stage=True)
+
 LOOPS = {
     "bgm_forest_battle": {"src": "heartfelt", "path": C.RAW / "oga_heartfelt_battle_loop.ogg", "target": -18.0,
                           "fold_ms": 8.0, "desc": "Heartfelt Battle(루프용, 현악·피아노·호른 판타지 전투곡) 153.6초. "
@@ -436,6 +525,26 @@ LOOPS = {
     "bgm_dream": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_dream.wav", "target": -21.0, "fold_ms": 0.0,
                   "desc": "꿈(신규, 원곡): 박자 없는 48초 루프. 낮은 A 드론에 맥놀이·삼전음, 단2도로 비벼지는 화음이 숨 쉬듯 "
                           "부풀고, 6초마다 숨소리, 아무것도 없는 데서 거꾸로 차오르는 종(A·E♭), 희미하고 느린 심장 소리(−21 LUFS)"},
+    # chapter 3 「붉은 나무 아래」 (make_ch3.py, original) — 검수용: stage=True → build/ch3/BGM (사용자가 고르면 Assets)
+    "bgm_red_tree": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_red_tree.wav", "target": -19.0, "fold_ms": 0.0, "stage": True,
+                     "desc": "붉은 나무 아래(3장 필드, 원곡): A 에올리안 3/4, 84 BPM, 40마디 85.71초. 핑거피킹 기타·쓸쓸한 오카리나 테마·"
+                             "낮고 따뜻한 피들 대선율, C절에 떨어지는 붉은 잎 벨 3음과 1장 꿈의 거꾸로 차오르는 종(기시감) 한 번(−19 LUFS)"},
+    "bgm_ruin_inner": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_ruin_inner.wav", "target": -20.0, "fold_ms": 0.0, "stage": True,
+                       "desc": "유적 안(3장 뿌리 계단·벽화의 방, 원곡): D 도리안, D 지속음 위에서 화음만 바뀌는 60 BPM 24마디 96.0초. "
+                               "낮은 드론·물방울 같은 하프·푸른 각인 불빛 같은 높은 종(긴 메아리)·먼 오카리나. 조용하고 신비롭게(−20 LUFS)"},
+    "bgm_statue": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_statue.wav", "target": -17.0, "fold_ms": 0.0, "stage": True,
+                   "desc": "문지기 석상전(3장 보스, 원곡): E 프리지안/단조, 98 BPM 32마디 78.37초. 3+3+2 '돌의 행진' 타이코·낮은 현악 "
+                           "8분 반복·낮은 호른 합창 테마·큰 종 울림·합창 패드·피들 긴 음·프리지안 F 브레이크다운. 녹슨 이빨보다 느리고 "
+                           "무겁고 장중하게(−17 LUFS)"},
+    "bgm_altar": {"src": "synth", "path": HERE / "build" / "masters" / "bgm_altar.wav", "target": -20.0, "fold_ms": 0.0, "stage": True,
+                  "desc": "빈 제단·3장 끝(원곡): D장조 63 BPM 24마디 91.43초. 하프·부드러운 피아노, B절에 리에트 집의 오르골 테마를 "
+                          "느리고 슬픈 화음으로, C절 독주 피들. 북 없이 고요하게(−20 LUFS)"},
+    "amb_ruin": {"src": "synth", "path": HERE / "build" / "masters" / "amb_ruin.wav", "target": -24.0, "fold_ms": 0.0, "stage": True,
+                 "desc": "유적 안 앰비언스(3장, 합성): 60초. 돌 틈 바람과 틈 휘파람, 두세 군데 물방울(긴 동굴 잔향), 먼 돌 부스러기, "
+                         "아주 낮은 각인 웅웅거림. 새소리 없음(−24 LUFS)"},
+    "amb_red_tree": {"src": "synth", "path": HERE / "build" / "masters" / "amb_red_tree.wav", "target": -24.0, "fold_ms": 0.0, "stage": True,
+                     "desc": "붉은 나무 앰비언스(3장, 합성): 60초. 잎 바스락과 부드러운 바람(돌풍 때 바스락이 짙어짐), 큰 나무 가지의 "
+                             "느린 삐걱 2번, 잎 하나가 내려앉는 작은 바스락. 새·시냇물·시계 없음(−24 LUFS)"},
 }
 
 
@@ -562,10 +671,12 @@ def credits(srcs):
 
 
 # ------------------------------------------------------------------ main
-def build_sfx(meta):
-    dst = ASSETS / "SFX"
-    dst.mkdir(parents=True, exist_ok=True)
+def build_sfx(meta, staged_only=False):
     for order, (name, (layers, opt, desc)) in enumerate(SPEC.items()):
+        if staged_only and not opt.get("stage"):
+            continue
+        dst = (STAGE if opt.get("stage") else ASSETS) / "SFX"
+        dst.mkdir(parents=True, exist_ok=True)
         target = opt.get("target", make_sfx.SFX.get(name, (None, -20.0))[1])
         if opt.get("synth"):  # original synthesized sound (make_sfx.py) as the base
             m = make_sfx.SFX[opt["synth"]][0]()
@@ -599,7 +710,7 @@ def build_sfx(meta):
         srcs = [(l["src"], l["path"]) for l in layers + opt.get("anchor_layers", [])]
         if opt.get("synth"):
             srcs.append(("synth", Path("make_sfx.py")))
-        meta[name] = {"desc": desc, "credits": credits(srcs), "lpf": fc, "bright_ok": ok, "order": order,
+        meta[name] = {"desc": desc, "credits": credits(srcs), "lpf": fc, "bright_ok": ok, "order": order, "stage": bool(opt.get("stage")),
                       "shift_s": round(shift, 3) if shift is not None else None,
                       "peak_s": round(env_peak(m)[0] / SR, 3), "dur": round(len(m) / SR, 3),
                       "lufs_m": round(momentary_max(m), 1), "tp": round(float(a2db(true_peak(m))), 1),
@@ -608,9 +719,12 @@ def build_sfx(meta):
               f"5-10k {b['high5k-10k']:6.1f}{'' if ok else ' (bright)'}  LUFS-M {meta[name]['lufs_m']:6.1f} / {target}")
 
 
-def build_loops(meta):
-    dst = ASSETS / "BGM"
+def build_loops(meta, staged_only=False):
     for name, o in LOOPS.items():
+        if staged_only and not o.get("stage"):
+            continue
+        dst = (STAGE if o.get("stage") else ASSETS) / "BGM"
+        dst.mkdir(parents=True, exist_ok=True)
         y, sr = sf.read(str(o["path"]), always_2d=True)
         y = y.T.astype(float)
         if y.shape[0] == 1:
@@ -646,7 +760,7 @@ def build_loops(meta):
         assert best, f"{name}: no encoding passed"
         tmp.replace(dst / f"{name}.ogg")
         b = band_ratios(y)
-        meta[name] = {"desc": o["desc"], "credits": credits([(o["src"], o["path"])]), "lpf": fc, "bright_ok": ok,
+        meta[name] = {"desc": o["desc"], "credits": credits([(o["src"], o["path"])]), "lpf": fc, "bright_ok": ok, "stage": bool(o.get("stage")),
                       "dur": round(y.shape[-1] / SR, 3), "samples": int(y.shape[-1]), "lufs_i": round(integrated_lufs(y), 1),
                       "tp": round(best[2], 1), "seam": round(best[3], 2), "rot_s": round(best[0] / SR, 3),
                       "hi": round(b["high5k-10k"], 1)}
@@ -655,15 +769,17 @@ def build_loops(meta):
 
 
 def main(only=None):
+    """only: None = everything, "sfx" = all SFX (keep loop entries), "ch3" = staged candidates only (keep the rest)"""
     meta = {}
-    build_sfx(meta)
+    staged = only == "ch3"
+    build_sfx(meta, staged_only=staged)
     if only != "sfx":
-        build_loops(meta)
-    else:  # keep the loop entries of the previous run
+        build_loops(meta, staged_only=staged)
+    if only in ("sfx", "ch3"):  # keep the entries this run did not rebuild
         old = HERE / "build" / "cc0_assets.json"
         if old.exists():
             for k, v in json.loads(old.read_text(encoding="utf-8")).items():
-                if k not in meta and not k.startswith("sfx_"):
+                if k not in meta and (staged or not k.startswith("sfx_")):
                     meta[k] = v
     (HERE / "build" / "cc0_assets.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print("build/cc0_assets.json written")

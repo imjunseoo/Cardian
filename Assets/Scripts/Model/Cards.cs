@@ -38,8 +38,14 @@ namespace Cardian
         public static readonly CardDef Guard = new CardDef("guard", "막기", CardKind.Defense, 5, "받는 피해 -5", 2, "3칸: -8");
         public static readonly CardDef Potion = new CardDef("potion", "응급약", CardKind.Defense, 6, "HP +6", 1, "2칸: +3 추가");
         public static readonly CardDef Parry = new CardDef("parry", "패링", CardKind.Defense, 0, "적이 이 칸을 노리면 경합");
+        // 3장(02 C절): 미렐의 선금 · 석상의 형
+        public static readonly CardDef ChainHook = new CardDef("chain_hook", "사슬 걸기", CardKind.Attack, 3, "피해 3, 맞은 적 공격 -3");
+        public static readonly CardDef DeftParry = new CardDef("deft_parry", "흘려받기", CardKind.Defense, 0, "패링 + 경합 키 -1");
 
-        public static readonly CardDef[] All = { Slash, ChainThrust, ArcaneSlash, Hone, Rune, Guard, Potion, Parry };
+        /// <summary>노린 칸에 있으면 경합이 되는 카드(패링·흘려받기).</summary>
+        public static bool IsParry(string id) => id == "parry" || id == "deft_parry";
+
+        public static readonly CardDef[] All = { Slash, ChainThrust, ArcaneSlash, Hone, Rune, Guard, Potion, Parry, ChainHook, DeftParry };
 
         static Dictionary<string, CardDef> _byId;
 

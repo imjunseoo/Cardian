@@ -39,6 +39,10 @@ namespace Cardian
         /// <summary>보스: 1→2→3→감기→물기 순서의 몇 번째인가 · 다음 턴 멈춤(물기 경합에 짐) · 졸개를 불렀는가.</summary>
         public int Step;
         public bool Jammed, Called;
+        /// <summary>사슬 걸기에 맞음: 이번 턴 공격 피해 −n(턴마다 0으로).</summary>
+        public int Weak;
+        /// <summary>문지기 석상이 넘겨 준 시험 수(체력 = 남은 시험).</summary>
+        public int Passed => Def.Statue ? Def.MaxHp - Hp : 0;
         public bool Alive => Hp > 0;
         public BattleFoe(EnemyDef def) { Def = def; Hp = def.MaxHp; }
     }
@@ -50,6 +54,7 @@ namespace Cardian
         public int RawDamage;
         public bool Parried;   // 노린 칸에 패링 카드 → 경합
         public bool Bite;      // 녹슨 이빨 물어뜯기(피해 ×2, 경합에 지면 다음 턴 멈춤)
+        public int Weakened;   // 사슬 걸기로 줄어든 양
         /// <summary>돌 묶음(투석 고블린이 패링 칸으로 같이 던진 돌). 비었으면 보통 공격.</summary>
         public readonly List<StoneHit> Stones = new List<StoneHit>();
         public int Blocked;
@@ -199,6 +204,7 @@ namespace Cardian
             {
                 if (!f.Alive) continue;
                 f.Acted = false;
+                f.Weak = 0;
                 f.Move = FoeMove.Attack;
                 int random = Rng.Range(0, Stats.SlotCount); // 버릇이 있어도 난수는 적마다 늘 한 번 뽑는다(씨앗 재현성)
                 int slot;
@@ -210,6 +216,10 @@ namespace Cardian
                         else slot = f.LastHitSlot >= 0 ? f.LastHitSlot : random;
                         break;
                     case EnemyHabit.Boss: slot = BossPlan(f, ref summon); break;
+                    case EnemyHabit.Trial: // 문지기 석상: 첫 턴은 검을 맞댄 채 기다리고, 그 뒤 늘 가운데(2칸)
+                        if (Turn == 1) { f.Move = FoeMove.Idle; slot = -1; }
+                        else slot = 1;
+                        break;
                     case EnemyHabit.RepeatHit: slot = f.LastHitSlot >= 0 ? f.LastHitSlot : random; break;
                     default: slot = random; break;
                 }
@@ -336,7 +346,13 @@ namespace Cardian
 
         // ───────────── 계산 ─────────────
 
-        public List<SlotAction> Preview() => ComputePlan(Slots, Gear, Whet, Foes[Focus].Def.Ranged);
+        public List<SlotAction> Preview()
+        {
+            var plan = ComputePlan(Slots, Gear, Whet, Foes[Focus].Def.Ranged);
+            if (Foes[Focus].Def.Statue) // 돌이라 공격 카드는 튕긴다(07 6절)
+                foreach (var a in plan) if (a.Card.Kind == CardKind.Attack) { a.DamagePerHit = 0; a.Notes.Add("돌: 튕김"); }
+            return plan;
+        }
 
         /// <summary>
         /// 칸 성격 + 카드별 자리 보너스 + 강화 카드를 미리 계산(GDD 5절).
@@ -408,7 +424,7 @@ namespace Cardian
                             if (gear.Block != 0) a.Notes.Add($"장비 막기 +{gear.Block}");
                         }
                         else if (c.Id == "potion") { a.Heal = c.Value + (i == 1 ? Stats.PotionLinkExtra : 0); if (i == 1) a.Notes.Add($"연계 +{Stats.PotionLinkExtra}"); }
-                        else if (c.Id == "parry") a.IsParry = true;
+                        else if (Cards.IsParry(c.Id)) a.IsParry = true;
                         break;
                 }
                 result.Add(a);
@@ -446,8 +462,10 @@ namespace Cardian
             dmg = Math.Max(0, dmg);
             var f = Cur;
             if (!f.Alive) return 0;
+            if (f.Def.Statue) dmg = 0; // 돌: 공격으로는 깎이지 않는다(시험은 경합으로만)
             f.Hp = Math.Max(0, f.Hp - dmg);
             if (dmg > 0 && HitSlot >= 0 && Acting < 0) f.LastHitSlot = HitSlot;
+            if (dmg > 0 && Acting < 0 && ValidSlot(HitSlot) && Slots[HitSlot] == "chain_hook") f.Weak = Stats.HookWeaken; // 사슬 걸기: 맞은 적 하나만
             if (f.Hp == 0)
             {
                 if (AliveCount == 0) Phase = Phase.Victory;
@@ -521,8 +539,9 @@ namespace Cardian
             int slot = foe.TargetSlot;
             var r = new EnemyAttackResult { Foe = next, Slot = slot, RawDamage = Rng.Range(Enemy.AtkMin, Enemy.AtkMax + 1), Bite = foe.Move == FoeMove.Bite };
             if (r.Bite) r.RawDamage *= Stats.BiteMult;
+            if (foe.Weak > 0) { int w = Math.Min(foe.Weak, r.RawDamage - 1); r.RawDamage -= w; r.Weakened = w; }
             LastEnemyAttack = r;
-            if (ValidSlot(slot) && Slots[slot] == "parry")
+            if (ValidSlot(slot) && Cards.IsParry(Slots[slot]))
             {
                 r.Parried = true;
                 if (foe.Def.Ranged)
@@ -539,7 +558,17 @@ namespace Cardian
                     int n = r.Stones.Count;
                     Clash = Clash.Stones(Rng, n, Stats.StoneKeys, Math.Max(1f, Stats.StoneTime * n + Gear.ClashTime));
                 }
-                else Clash = new Clash(Rng, Gear.ClashLimit(Stats.ClashTime), foe.Def.ClashKeys);
+                else
+                {
+                    int keys = foe.Def.Statue ? Stats.TrialKeys(foe.Passed) : foe.Def.ClashKeys;
+                    float time = foe.Def.Statue ? Stats.TrialTime(keys) : Stats.ClashTime;
+                    if (Slots[slot] == "deft_parry") // 흘려받기: 키 −1(최소 3)
+                    {
+                        if (keys == 0) keys = Rng.Range(Stats.ClashMinKeys, Stats.ClashMaxKeys + 1);
+                        keys = Math.Max(Stats.DeftMinKeys, keys - Stats.DeftKeyMinus);
+                    }
+                    Clash = new Clash(Rng, Gear.ClashLimit(time), keys);
+                }
                 Phase = Phase.ParryClash;
             }
             else
@@ -589,6 +618,15 @@ namespace Cardian
             }
             if (Clash.State == ClashState.Success)
             {
+                var tf = Foes[last.Foe];
+                if (tf.Def.Statue)
+                {
+                    // 시험 한 칸 넘김(07 15절): 체력 = 남은 시험. 셋을 넘으면 승리. 돌려주는 값 = 넘은 시험 수
+                    tf.Hp = Math.Max(0, tf.Hp - 1);
+                    Phase = AliveCount == 0 ? Phase.Victory : Phase.Counter;
+                    Notify();
+                    return tf.Passed;
+                }
                 Phase = Phase.Counter;
                 if (last.Bite) Foes[last.Foe].Jammed = true; // 톱니가 걸려 다음 턴 멈춤
                 int counter = Stats.CounterDamage(Clash.Keys.Length);

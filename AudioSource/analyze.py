@@ -2,6 +2,7 @@
 
 python analyze.py            -> metrics + all sheets
 python analyze.py --no-png   -> metrics only
+python analyze.py --dir build/ch3 [--no-png]  -> the staged candidates (report/ch3/)
 """
 import json
 import sys
@@ -29,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 AUD = ROOT / "Assets" / "Audio"
 REP = Path(__file__).resolve().parent / "report"
 LOOPS = ("bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field", "bgm_home", "bgm_dream", "bgm_title",
-         "bgm_ruin_field", "bgm_boss")
+         "bgm_ruin_field", "bgm_boss", "bgm_red_tree", "bgm_ruin_inner", "bgm_statue", "bgm_altar", "amb_ruin",
+         "amb_red_tree")
 
 
 def spec_ax(ax, x, title, nper=1024, fmax=16000):
@@ -105,9 +107,14 @@ def seam_plot(name, x, path):
 
 
 def main():
+    global AUD, REP
     png = "--no-png" not in sys.argv
-    REP.mkdir(exist_ok=True)
+    if "--dir" in sys.argv:
+        AUD = Path(__file__).resolve().parent / sys.argv[sys.argv.index("--dir") + 1]
+        REP = REP / AUD.name
+    REP.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in AUD.rglob("*") if p.suffix.lower() in (".wav", ".ogg"))
+    kind = {}
     metrics = {}
     loaded = {}
     sfx_meta = {}
@@ -127,6 +134,7 @@ def main():
         m["sr"] = sr
         metrics[name] = m
         loaded[name] = x
+        kind[name] = f.parent.name
         # ---- checks
         if sr != 44100:
             problems.append(f"{name}: sample rate {sr}")
@@ -177,10 +185,10 @@ def main():
             print("  -", w)
 
     if png:
-        sfx = [(n, loaded[n]) for n in metrics if metrics[n]["file"].split("/")[2] == "SFX"]
+        sfx = [(n, loaded[n]) for n in metrics if kind[n] == "SFX"]
         for i in range(0, len(sfx), 12):
             sheet(sfx[i:i + 12], REP / f"spec_sfx_{i // 12 + 1}.png")
-        longs = [(n, loaded[n]) for n in metrics if metrics[n]["file"].split("/")[2] != "SFX"]
+        longs = [(n, loaded[n]) for n in metrics if kind[n] != "SFX"]
         for n, x in longs:
             sheet([(n, x)], REP / f"spec_{n}.png", cols=1)
             if n in LOOPS:

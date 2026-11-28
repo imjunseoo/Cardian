@@ -53,6 +53,28 @@ namespace Cardian
                 if (k >= 5) Ch2.BeatBoss(State);
                 if (k >= 6) Ch2.FindWoodcutter(State);
             }
+            if (DebugAutomation.Arg("-cdCh3") is string c3) // 캡처용: 3장 그 단계까지 진행한 상태로(sleep·guild·gate·go·roots·door·mural·yard·altar·end)
+            {
+                State = new GameState();
+                State.Quest.Accept(); for (int i = 0; i < 3; i++) State.Quest.Progress(); State.ReportQuest();
+                State.Flags.Add(Ch1.Ended); State.Flags.Add(Ch1.DreamSeen);
+                Ch2.StartChapter(State); State.Flags.Add(Ch2.GurukMet); Ch2.Sleep(State); State.Flags.Add(Ch2.SheetSeen); Ch2.Accept(State);
+                Ch2.FindTrace(State, 1); Ch2.FindTrace(State, 2); Ch2.BeatBoss(State); Ch2.FindWoodcutter(State); Ch2.Report(State);
+                string[] order = { "sleep", "guild", "gate", "go", "roots", "door", "mural", "yard", "altar", "end" };
+                int k = System.Array.IndexOf(order, c3);
+                if (k >= 1) Ch3.StartChapter(State);
+                if (k >= 2) Ch3.MeetMoa(State);
+                if (k >= 3) Ch3.Join(State);
+                if (k >= 4) { State.Flags.Add(Ch3.TreeSeen); State.Flags.Add(Ch3.RootsWon); State.Flags.Add(Ch3.LeafSeen); State.Flags.Add(Ch3.PathWon); }
+                if (k >= 5) for (int i = 1; i <= Ch3.Roots; i++) Ch3.FindRoot(State, i);
+                if (k >= 6) Ch3.OpenDoor(State);
+                if (k >= 7) for (int i = 1; i <= Ch3.Murals; i++) Ch3.ReadMural(State, i);
+                if (k >= 8) { State.Flags.Add(Ch3.StatueSeen); State.Flags.Add(Ch3.StatueDone); Ch3.BeatStatue(State); }
+                if (k >= 9) Ch3.SeeAltar(State);
+                string[] maps = { "riet_home", "guild_hall", "guild_hall", "red_tree", "red_tree", "red_tree", "ruin_mural", "ruin_yard", "ruin_yard", "red_tree" };
+                float[,] at = { { 6, 2 }, { 9, 5 }, { 9, 5 }, { 25, 37 }, { 25, 30 }, { 25, 30 }, { 4, 7 }, { 5, 8 }, { 5, 2 }, { 25, 30 } };
+                if (k >= 0) { State.Map = maps[k]; State.PosX = at[k, 0]; State.PosY = at[k, 1]; }
+            }
             if (DebugAutomation.Flag("-cdGiveItems")) // 캡처용: 소모품·장비를 하나씩(16절 화면 확인)
             {
                 foreach (var c in Items.Consumables) State.GrantItem(c.Id, c.Id == "use_salve" ? 3 : 1);
@@ -93,6 +115,13 @@ namespace Cardian
                     var l = StoryDb.Get(id);
                     if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch2.TipTarget(id) });
                 }
+                // 3장: 사슬 걸기 · 문지기 석상(시험 세 번) · 흘려받기(Ch3.BattleTips, 글은 ch3.json)
+                int passed = 0; foreach (var f in m.Foes) passed += f.Passed;
+                foreach (var id in Ch3.BattleTips(moment, m.Turn, alive, m.Hand, passed, State))
+                {
+                    var l = StoryDb.Get(id);
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch3.TipTarget(id) });
+                }
                 return pages;
             };
             DebugAutomation.Init(this);
@@ -117,7 +146,9 @@ namespace Cardian
             {
                 var r = State.Win(_enc.Foes, Model.HeroHp, FieldRng, _foeFlag, _enc.Sight > 0);
                 Ch2Win(_enc.Id, ref r);
-                Ui.ResultNote = r.BlankCards > 0 ? $"은화 +{r.Silver}닢 · 빈 패 1장을 주웠다" : $"은화 +{r.Silver}닢";
+                Ch3Win(_enc.Id, ref r);
+                Ui.ResultNote = _enc.Id == "ch3_boss_statue" ? StoryDb.Text("ch3_trial_done", "시험을 모두 넘었다")
+                              : r.BlankCards > 0 ? $"은화 +{r.Silver}닢 · 빈 패 1장을 주웠다" : $"은화 +{r.Silver}닢";
                 _returnToast = r.QuestJustDone ? StoryDb.Text("ch1_note_done", "의뢰 달성: 길드에 보고하자")
                              : r.BlankCards > 0 ? StoryDb.Text("ch1_note_kill", "", State.Quest.Count) : $"은화 +{r.Silver}닢";
                 _returnTalk = r.BlankCards > 0 ? Ch1.BlankLine(State.BlankCards) : null; // 빈 패를 주운 뒤의 혼잣말
@@ -311,6 +342,18 @@ namespace Cardian
                 case "ch2_fight_vine": Ch2.MeetSide(State, Ch2.Vine); break;
                 case "ch2_fight_cellar": Ch2.MeetSide(State, Ch2.Cellar); break;
                 case "ch2_fight_stander": Ch2.MeetSide(State, Ch2.Guruk); break;
+            }
+        }
+
+        /// <summary>3장 싸움의 결과(07 5절): 뿌리 길·붉은 나무 앞·솜털이 = 빈 패 1장, 석상 = 없음(흘려받기는 필드 장면에서), 솜털이 = 할 일 끝.</summary>
+        void Ch3Win(string id, ref BattleReward r)
+        {
+            switch (id)
+            {
+                case "ch3_fight_path": case "ch3_fight_roots": case "ch3_fight_sheep":
+                    if (State.Flags.Add("blank:" + id)) { State.BlankCards++; r.BlankCards = 1; }
+                    if (id == "ch3_fight_sheep") Ch3.MeetSide(State, Ch3.Sheep);
+                    break;
             }
         }
 

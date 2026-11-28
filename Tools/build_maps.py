@@ -425,11 +425,16 @@ def mornhill():
     m.obj('npc', 26, 22, id='guruk', art='npc_guruk', alt='npc_villager_a', when='ch2')   # 구룩 행상(광장)
     m.obj('npc', 25, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='side:sq2_sheep')   # 양치기 할멈(숲 문 옆)
 
+    # 3장 [B] 길드 앞(07 8-3): 길드 문 옆에 미렐, 짐 보따리 멘 도윈 — 장면이 끝나면 미렐은 따라오고 도윈은 숲으로
+    m.obj('npc', 24, 11, id='mirel', art='npc_mirel', alt='npc_villager_a', when='ch3gate')
+    m.obj('npc', 25, 10, id='dowin', art='npc_dowin', when='ch3gate')
+    m.obj('npc', 26, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='ch3')       # 3장: 솜털이, 또
+    m.obj('npc', 20, 24, id='woodcutter', art='npc_woodcutter', alt='npc_villager_a', when='ch3')  # 3장: 길을 잊은 나무꾼(광장)
     m.obj('look', 22, 9, id='ch1_look_crest', block=False)            # 문 위 길드 문장: 문 옆 칸(벽 그림을 눌러도 됨) — 표지판 안 세움(11-27)
     # 숲 어귀(문 그림 없음, 사용자 11-28 "문을 없애도 괜찮을 듯") — 절벽 사이 세 칸 고갯길 끝이 출구 · 표지판 · 도윈이 망보는 자리
     m.obj('exit', 24, 0, to='start_forest', toX=10 + FOREST_PAD, toY=59 + FOREST_PAD, gate=True)   # gate = 의뢰 받기 전엔 막힘(그림과 무관)
     m.obj('look', 21, 5, id='ch1_look_gate_sign', art='iso_signpost')
-    m.obj('npc', 27, 18, id='dowin', art='npc_dowin', altX=26, altY=5)
+    m.obj('npc', 27, 18, id='dowin', art='npc_dowin', altX=26, altY=5, when='!ch3')
     # 우물 광장: 우물 · 가로등 · 노점 · 통과 상자
     m.obj('look', 24, 17, id='ch1_look_well', art='iso_well')
     for x, y in ((19, 15), (30, 15), (19, 26), (30, 26)):
@@ -704,7 +709,7 @@ def forest_north():
     m.obj('exit', 4, 37, to='start_forest', toX=79, toY=23)                 # 돌다리 쪽으로 돌아감(숲 좌표는 pad 포함)
     # 도윈의 모닥불(쉬기 + 대화)
     m.obj('prop', 8, 30, art='iso_campfire', alt='iso_rock')
-    m.obj('npc', 7, 29, id='dowin', art='npc_dowin')
+    m.obj('npc', 7, 29, id='dowin', art='npc_dowin', when='!ch3')       # 3장엔 붉은 나무 모닥불로
     for x, y, a in ((7, 31, 'iso_log'), (9, 29, 'iso_log'), (6, 30, 'iso_woodpile')):
         m.obj('prop', x, y, art=a, alt='iso_rock')
     m.obj('look', 15, 23, id='ch2_look_signpost', art='iso_signpost')
@@ -733,6 +738,11 @@ def forest_north():
     m.obj('exit', 2, 20, to='goblin_village', toX=19, toY=14, when='side:sq2_guruk')
     for x, y in ((28, 28), (40, 30), (18, 8)):
         m.put(x, y, 'C')
+    # 3장: 갈림길 남쪽 → 뿌리 길(덩굴이 걷힘). 2장엔 덩굴 덤불이 막음
+    m.road([(14, 30), (24, 30), (24, 37)], '=', 1)
+    m.obj('exit', 24, 37, to='root_path', toX=9 + FOREST_PAD, toY=2 + FOREST_PAD, when='ch3path')
+    m.obj('look', 24, 36, id='ch2_look_moss_tall', art='iso_bush', block=True, when='!ch3path')
+    m.obj('look', 25, 35, id='ch3_look_path_entry', art='', block=True, when='ch3path')
     m.pad(FOREST_PAD)
     m.scatter(tree=0.24, margin=1, scale=6.0,
               props=[('iso_fir', 'iso_tree', 0.07, True), ('iso_young_tree', 'iso_tree', 0.03, True), ('iso_bush', 'iso_bush', 0.04, False),
@@ -759,7 +769,7 @@ def old_colonnade():
         m.obj('prop', x, y, art='iso_rubble', alt='iso_ruin_blocks', block=False)
     m.obj('foe', 15, 10, id='ch2_fight_colonnade', block=False)
     m.obj('foe', 31, 10, id='ch2_boss_rusttooth', block=False)
-    m.obj('npc', 34, 8, id='mirel', art='npc_mirel', alt='npc_villager_a', when='hut')
+    m.obj('npc', 34, 8, id='mirel', art='npc_mirel', alt='npc_villager_a', when='ch2hut')   # 3장엔 리에트를 따라다님
     m.obj('exit', 38, 10, to='woodcutter_hut', toX=7, toY=13, when='hut')
     m.obj('look', 37, 10, id='ch2_look_moss_tall', art='iso_bush', block=True, when='!hut')
     m.pad(FOREST_PAD)
@@ -832,6 +842,124 @@ def inn_cellar():
     return m
 
 
-for build in (mornhill, start_forest, riet_home, guild_hall, guild_office, forest_north, old_colonnade, woodcutter_hut, vine_hollow, goblin_village, inn_cellar):
+# ───────────────────────── 3장 「붉은 나무 아래」(07 2절) ─────────────────────────
+
+def root_path():
+    """뿌리 길(07 2절): 돌다리 너머 남쪽 → 땅 위로 솟은 뿌리, 들린 옛 돌길(조각난 판석), 싸움 1, 붉은 가지 1(곁가지)."""
+    m = Map('root_path', 18, 34, 'ch3_area_path', seed=71)
+    m.edge = 'fog'
+    m.road([(9, 0), (9, 8), (7, 12), (7, 20), (10, 24), (10, 33)], '=', 1)
+    for y0, y1, x in ((4, 7, 8), (14, 18, 6), (26, 30, 9)):                 # 들린 옛 돌길(판석 조각)
+        m.rect(x, y0, x + 2, y1, 'o')
+    m.put(9, 2, 'S')
+    m.obj('exit', 9, 0, to='forest_north', toX=24 + FOREST_PAD, toY=35 + FOREST_PAD)
+    m.obj('exit', 10, 33, to='red_tree', toX=20 + FOREST_PAD, toY=32 + FOREST_PAD)
+    for x, y in ((6, 6), (11, 9), (5, 13), (10, 16), (4, 19), (12, 21), (8, 27), (13, 29)):   # 솟은 뿌리
+        m.obj('prop', x, y, art='iso_root', alt='iso_log')
+    m.obj('look', 11, 6, id='ch3_look_path_roots', art='', block=False)
+    m.obj('foe', 8, 16, id='ch3_fight_path', block=False)
+    m.obj('trace', 13, 23, id='sq3_boro_pick1', art='iso_branch_red', alt='iso_log', when='sq3pick:1')
+    m.pad(FOREST_PAD)
+    m.scatter(tree=0.24, margin=1, scale=5.0,
+              props=[('iso_fir', 'iso_tree', 0.06, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.04, False),
+                     ('iso_deadtree', 'iso_tree', 0.03, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_log', 'iso_rock', 0.02, True)])
+    return m
+
+
+def red_tree():
+    """붉은 나무(07 2·11-1~11-2절): 가운데 아주 큰 붉은 나무, 큰 뿌리 셋(동·서·북)의 문양, 가운데 뿌리 아래 돌문(남쪽),
+    도윈의 모닥불, 나무를 보고 선 덧쓰인 것들(싸움 2), 서쪽 끝 솜털이(곁가지), 붉은 가지 둘(곁가지, 북쪽 뿌리 아래)."""
+    m = Map('red_tree', 40, 36, 'ch3_area_redtree', seed=73)
+    m.edge = 'fog'
+    m.road([(20, 35), (20, 24)], '=', 1)
+    m.blob(20, 15, 9.5, 8.5, ',', rough=0.25, salt=3)                       # 나무 둘레 붉은 잎이 깔린 빈터
+    m.blob(20, 14, 2.6, 2.2, 'R', rough=0.1, salt=1)                        # 붉은 나무 줄기(못 감)
+    m.put(20, 33, 'S')
+    m.obj('exit', 20, 35, to='root_path', toX=10 + FOREST_PAD, toY=31 + FOREST_PAD)
+    m.obj('look', 22, 17, id='ch3_look_tree', art='', block=True)
+    m.obj('look', 16, 18, id='ch3_look_tree_shade', art='', block=False)
+    # 큰 뿌리 셋(동·서·북)과 문양
+    for x, y in ((25, 14), (26, 15), (14, 14), (13, 15), (20, 9), (19, 8)):
+        m.obj('prop', x, y, art='iso_root', alt='iso_log')
+    m.obj('trace', 27, 14, id='ch3_root1', art='iso_root_rune', alt='iso_rock')    # 동쪽
+    m.obj('trace', 12, 14, id='ch3_root2', art='iso_root_rune', alt='iso_rock')    # 서쪽
+    m.obj('trace', 21, 8, id='ch3_root3', art='iso_root_rune', alt='iso_rock')     # 북쪽
+    # 가운데 뿌리 아래 돌문(문양 셋 뒤 덩굴을 걷어 냄) · 열린 뒤 입구
+    m.obj('trace', 20, 18, id='ch3_door', art='iso_stone_door', alt='iso_bush', when='ch3')
+    m.obj('exit', 20, 19, to='ruin_stair', toX=3, toY=10, when='ch3door')
+    # 도윈의 모닥불(남동)
+    m.obj('prop', 27, 25, art='iso_campfire', alt='iso_rock')
+    m.obj('npc', 26, 24, id='dowin', art='npc_dowin', when='ch3camp')
+    for x, y, a in ((26, 26, 'iso_log'), (28, 24, 'iso_log'), (29, 26, 'iso_woodpile')):
+        m.obj('prop', x, y, art=a, alt='iso_rock')
+    # 나무를 보고 선 덧쓰인 것들(싸움 2, 남서 뿌리 곁)
+    m.obj('foe', 17, 21, id='ch3_fight_roots', block=False)
+    # 곁가지: 서쪽 끝 솜털이 · 붉은 가지 둘
+    m.road([(14, 22), (4, 22), (4, 16)], '=', 1)
+    m.obj('npc', 3, 15, id='sheep3', art='npc_sheep', alt='npc_villager_a', when='sq3sheep')
+    m.obj('foe', 5, 17, id='ch3_fight_sheep', block=False, when='sq3sheep')
+    m.obj('trace', 23, 7, id='sq3_boro_pick2', art='iso_branch_red', alt='iso_log', when='sq3pick:2')
+    m.obj('trace', 16, 8, id='sq3_boro_pick3', art='iso_branch_red', alt='iso_log', when='sq3pick:3')
+    m.pad(FOREST_PAD)
+    m.scatter(tree=0.20, margin=1, scale=6.0,
+              props=[('iso_fir', 'iso_tree', 0.05, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.03, False),
+                     ('iso_tree_red', 'iso_tree', 0.02, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_mushrooms', 'iso_bush', 0.02, False)])
+    return m
+
+
+def ruin_stair():
+    """뿌리 계단(07 2절): 붉은 나무 아래로 내려가는 좁은 길, 벽에 박힌 각인석(지나가면 푸르게), 벽을 뚫은 뿌리."""
+    m = room('ruin_stair', 6, 12, 'ch3_area_stair', 'floor_stone', 'wall_stone', (3, 12), 'red_tree', 20 + FOREST_PAD, 21 + FOREST_PAD, 79)
+    m.put(3, 10, 'S')
+    m.obj('exit', 3, 0, to='ruin_mural', toX=4, toY=7)
+    for y in (2, 5, 8, 11):                                                 # 서쪽 벽 각인석
+        m.obj('look', 0, y, id='ch3_look_stair_stone', art='iso_rune_stone', alt='iso_stone', block=True)
+    m.obj('look', 5, 6, id='ch3_look_stair_root', art='iso_root', alt='iso_log', block=True)
+    m.obj('prop', 5, 2, art='iso_root', alt='iso_log')
+    return m
+
+
+def ruin_mural():
+    """벽화의 방(07 11-3): 둥근 방 9×9, 벽화 넷(서쪽 벽 둘 · 북쪽 벽 둘), 아래 귀퉁이 그림(고블린), 바닥의 겹친 잎, 안쪽 길(벽화 넷 뒤)."""
+    m = room('ruin_mural', 9, 9, 'ch3_area_mural', 'floor_stone', 'wall_stone', (4, 9), 'ruin_stair', 3, 1, 83)
+    m.put(4, 7, 'S')
+    m.obj('trace', 0, 2, id='ch3_mural1', art='', block=True)
+    m.obj('trace', 0, 6, id='ch3_mural2', art='', block=True)
+    m.obj('trace', 2, 0, id='ch3_mural3', art='', block=True)
+    m.obj('trace', 6, 0, id='ch3_mural4', art='', block=True)
+    m.obj('look', 0, 8, id='ch3_look_carriers', art='', block=True)
+    m.obj('look', 4, 4, id='ch3_look_mural_floor', art='', block=False)
+    m.put(9, 4, 'f')                                                        # 안쪽 길(동쪽, 벽화 넷 뒤 열림)
+    m.obj('exit', 9, 4, to='ruin_yard', toX=5, toY=8, when='ch3inner')
+    m.obj('look', 9, 4, id='ch3_look_mural_floor', art='iso_rubble', alt='iso_rock', block=True, when='!ch3inner')
+    return m
+
+
+def ruin_yard():
+    """맞댐의 마당(07 11-4): 천장이 뚫린 돌마당 10×10, 붉은 잎 바닥, 둘러싼 뿌리, 통로 벽 글자, 가운데 문지기 석상, 뒤쪽 작은 문(석상 뒤 → 빈 제단)."""
+    m = room('ruin_yard', 10, 10, 'ch3_area_yard', 'floor_stone', 'wall_stone', (5, 10), 'ruin_mural', 8, 4, 89)
+    m.put(5, 8, 'S')
+    m.obj('look', 0, 8, id='ch3_look_yard_writing', art='', block=True)
+    m.obj('look', 3, 7, id='ch3_look_yard_leaves', art='', block=False)
+    for x, y in ((0, 1), (1, 0), (9, 1), (0, 5)):
+        m.obj('prop', x, y, art='iso_root', alt='iso_log')
+    m.obj('foe', 5, 4, id='ch3_boss_statue', block=False)
+    m.obj('look', 5, 4, id='ch3_look_statue_after', art='', block=False, when='ch3statue')
+    m.obj('exit', 5, 0, to='ruin_altar', toX=3, toY=4, when='ch3statue')
+    return m
+
+
+def ruin_altar():
+    """빈 제단(07 11-5): 작은 방 6×6, 가운데 큰 홈이 빈 제단, 하얗게 바랜 돌, 제단 뒤 벽 글씨. 들어가면 장면 → 문 밖(11-6)."""
+    m = room('ruin_altar', 6, 6, 'ch3_area_altar', 'floor_dark', 'wall_stone', (3, 6), 'ruin_yard', 5, 1, 97)
+    m.put(3, 4, 'S')
+    m.obj('look', 3, 1, id='ch3_look_altar', art='iso_altar', alt='iso_ruin_blocks', block=True)
+    m.obj('look', 2, 1, id='ch3_look_altar_dust', art='', block=True)
+    m.obj('look', 3, 0, id='ch3_look_altar', art='', block=True)
+    return m
+
+
+for build in (mornhill, start_forest, riet_home, guild_hall, guild_office, forest_north, old_colonnade, woodcutter_hut, vine_hollow, goblin_village, inn_cellar,
+              root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar):
     build().write()
 out.flush()

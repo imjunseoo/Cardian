@@ -22,6 +22,8 @@ namespace Cardian
             ["guard"] = new Entry { Kind = "방어", Line1 = "받는 피해 -5", Bonus = "③ 받는 피해 -8", Long = "받는 피해 -5. 3번 칸이면 -8.", BonusLong = "③ 자리 보너스: 받는 피해 -8", Flavor = "못 피하면, 덜 아프게." },
             ["potion"] = new Entry { Kind = "회복", Line1 = "HP +6 회복", Bonus = "② 회복 +3", Long = "HP 6 회복. 2번 칸이면 +3 더.", BonusLong = "② 자리 보너스: 회복 +3", Flavor = "모른힐 약초꾼의 쓴맛." },
             ["parry"] = new Entry { Kind = "방어", Line1 = "적이 이 칸을", Line2 = "노리면 경합", Long = "적이 이 칸을 노리면 WASD 경합. 성공하면 반격.", Flavor = "결을 읽어 흘려라. 칼이 먼저 안다." },
+            ["chain_hook"] = new Entry { Kind = "공격", Line1 = "피해 3", Line2 = "적 공격 -3", Long = "피해 3. 맞은 적은 이번 턴 공격 피해 -3.", Flavor = "미렐의 첫 각인. 선이 곧다." },
+            ["deft_parry"] = new Entry { Kind = "방어", Line1 = "패링 +", Line2 = "경합 키 -1", Long = "패링과 같다. 경합 키가 하나 줄어든다(최소 3개).", Flavor = "맞댐의 마당, 얼굴 없는 석상의 형." },
         };
 
         public static Entry Get(CardDef c) =>

@@ -265,6 +265,13 @@ namespace Cardian
             _confirm.gameObject.SetActive(false);
         }
 
+        /// <summary>예/아니오 확인창(3장 마지막 방 앞 등). 기본 선택 = 아니오.</summary>
+        public void Ask(string title, string body, string okLabel, string noLabel, Action onOk)
+        {
+            Confirm(title, body, '7', okLabel, onOk);
+            if (noLabel != null) SetLabel(_confirmMenu.Items[1], noLabel, true);
+        }
+
         void Confirm(string title, string body, char bodyColor, string okLabel, Action onOk)
         {
             if (_confirm == null) BuildConfirm();

@@ -14,7 +14,7 @@ namespace Cardian
     /// 공통: 높이 반 칸 = 8px, 우클릭 이동(길찾기)·좌클릭 상호작용, 앞뒤 가림, 적과 닿으면 전투.
     /// 그림: `iso_*`/`top_*` 스프라이트, `heroine_field`/`heroine_top` 애니가 있으면 그것, 없으면 코드가 만든 임시 도트.
     /// </summary>
-    public sealed class IsoField : MonoBehaviour
+    public sealed partial class IsoField : MonoBehaviour
     {
         // 줌: 화면 px ÷ 월드 px. 6 = 전투와 같은 크기(320×180만 보임), 3 = 기본(640×360), 2 = 가장 넓게(960×540). 마우스 휠로 바꾼다.
         static readonly int[] ZoomLevels = { 6, 4, 3, 2 };
@@ -149,6 +149,8 @@ namespace Cardian
         {
             public Transform Tr; public SpriteRenderer Sr, Alert; public SpriteAnimator Anim;
             public Vector2 Pos, Home; public float Dir = 1f; public bool Chasing;
+            /// <summary>제자리에 선 적(3장: 나무를 보고 선 것들 · 문지기 석상) — 순찰·추격 없이 장면이나 닿으면 싸움.</summary>
+            public bool Still;
             public EncounterDef Enc = Encounters.Lone; public string Flag;
             /// <summary>무리의 나머지(대장 뒤를 따라다니는 그림만).</summary>
             public readonly List<SpriteRenderer> Mates = new List<SpriteRenderer>();
@@ -203,8 +205,20 @@ namespace Cardian
                 "bridge" => Ch2.BridgeOpen(s),
                 "colonnade" => Ch2.ColonnadeOpen(s),
                 "hut" => Ch2.HutOpen(s),
+                "ch2hut" => Ch2.HutOpen(s) && !Ch3.Active(s),
                 "boss" => !s.Has(Ch2.BossDone) && Ch2.ColonnadeOpen(s),
                 _ when w.StartsWith("side:") => Ch2.SideActive(s, w.Substring(5)),
+                // 3장(07): 길드 앞 장면 · 뿌리 길 · 도윈의 모닥불 · 문양 셋 · 돌문 · 안쪽 길 · 석상 뒤 · 곁가지
+                "ch3" => Ch3.Active(s),
+                "ch3gate" => Ch3.Active(s) && Ch3.StepOf(s) == Ch3.Step.Gate,
+                "ch3path" => s.Has(Ch3.Joined),
+                "ch3camp" => s.Has(Ch3.Joined),
+                "ch3roots" => Ch3.RootCount(s) >= Ch3.Roots,
+                "ch3door" => s.Has(Ch3.DoorOpen),
+                "ch3inner" => s.Has(Ch3.MuralsDone),
+                "ch3statue" => s.Has(Ch3.StatueDone),
+                "sq3sheep" => Ch3.SideActive(s, Ch3.Sheep) && !s.Has(Ch3.Met(Ch3.Sheep)),
+                _ when w.StartsWith("sq3pick:") => Ch3.SideActive(s, Ch3.Boro) && !s.Has(Ch3.BoroFlag(w[w.Length - 1] - '0')),
                 _ when w.StartsWith("flag:") => s.Has(w.Substring(5)),
                 _ => true,
             };
@@ -276,6 +290,7 @@ namespace Cardian
 
             var objFile = Resources.Load<TextAsset>("Maps/" + MapName + "_objects");
             _map = objFile != null ? JsonUtility.FromJson<MapFile>(objFile.text) : null;
+            _rawObjects = _map?.objects;
             if (_map != null && _map.objects != null) _map.objects = System.Array.FindAll(_map.objects, o => When(o.when, State));
             _fog = _map != null && _map.edge == "fog";
             _indoor = _map != null && _map.edge == "indoor" && !_top;
@@ -301,6 +316,7 @@ namespace Cardian
             if (MapName == "guild_office" && State.Has(Ch1.Ended) && !Ch2.Active(State)) StartCoroutine(OfficeScene()); // 2장 [A]
             BuildHero();
             BuildUi();
+            if (Ch3.Active(State)) StartCoroutine(Ch3Enter()); // 3장: 지도에 들어올 때의 장면 · 미렐 · 이펙트
             _cursor = Put("Cursor", _top ? IsoArt.SquareMark("cursor_sq", Palette.A('W', 0.9f), false) : IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false), Vector2.zero, -90);
             _goal = Put("Goal", _top ? IsoArt.SquareMark("goal_sq", Palette.A('B', 0.75f), true) : IsoArt.Diamond("goal", Palette.A('B', 0.75f), true), Vector2.zero, -91);
             _cursor.enabled = _goal.enabled = false;
@@ -747,7 +763,7 @@ namespace Cardian
                     else sr = Stand("Npc_" + o.id, IsoArt.Person(o.id), gx, gy, order);
                 }
                 else if (!string.IsNullOrEmpty(o.art))
-                    sr = Stand("Obj_" + o.id, a.Sprite(o.art) ?? IsoArt.Sign(), gx, gy, order);
+                    sr = Stand("Obj_" + o.id, a.Sprite(o.art) ?? (string.IsNullOrEmpty(o.alt) ? null : a.Sprite(o.alt)) ?? IsoArt.Sign(), gx, gy, order);
                 if (o.kind == "trace" && State.Has(o.id)) { if (sr != null) sr.color = OpenedTint; } // 찾은 흔적은 흐리게
                 char kind = o.kind == "npc" ? 'n' : o.kind == "board" ? 'b' : o.kind == "rest" ? 'r' : o.kind == "trace" ? 't' : 'l';
                 _things[key] = new Thing { Kind = kind, Sr = sr, Id = o.id, Data = o };
@@ -774,14 +790,15 @@ namespace Cardian
         }
 
         /// <summary>필드에 세울 적 그림: 그 적의 필드 그림(&lt;id&gt;_field, 예: moss_goblin_small_field)이 있으면 그것, 없으면 이끼 고블린.</summary>
-        AnimSet FoeSet(EnemyDef d = null) => (_top ? GameAssets.Instance.Anim("moss_goblin_top") : null) ?? (d != null ? GameAssets.Instance.Anim(d.Id + "_field") : null)
+        AnimSet FoeSet(EnemyDef d = null) => (d != null && d.Statue ? GameAssets.Instance.Anim("gate_statue") : null)
+                                             ?? (_top ? GameAssets.Instance.Anim("moss_goblin_top") : null) ?? (d != null ? GameAssets.Instance.Anim(d.Id + "_field") : null)
                                              ?? GameAssets.Instance.Anim("moss_goblin_field") ?? GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin();
 
         void AddFoe(int gx, int gy, EncounterDef enc, string flag)
         {
             var go = new GameObject("FieldGoblin");
             go.transform.SetParent(_world, false);
-            var f = new Foe { Tr = go.transform, Pos = new Vector2(gx, gy), Home = new Vector2(gx, gy), Enc = enc, Flag = flag };
+            var f = new Foe { Tr = go.transform, Pos = new Vector2(gx, gy), Home = new Vector2(gx, gy), Enc = enc, Flag = flag, Still = enc.Id == "ch3_fight_roots" || enc.Id == "ch3_boss_statue" };
             f.Sr = go.AddComponent<SpriteRenderer>();
             f.Anim = go.AddComponent<SpriteAnimator>();
             f.Anim.SetSet(FoeSet(enc.Foes[0]), "idle");
@@ -1183,6 +1200,7 @@ namespace Cardian
         {
             string look = "home_look_" + id.Substring("home_".Length); // home_desk → home_look_desk
             if (id != "home_bed") { if (StoryDb.Get(look) != null) _dlg.Play(new[] { look }, null, null, TalkAuto); return; }
+            if (Ch3.CanStart(State)) { StartCoroutine(Ch3Dream()); return; } // 2장 뒤에 자면 3장(07 8-1)
             if (Ch2.CanSleep(State))
             {
                 // 2장: 자면 다음 날 아침(06 1절 확정)
@@ -1307,6 +1325,7 @@ namespace Cardian
         {
             Show(true);
             if (won && monologue != null) _dlg.Play(new[] { monologue }, null, null, TalkAuto); // 빈 패를 주운 뒤의 혼잣말
+            string encId = _fighting != null ? _fighting.Enc.Id : null;
             if (_fighting != null && won)
             {
                 Destroy(_fighting.Tr.gameObject);
@@ -1326,6 +1345,7 @@ namespace Cardian
             }
             _fighting = null;
             RefreshHud();
+            if (encId != null) AfterBattle3(encId, won);
         }
 
         void RefreshHud() => _hud.Refresh(State);
@@ -1450,6 +1470,7 @@ namespace Cardian
             }
             UpdateFoes();
             PlaceHero();
+            UpdateMirel();
             UpdateGuide(_decor || _hud.CardOpen || _deck.IsOpen || _menus.TitleOpen, talking); // PlaceHero가 카메라를 옮긴 뒤라 UI 좌표가 이 프레임 것
             UpdateHints(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
             UpdateLooks(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
@@ -1474,6 +1495,7 @@ namespace Cardian
                 _dlg.Play(new[] { "ch1_gate_block" }, null, null, TalkAuto);
                 return;
             }
+            if (AltarConfirm(ex)) return; // 3장 마지막 방 앞 확인창
             StopPath();
             bool door = _indoor || ex.to == "riet_home"; // 집을 드나들 때는 문 소리
             AudioManager.SfxOr(door && GameAssets.Instance.Audio("sfx_door") != null ? "sfx_door" : "sfx_area_enter", "sfx_ui_click", 0.7f);
@@ -1629,6 +1651,7 @@ namespace Cardian
         void Interact(int gx, int gy)
         {
             if (FoeAt(gx, gy) != null) { _useAfterWalk = -1; SetGoal(gx, gy); return; }
+            if (MirelAt(gx, gy)) { StopPath(); Face(ToScreen(gx, gy) - ToScreen(_pos.x, _pos.y)); TalkMirel(); return; }
             if (!_things.TryGetValue(gy * _w + gx, out var th)) return;
             bool near = Mathf.Abs(_pos.x - gx) <= 1.3f && Mathf.Abs(_pos.y - gy) <= 1.3f
                         && Mathf.Abs(Mathf.Max(0, Height(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y))) - GroundHeight(gx, gy)) <= 1;
@@ -1649,7 +1672,9 @@ namespace Cardian
                 return;
             }
             if (th.Kind == 'k') { TakePick(th, gy * _w + gx); return; }
+            if (th.Kind == 't' && (th.Id.StartsWith("ch3_", System.StringComparison.Ordinal) || th.Id.StartsWith("sq3_", System.StringComparison.Ordinal))) { UseTrace3(th); return; }
             if (th.Kind == 't') { UseTrace(th); return; }
+            if (th.Kind == 'l' && Look3(th)) return;
             if (th.Kind == 'l') { State.Flags.Add(LookedPrefix + th.Id); _dlg.Play(new[] { th.Id }, null, null, TalkAuto); return; } // 읽은 조사 대상은 별을 흐리게(14-2)
             // 문구: Docs/STORY/04_ch1_script.md 4절. 재화 = 은화(단위 닢).
             if (th.Kind == 'C')
@@ -1805,6 +1830,7 @@ namespace Cardian
         /// <summary>NPC에게 말 걸기: 의뢰 단계에 맞는 대사(Ch1) → 끝난 뒤 사건(보고·도윈 이동).</summary>
         void TalkNpc(Thing th)
         {
+            if (Ch3.Active(State)) { TalkNpc3(th); return; }
             if (Ch2.Active(State)) { TalkNpc2(th); return; }
             var talk = Ch1.TalkTo(th.Id, State);
             if (talk.Lines.Count == 0) return;
@@ -1932,6 +1958,7 @@ namespace Cardian
         /// <summary>의뢰 게시판: 의뢰서(양피지)를 연다. 수락 전이면 [수락]/[닫기], 받은 뒤면 도장이 찍힌 채 [확인].</summary>
         void UseBoard()
         {
+            if (Ch3.Active(State)) { OpenBoard3(); return; }
             if (Ch2.Active(State)) { UseBoard2(); return; }
             var q = State.Quest;
             if (q == null) return;
@@ -2399,7 +2426,7 @@ namespace Cardian
         bool ResolveGuide(out Vector2 cell, out string place)
         {
             cell = default; place = null;
-            var wp = Ch2.Active(State) ? Ch2Waypoint() : Ch1.CurrentWaypoint(State);
+            var wp = Ch3.Active(State) ? Ch3Waypoint() : Ch2.Active(State) ? Ch2Waypoint() : Ch1.CurrentWaypoint(State);
             if (wp == null) return false;
             float best = float.MaxValue;
             bool found = false;
@@ -2653,9 +2680,10 @@ namespace Cardian
                 Vector2 to = _pos - f.Pos;
                 float dist = to.magnitude;
                 bool sameLevel = Height(Mathf.RoundToInt(_pos.x), Mathf.RoundToInt(_pos.y)) <= 1;
-                f.Chasing = !Paused && sameLevel && dist < 3.6f;
+                f.Chasing = !Paused && sameLevel && dist < 3.6f && !f.Still;
                 Vector2 step;
-                if (f.Chasing) step = to.normalized * 1.9f * Time.deltaTime;
+                if (f.Still) step = Vector2.zero; // 제자리(나무를 봄 · 석상)
+                else if (f.Chasing) step = to.normalized * 1.9f * Time.deltaTime;
                 else
                 {
                     // 순찰: 시작 칸에서 gx 방향으로 ±2칸
@@ -2668,7 +2696,7 @@ namespace Cardian
                     if (Walkable(f.Pos + step, 0)) f.Pos += step;
                     else if (!f.Chasing) f.Dir = -f.Dir;
                 }
-                string tag = f.Anim.Has("walk_in") ? "walk_in" : "idle";
+                string tag = f.Anim.Has("walk_in") && !f.Still ? "walk_in" : "idle";
                 if (f.Anim.CurrentTag != tag) f.Anim.Play(tag, loop: true);
                 float sdx = _top ? step.x : step.x - step.y; // 화면에서 오른쪽으로 가는가
                 if (Mathf.Abs(sdx) > 0.0001f) f.Sr.flipX = sdx > 0; // 고블린 그림은 왼쪽을 봄
@@ -2691,13 +2719,15 @@ namespace Cardian
             }
         }
 
-        IEnumerator Encounter(Foe f)
+        IEnumerator Encounter(Foe f, string banner = null)
         {
             _busy = true;
             _fighting = f;
             f.Alert.enabled = true;
+            if (Ch3.Active(State)) { _busy = false; yield return BeforeBattle3(); _busy = true; }
             AudioManager.SfxOr("sfx_encounter", "sfx_parry", 0.7f);
-            Toast(f.Enc.Foes.Length > 1 ? StoryDb.Text("ch1_battle_banner_many", "이끼 고블린 무리가 길을 막는다!") : StoryDb.Text("ch1_battle_banner", "이끼 고블린과 마주쳤다!"));
+            if (banner != null) Toast(banner);
+            else Toast(f.Enc.Foes.Length > 1 ? StoryDb.Text("ch1_battle_banner_many", "이끼 고블린 무리가 길을 막는다!") : StoryDb.Text("ch1_battle_banner", "이끼 고블린과 마주쳤다!"));
             PlayHero(false);
             for (int i = 0; i < 4; i++) // 깜빡임으로 전환을 알림
             {

@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 AUD = ROOT / "Assets" / "Audio"
+STAGE = HERE / "build" / "ch3"  # 3장 후보(사용자 검수 전, Assets에 없음)
 
 # recommended mixer group levels (dB) - mirrored in Docs/SOUND_LOG.md
 GROUPS = {"BGM": -8, "SFX": 0, "Ambient": -6}
@@ -25,9 +26,15 @@ LONG_DESC = {
     "bgm_title": ("타이틀", ""),
     "bgm_ruin_field": ("옛 회랑(2장)", ""),
     "bgm_boss": ("보스 녹슨 이빨(2장)", ""),
+    "bgm_red_tree": ("붉은 나무(3장 필드)", ""),
+    "bgm_ruin_inner": ("유적 안(3장)", ""),
+    "bgm_statue": ("문지기 석상전(3장 보스)", ""),
+    "bgm_altar": ("빈 제단·3장 끝", ""),
+    "amb_ruin": ("유적 안 앰비언스", ""),
+    "amb_red_tree": ("붉은 나무 앰비언스", ""),
 }
 LOOPS = {"bgm_forest_battle", "amb_forest", "bgm_village", "bgm_forest_field", "bgm_home", "bgm_dream", "bgm_title",
-         "bgm_ruin_field", "bgm_boss"}
+         "bgm_ruin_field", "bgm_boss", "bgm_red_tree", "bgm_ruin_inner", "bgm_statue", "bgm_altar", "amb_ruin", "amb_red_tree"}
 
 
 PREV = HERE / "build" / "backup" / "cc0_v1_2026-11-24"  # in-game set before the v2 "더 강렬하게" pass
@@ -43,11 +50,15 @@ def prev_of(f):
 
 def main():
     metrics = json.loads((HERE / "report" / "metrics.json").read_text(encoding="utf-8"))
+    sm = HERE / "report" / "ch3" / "metrics.json"  # staged candidates (analyze.py --dir build/ch3)
+    if sm.exists():
+        metrics.update(json.loads(sm.read_text(encoding="utf-8")))
     sfx_meta = json.loads((HERE / "build" / "sfx_meta.json").read_text(encoding="utf-8"))
     ca = HERE / "build" / "cc0_assets.json"  # in-game files made from CC0 sources (cc0_assets.py)
     game_meta = json.loads(ca.read_text(encoding="utf-8")) if ca.exists() else {}
     items = []
-    for f in sorted(AUD.rglob("*")):
+    staged = sorted(STAGE.rglob("*")) if STAGE.exists() else []
+    for f in sorted(AUD.rglob("*")) + staged:
         if f.suffix.lower() not in (".wav", ".ogg"):
             continue
         name = f.stem
@@ -58,7 +69,7 @@ def main():
         g = game_meta.get(name)
         synth = HERE / "build" / "synth" / f.parent.name / f.name
         items.append({
-            "name": name, "cat": cat, "src": "../" + str(f.relative_to(ROOT)).replace("\\", "/"),
+            "name": name, "cat": cat, "src": "../" + str(f.relative_to(ROOT)).replace("\\", "/"), "stage": f in staged,
             "title": title, "desc": g["desc"] if g else synth_desc, "loop": name in LOOPS,
             "credits": g["credits"] if g else [], "lpf": g.get("lpf") if g else None,
             "synth": ("build/synth/" + f.parent.name + "/" + f.name) if synth.exists() else None,
@@ -195,6 +206,11 @@ progress{width:100%;height:6px;accent-color:var(--mint)}
       투석 던지기 → 슬로 진입 → 칼로 쳐냄 / 경합 키 2번 → 틀린 키 / 보스 쓰러짐(보스 곡 1.5초 페이드아웃, 월드 슬로). /
       의뢰·가방: 대화 → '접수' 도장 → 탭 넘기기 ×3 → 장비 착용 → 할 수 없는 행동 → 탭.</p>
       <div class="row"><button data-seq="boss2">보스 2막</button><button data-seq="guildbag">의뢰·가방</button></div></div>
+    <div class="test"><b>⑪ 3장 「붉은 나무 아래」 (후보, 검수용)</b><p>붉은 나무: 앰비언스 + 붉은 나무 곡, 발소리 → 뿌리 문양 셋이 켜짐 → 돌문 홈에 카드 → 돌문이 굴러 열림. /
+      유적 안: 유적 곡 + 유적 앰비언스, 돌 계단 발소리 → 각인석 켜짐 → 벽화 읽기 ×2. /
+      석상전: 석상 곡 + 깨어남 → 베기가 돌에 튕김 ×2 → 내려찍기(맞음) → 경합 키 3번 → 시험 통과 → 흘려받기 → 사슬 걸기 → 경합 → 시험 통과 → 금 번짐 → 0.5초 뒤 터짐(곡 1.5초 페이드아웃). /
+      제단: 제단 곡(2.5초 페이드인).</p>
+      <div class="row"><button data-seq="ch3tree">붉은 나무·돌문</button><button data-seq="ch3inner">유적 안</button><button data-seq="ch3statue">석상전</button><button data-seq="ch3altar">제단</button></div></div>
   </div>
 
   <h2>CC0 비교 <span>게임 = 지금 Assets에 들어간 것(CC0 가공) · 합성 = 이전 우리 합성 · B = CC0 후보 원음(같은 크기로 맞춤, 효과음은 모노) · 고음 = 5–10 kHz 에너지 비율(낮을수록 부드러움, 귀 피로 기준 −18 dB 이하)</span></h2>
@@ -327,10 +343,19 @@ document.getElementById("cc0note").textContent = Object.keys(CC0).length
   : "CC0 비교 파일이 없습니다(AudioSource에서 python -I cc0_compare.py 실행).";
 
 // ---------- cards
-const sections = [["SFX","효과음 (모노)"],["BGM","배경음악"],["Ambient","앰비언스"]];
+const sections = [["BGM","3장 후보 · 배경음악",true],["Ambient","3장 후보 · 앰비언스",true],["SFX","3장 후보 · 효과음",true],
+                  ["SFX","효과음 (모노)",false],["BGM","배경음악",false],["Ambient","앰비언스",false]];
 const lists = document.getElementById("lists");
-for (const [cat, label] of sections){
-  const rows = DATA.filter(d => d.cat === cat); if(!rows.length) continue;
+const picked = new Set();
+const pickBox = document.createElement("div"); pickBox.className = "test"; pickBox.id = "ch3";
+if (DATA.some(d => d.stage)){
+  pickBox.innerHTML = `<b>3장 후보 검수</b><p>아직 게임(Assets)에 없는 3장 후보입니다. 들어 보고 넣을 것에 <b>☑ 넣기</b>를 체크하세요. 아래 글을 복사해 채팅에 붙여 주면 그것만 Assets에 넣습니다. 다시 만들 것은 이름과 원하는 느낌을 적어 주세요.</p><div class="log" id="pickOut">고른 것: (없음)</div><div class="row" style="margin-top:6px"><button id="pickCopy">글 복사</button></div>`;
+  lists.appendChild(pickBox);
+  document.getElementById("pickCopy").onclick = () => navigator.clipboard && navigator.clipboard.writeText(document.getElementById("pickOut").textContent);
+}
+const showPicked = () => { const o = document.getElementById("pickOut"); if (o) o.textContent = "고른 것: " + (picked.size ? [...picked].join(", ") : "(없음)"); };
+for (const [cat, label, stg] of sections){
+  const rows = DATA.filter(d => d.cat === cat && !!d.stage === stg); if(!rows.length) continue;
   const h = document.createElement("h2"); h.innerHTML = `${label} <span>${rows.length}개 · ${rows[0].src.replace("../","").replace(/[^/]+$/,"")}</span>`; lists.appendChild(h);
   const grid = document.createElement("div"); grid.className = "grid"; lists.appendChild(grid);
   for (const d of rows){
@@ -352,6 +377,12 @@ for (const [cat, label] of sections){
     audio.onended = () => { b.classList.remove("on"); b.textContent = b.dataset.label; c.classList.remove("playing"); live.delete(audio); };
     audio.ontimeupdate = () => { if (audio.duration) prog.value = audio.currentTime / audio.duration; };
     ctr.appendChild(b);
+    if (d.stage){
+      const lb = document.createElement("label"); lb.className = "meta"; lb.style.marginLeft = "auto";
+      const cb = document.createElement("input"); cb.type = "checkbox";
+      cb.onchange = () => { cb.checked ? picked.add(d.name) : picked.delete(d.name); showPicked(); };
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(" 넣기")); ctr.appendChild(lb);
+    }
     if (d.prev){
       const bp = document.createElement("button"); bp.textContent = "강화 전 ▶"; bp.title = "v1(강화 전) 파일과 비교";
       bp.onclick = () => toggleSrc(bp, d.prev, d.cat); ctr.appendChild(bp);
@@ -525,6 +556,27 @@ const SEQ = {
          [8400, "sfx_boss_down", 0, 1]]);
     later(8400, () => fadeOutEl(boss, 1500));
   },
+  ch3tree: () => {
+    later(0, () => { loopFade("amb_red_tree", 1500); loopFade("bgm_red_tree", 2500); });
+    run([...steps(1200, 8, GRASS, 360), [4800, "sfx_rune_glow", 0, 1], [6800, "sfx_rune_glow", -1, 1.03], [8800, "sfx_rune_glow", 0, 0.97],
+         [11000, "sfx_door_insert", 0, 1], [12600, "sfx_door_roll", 0, 1]]);
+  },
+  ch3inner: () => {
+    later(0, () => { loopFade("amb_ruin", 1500); loopFade("bgm_ruin_inner", 2000); });
+    run([...steps(1000, 8, STONE, 400), [2600, "sfx_rune_glow", -8, 1.1], [4200, "sfx_rune_glow", -8, 1.05],
+         [6500, "sfx_mural_read", 0, 1], [9500, "sfx_mural_read", 0, 1.04]]);
+  },
+  ch3statue: () => {
+    let b = null;
+    later(0, () => { b = loopFade("bgm_statue", 300); });
+    run([[600, "sfx_statue_grind", 0, 1], [3600, pick(SLASH)], [3780, "sfx_statue_bounce", 0, 1], [5000, pick(SLASH)], [5180, "sfx_statue_bounce", 0, 0.97],
+         [6800, "sfx_statue_slam", 0, 1], [8600, "sfx_clash_key_1", 0, 1], [8950, "sfx_clash_key_2", 0, 1], [9300, "sfx_clash_key_3", 0, 1],
+         [9800, "sfx_trial_pass", 0, 1], [11800, "sfx_deft_parry", 0, 1], [13200, "sfx_chain_hook", 0, 1],
+         [14800, "sfx_clash_key_3", 0, 1], [15150, "sfx_clash_key_4", 0, 1], [15500, "sfx_clash_key_5", 0, 1], [16000, "sfx_trial_pass", 0, 1],
+         [18200, "sfx_statue_crack", 0, 1], [18700, "sfx_statue_burst", 0, 1]]);
+    later(18700, () => fadeOutEl(b, 1500));
+  },
+  ch3altar: () => { later(0, () => loopFade("bgm_altar", 2500)); },
   guildbag: () => {
     later(0, () => loopFade("bgm_village", 600));
     run([...talk(600, 20), [2600, "sfx_stamp", 0, 1], [3600, "sfx_ui_tab", 0, 1], [4100, "sfx_ui_tab", 0, 1], [4600, "sfx_ui_tab", 0, 1],

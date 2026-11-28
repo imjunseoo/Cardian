@@ -330,9 +330,11 @@ namespace Cardian
             _blank.text = s.BlankCards > 0 ? $"{s.BlankCards}장" : "";
 
             var q = s.Quest;
+            bool ch3 = Ch3.Active(s);
             bool ch2 = Ch2.Active(s);
             bool toGuild = !ch2 && q != null && q.Stage == QuestStage.Offered && s.Has(Ch1.DreamSeen); // 첫 장면 뒤: "길드로 출근하기"
-            string goal2 = ch2 ? Ch2.GoalLine(s) : null;
+            string goal2 = ch3 ? Ch3.GoalLine(s) : ch2 ? Ch2.GoalLine(s) : null;
+            int goalN = ch3 ? Ch3.GoalCount(s) : ch2 ? Ch2.Traces(s) : 0;
             bool show = ch2 ? goal2 != null : q != null && (toGuild || (q.Stage != QuestStage.Offered && q.Stage != QuestStage.Reported));
             _questWanted = show;
             _questPanel.gameObject.SetActive(show && !_covered);
@@ -340,7 +342,7 @@ namespace Cardian
             {
                 bool done = q != null && q.Stage == QuestStage.Done;
                 string goal = Ch1.GoalLine(s);
-                _questText.text = ch2 ? StoryDb.Text(goal2, Ch2Fallback(goal2), Ch2.Traces(s)).Replace("{n}", Ch2.Traces(s).ToString())
+                _questText.text = ch2 ? StoryDb.Text(goal2, Ch2Fallback(goal2), goalN).Replace("{n}", goalN.ToString())
                                 : done ? StoryDb.Text("ch1_goal_report", "길드에 보고하기")
                                 : toGuild ? StoryDb.Text("ch1_goal_guild", "길드로 출근하기")
                                 : goal != null ? $"{StoryDb.Text(goal, Ch1.GoalFallback[Mathf.Clamp(q.Count, 0, 2)])} {q.Count}/{q.Goal}"
@@ -352,7 +354,7 @@ namespace Cardian
                 _questPanel.Place(954 - w, 6, w, 24);
                 _questText.rectTransform.Place(26, 6, tw + 2, 12);
             }
-            var side = Ch2.Active(s) ? Ch2.SideLines(s) : Ch1.SideLines(s);
+            var side = Ch3.Active(s) ? Ch3.SideLines(s) : Ch2.Active(s) ? Ch2.SideLines(s) : Ch1.SideLines(s);
             int sy = show ? 32 : 6;
             for (int i = 0; i < _sidePanel.Length; i++)
             {

@@ -532,7 +532,7 @@
 "gate": false,
 "block": true,
 "far": false,
-"when": "hut"
+"when": "ch2hut"
 },
 {
 "kind": "exit",

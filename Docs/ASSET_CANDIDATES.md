@@ -57,5 +57,31 @@
   - Free = **비상업 전용**(크레딧 필수) / PRO $2.99 = 상업 OK(소스 없음) / DELUXE $4.99 = 상업 OK + .aseprite(부위별 레이어).
   - 옆모습 플랫포머, 약 32px로 추정(작가 확인 없음). 애니 25종: idle·walk·run·dash·jump·fall·벽·턱·combo 1~3(+end)·hurt·death. **막기·패링·던지기 없음**.
 
+## 3장 「붉은 나무 아래」 후보 (2026-11-28 조사, 내려받기 전 — 받을 때마다 사용자 허락)
+> 같은 때 아트 생성 세션이 PixelLab 시안을 만드는 중(사용자: 적용 말고 먼저 검수). 페이지는 요약 모델로 읽음 — 받기 직전 라이선스 원문 다시 확인.
+
+| 쓰는 곳 | 이름 | URL | 값 | 라이선스 | 크기·내용 | 판단 |
+|---|---|---|---|---|---|---|
+| 문지기 석상(보스) | **Pixel Traps - Pixel Knight (PixLeroy)** | https://pixleroy.itch.io/pixel-traps-pixel-knight | NYOP(권장 $2) | 상업 OK, 출처 선택, 원본 재배포 금지, AI 생성 아님 | 옆모습 128×128, 대검 든 기사 석상: 흔들림·내려찍기, 청동·은·초록 색 | **1순위** — 개념이 딱 "움직이는 석상". 대기=정지, 맞음=흔들림, 공격=내려찍기. 이끼·뿌리는 덧칠 |
+| 〃 | Stone Golem 2D (Mattz Art) | https://xzany.itch.io/stone-golem | $5 | 상업 OK, 출처 불필요, 재배포·NFT 금지 | 64×64, 대기13·걷기12·공격20·맞음6·죽음10 | 2순위 — 동작은 풍부하나 골렘(기사 석상 아님) |
+| 〃 | Gravemantle (loretails) | https://loretails.itch.io/gravemantle | NYOP | 상업 OK, **출처 필수** | PNG 1장, 동작 없음(시제품) | 참고만 |
+| 맞댐의 마당 전투 배경 | **Background Ruined Temple (Szadi art)** | https://szadiart.itch.io/background-ruined-temple | NYOP | 상업 OK, 수정 OK, 출처 불필요, 원본 재판매 금지, AI 아님 | 16비트 4겹 시차 배경, PNG+PSD | **1순위** — 붉은 잎 바닥·뿌리 벽은 덧칠 |
+| 〃 | 12 Ancient Ruins Backgrounds (Retrograde) | https://retrograde-art.itch.io/ancient-ruins-backgrounds-assets-pixelart-pixel-art | $3 | 상업 OK, 출처 불필요 | 128×96 등 작음, 밤 | 작고 밤이라 비추 |
+| 〃 | Forest Ruins Battle BG LITE (ansimuz) | https://ansimuz.itch.io/forest-ruins | $2.79 | **페이지에 라이선스 없음** | 368×208 4겹 | 라이선스 확인 전엔 보류 |
+| 유적 안(계단·벽화의 방·제단) 아이소 | **Dungeon Isometric Assets (philtacular)** | https://philtacular.itch.io/pixel-art-tileset-isometric-dungeon-pack | $9.99 | 상업 OK(일반 유료 라이선스), 크립토·NFT 금지 | **32×32 아이소 격자**(우리와 같음), 반타일·덩굴·횃불·깃발·사슬, .aseprite | 유일하게 규격이 맞는 유적 타일. 푸른 각인석은 덧칠 |
+| 붉은 나무(아이소, 큼) | — | | | | | 맞는 것 없음: Engvee 나무는 픽셀 아님(HD), pixel_prismor는 AI 보조·탑다운 → **PixelLab 또는 손그림** |
+| 돌문 | — | | | | | 맞는 것 없음 → **PixelLab 또는 손그림** |
+| 석상·돌문 소리 | Free Stones and Debris SFX (rawAmbience) | https://rawambience.itch.io/free-stones-and-debris-sfx-pack | 무료(외부 사이트에서 받음) | itch엔 "Royalty Free"만 — 외부 페이지 확인 필요 | WAV 15개 | 확인 뒤 사운드 세션에 |
+
+- **받아 봄(11-28, 사용자 허락)** `ArtSource/third_party/pixleroy_knight/`·`szadi_ruined_temple/`, 맞춰 본 그림 `ArtSource/previews/ch3/ch3_downloaded_mock.png`:
+  - 석상: 받은 무료판은 128×128 14프레임 한 줄(대기 → 들어 올림 → 초승달 베기 → 복귀)뿐. 몸 25×63px = 리에트(23×27)의 두 배쯤이라 보스 크기로 맞고 픽셀 밀도도 같음. 색만 이끼 돌로 바꾸고 뿌리를 덧그리면 씀직함.
+  - 신전 배경: 원본 1024×576(우리 배경 240×140의 4배 밀도)·누런 갈색 톤. 240px로 줄이면 뭉개짐 → 그대로는 못 씀. 기둥·늘어진 뿌리 구도만 참고하고, 지금 회랑 배경(colonnade_bg)을 붉은 잎·뿌리로 고쳐 그리는 쪽이 나음.
+  - 유적 타일(philtacular $9.99): 유료라 사용자가 직접 사야 함 — 아직 안 받음.
+- **이미 받은 팩에서 3장에 쓸 만한 것(11-28 확인)** — 모아 보기 `ArtSource/previews/ch3/ch3_fx_candidates.png`, `ch3_owned_misc.png`:
+  - PVFX Foundry(nerijs, CC0) — 쓸 만함: falling-leaves(붉게 칠해 red_tree·마당), dust-motes(유적 공기), crystal-glow(각인석), fog-bank(3장 끝 흰 안개), rune-trap(뿌리 문양·돌문 홈), magic-circle(돌문 열림·제단, 보라 → 푸른빛으로), rock-shatter(공격이 돌에 튕김·시험 넘김), ground-slam(석상 내려찍기), metal-clang(석상과 경합), parry(흘려받기), landing-dust(무릎 꿇기), treasure-glint(큰 빈 패·카드 보상). 크기가 48~128px라 전투(240×140)에선 줄이거나 잘라 써야 함.
+  - scrabling 아이소: 돌·선돌·자갈 타일 — 붉은 나무 둘레·유적 입구 소품 바탕(이미 필드에 쓰는 팩).
+  - Admurin(갑옷 골렘·조약돌): 32px라 작고 석상 개념과 달라 3장엔 안 씀.
+- 빼는 것: Batareya Golems(Stable Diffusion 생성), pixel_prismor 붉은 나무(AI 보조), Elthen Golem(32×32라 작음).
+
 ## 쓰지 않음
 - BDragon1727 무료 이펙트 일부(비상업 전용), PVGames Northfolk(AI 생성), 탑다운 팩 전부(시점 다름).

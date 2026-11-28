@@ -45,6 +45,11 @@ namespace Cardian
             new FurnitureDef("home_lamp", "스탠드 등", 1, 1, 10, "iso_lamp", turns: false),
             new FurnitureDef("home_rug", "큰 깔개", 2, 2, 16, null, rug: true, turns: false),
             new FurnitureDef("home_rug_small", "작은 깔개", 1, 1, 6, null, rug: true, turns: false),
+            // 곁가지 보상(가게엔 안 팜): 2장 양 찾기 · 각인판 닦기 · 구룩의 부탁, 3장 붉은 나무 가지
+            new FurnitureDef("home_wool_rug", "양털 깔개", 1, 1, 0, null, rug: true, turns: false),
+            new FurnitureDef("home_mill_model", "물레방앗간 모형", 1, 1, 0, "iso_crate"),
+            new FurnitureDef("home_gear_chime", "톱니 풍경", 1, 1, 0, "iso_lamp", turns: false),
+            new FurnitureDef("home_red_shelf", "붉은 나무 선반", 1, 1, 0, "home_shelf"),
         };
 
         public static readonly StyleDef[] Styles =

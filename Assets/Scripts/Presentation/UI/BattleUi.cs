@@ -704,9 +704,9 @@ namespace Cardian
             _block.color = Palette.K(_m.Block > 0 ? 'e' : '3');
             _enemyName.text = EnemyName(_m.Enemy);
             // 서 있는 놈(IdleFirst): 첫 턴엔 치지 않는다 → 이름 옆에 "가만히"(사용자 11-27 "가만히 서 있는 적 표시"). 이름 상자는 한 마리 싸움에도 보인다.
-            if (_m.Enemy.Habit == EnemyHabit.IdleFirst && _m.Turn <= 1 && _m.Phase == Phase.Plan)
+            if ((_m.Enemy.Habit == EnemyHabit.IdleFirst || _m.Enemy.Habit == EnemyHabit.Trial) && _m.Turn <= 1 && _m.Phase == Phase.Plan)
                 _enemyName.text += Ui.Colorize(" · " + StoryDb.Text("tut_slot_idle", "가만히"), Palette.K('h'));
-            _enemyHp.text = $"{_m.EnemyHp}/{_m.Enemy.MaxHp}";
+            _enemyHp.text = _m.Enemy.Statue ? $"{StoryDb.Text("ch3_trial_label", "시험")} {_m.Cur.Passed}/{_m.Enemy.MaxHp}" : $"{_m.EnemyHp}/{_m.Enemy.MaxHp}"; // 석상: 체력 대신 넘은 시험
             _heroBar.Set(_m.HeroHp, _m.HeroMaxHp);
             _enemyBar.Set(_m.EnemyHp, _m.Enemy.MaxHp);
             BuildPile();
@@ -914,6 +914,7 @@ namespace Cardian
             EnemyHabit.FirstSlot => "tut_habit_sling",
             EnemyHabit.Boss => "tut_habit_rusttooth",
             EnemyHabit.IdleFirst => "tut_habit_stander",
+            EnemyHabit.Trial => "tut_habit_statue",
             EnemyHabit.None when d.Id == "gear_rat" => "tut_habit_rat",
             _ => null,
         };
@@ -928,6 +929,7 @@ namespace Cardian
                 EnemyHabit.FirstSlot => k == 0,
                 EnemyHabit.Boss => f.TargetSlot == k,
                 EnemyHabit.IdleFirst => f.LastHitSlot == k,
+                EnemyHabit.Trial => k == 1,
                 _ => false,
             };
         }
@@ -959,7 +961,7 @@ namespace Cardian
                 {
                     var f = _m.Foes[i];
                     big |= f.Move == FoeMove.Bite;
-                    always |= f.Def.Habit == EnemyHabit.FirstSlot;
+                    always |= f.Def.Habit == EnemyHabit.FirstSlot || f.Def.Habit == EnemyHabit.Trial;
                     next |= f.Def.Habit == EnemyHabit.Boss;
                 }
                 t.text = big ? StoryDb.Text("tut_slot_big", "큰 공격") : always ? StoryDb.Text("tut_slot_always", "늘 노림")

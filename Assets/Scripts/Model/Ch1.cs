@@ -263,6 +263,7 @@ namespace Cardian
             if (s.Has(TorbenGot) && !s.Has(TorbenDone)) l.Add(new ItemRow { Id = "item_torben_box", TextId = "item_torben_box", Count = 1 });
             int m = MinaCount(s);
             if (m > 0 && !s.Has(MinaDone)) l.Add(new ItemRow { Id = "item_dew_mushroom", TextId = "item_dew_mushroom", Count = m, Unit = "송이" });
+            Ch3.AddItems(s, l);
             return l;
         }
 
