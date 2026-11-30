@@ -20,15 +20,15 @@ namespace Cardian.Tests
         {
             var s = new GameState();
             var r = Forge.Recipes.First(x => x.Equip == "eq_acc_eye_ring");
-            Assert.AreEqual("재료가 모자라다", Forge.CraftBlock(s, r));
+            Assert.AreEqual("재료가 모자라요", Forge.CraftBlock(s, r));
             s.Stash.AddRange(new[] { "loot_monster_eye", "loot_monster_eye", "loot_silver_coin", "loot_feather" });
-            Assert.AreEqual("은화가 모자라다", Forge.CraftBlock(s, r));
+            Assert.AreEqual("은화가 모자라요", Forge.CraftBlock(s, r));
             s.Silver = 100;
             Assert.IsTrue(Forge.Craft(s, r));
             Assert.AreEqual(100 - r.Silver, s.Silver);
             CollectionAssert.AreEqual(new[] { "loot_feather" }, s.Stash);        // 재료만 빠짐
             Assert.AreEqual(1, s.OwnedEquip("eq_acc_eye_ring"));
-            Assert.AreEqual("이미 가졌다", Forge.CraftBlock(s, r));
+            Assert.AreEqual("이미 가졌어요", Forge.CraftBlock(s, r));
             Assert.IsTrue(s.Equip("eq_acc_eye_ring"));
             Assert.AreEqual(2, s.Gear.Magic);
         }

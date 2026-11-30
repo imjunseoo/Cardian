@@ -57,7 +57,7 @@
 "gate": false,
 "block": true,
 "far": false,
-"when": "ch2"
+"when": ""
 },
 {
 "kind": "npc",

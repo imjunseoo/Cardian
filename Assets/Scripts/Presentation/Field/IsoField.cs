@@ -132,6 +132,7 @@ namespace Cardian
         bool _titleMode;
         TestArenaPanel _arena;
         SmithPanel _smith;
+        bool _cardBought;
 
         /// <summary>대장간 창(토르벤). tab 0 = 제작, 1 = 무기 강화.</summary>
         void OpenSmith(int tab = 0)
@@ -144,7 +145,7 @@ namespace Cardian
         void OpenCardShop()
         {
             StopPath();
-            _shop.Open("mirel", State, () => { RefreshHud(); GameRoot.Instance.Save(); },
+            _shop.Open("mirel", State, () => { _cardBought = true; RefreshHud(); GameRoot.Instance.Save(); },
                        "미렐: “오늘 새긴 패예요. 내일 아침엔 또 다른 걸 새겨 둘게요.”"); // 문구 = 스토리 세션
         }
 
@@ -152,9 +153,10 @@ namespace Cardian
         bool VillageShop(Thing th)
         {
             if (_tower || _smith == null) return false;
-            if (th.Id == "engraver") { OpenCardShop(); return true; }
+            if (th.Id == "engraver") { TipOnce("tw_shop", OpenCardShop, new[] { "ch1_tw_mirel_1", "ch1_tw_mirel_2", "ch1_tw_mirel_3", "ch1_tw_mirel_4" }, "tut_tw_shop_1", "tut_tw_shop_2"); return true; } // 흐름표 31
             if (th.Id != "torben") return false;
             if (DebugAutomation.Flag("-cdTowerAuto")) { OpenSmith(); return true; }
+            if (TwOn && !State.Has("tw1:tw_smith")) { TipOnce("tw_smith", () => OpenSmith(), new[] { "ch1_tw_torben_smith_1" }, "tut_tw_smith_1"); return true; } // 처음 대장간(흐름표 30)
             _menus.Ask("토르벤", "“물레만 돌리는 줄 알았나? 쇠도 좀 만지네.\n재료는 탑에서 들고 나온 걸로 하세.”", "대장간", "이야기만", () => OpenSmith(), () => TalkNpc(th)); // 문구 = 스토리 세션
             return true;
         }
@@ -353,7 +355,13 @@ namespace Cardian
             BuildObjects();
             BuildFog();
             if (_indoor) { BuildWalls(); if (_home) RebuildHome(); }
-            if (MapName == "guild_office" && State.Has(Ch1.Ended) && !Ch2.Active(State)) StartCoroutine(OfficeScene()); // 2장 [A]
+            if (MapName == "guild_office" && State.Has(Ch1.Ended) && !Ch2.Active(State))
+            {
+                if (TwOn) { if (!State.Has(TowerStory.OfficeDone)) StartCoroutine(TowerOfficeScene()); } // 탑 출근판 1장 끝(대본 08 8-2)
+                else StartCoroutine(OfficeScene()); // 2장 [A]
+            }
+            if (MapName == "guild_hall" && TwOn && State.Quest != null && State.Quest.Stage == QuestStage.Offered && !State.Has(TowerStory.MoaIntro))
+                StartCoroutine(MoaIntroScene()); // 탑 출근판: 길드 홀 첫 입장 = 모아의 의뢰(흐름표 2)
             BuildHero();
             BuildUi();
             if (Ch3.Active(State)) StartCoroutine(Ch3Enter()); // 3장: 지도에 들어올 때의 장면 · 미렐 · 이펙트
@@ -1433,6 +1441,8 @@ namespace Cardian
             bool talking = _dlg.Active || _hud.SheetOpen || _hud.CardOpen || _deck.IsOpen || _shop.IsOpen || _menus.AnyOpen || (_arena != null && _arena.IsOpen) || (_smith != null && _smith.IsOpen) || (_towerUi != null && _towerUi.IsOpen) || (_loot != null && _loot.IsOpen);
             _hud.SetModal(talking || _decor);
             _hud.SetCovered(_deck.IsOpen || _titleMode);
+            _hud.SetQuestHidden(_shop.IsOpen || (_smith != null && _smith.IsOpen)); // UI 검수 #18 W1
+            if (_cardBought && !_shop.IsOpen && !_dlg.Active) { _cardBought = false; TipOnce("tw_deck", null, null, "tut_tw_deck_1"); } // 카드를 처음 산 뒤(흐름표 32)
             _hud.SetBannerHold(_decor || _shop.IsOpen || _deck.IsOpen || _hud.SheetOpen || _menus.AnyOpen);
             // Esc = 일시정지(다른 창이 없을 때만. 창을 닫은 바로 그 Esc로 열리지 않게 한 프레임 쉰다)
             if (!_titleMode && !_busy && !talking && !_dlgWas && !_decor && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -1468,6 +1478,7 @@ namespace Cardian
                 else if (_debugMenu == "boardsheet") { UseBoard2(); OpenBoardRowDebug(1); } // 목록에서 둘째 줄(첫 작은 의뢰)을 누른 것처럼
                 else if (_debugMenu == "settings") _menus.OpenSettings();
                 else if (_debugMenu == "arena") OpenArena();
+                else if (_debugMenu.StartsWith("talk:", System.StringComparison.Ordinal)) DebugTalk(_debugMenu.Substring(5)); // 캡처용: 그 NPC에게 말 걸기
                 else if (_debugMenu == "smith") OpenSmith(0);           // 대장간 제작
                 else if (_debugMenu == "smithup") OpenSmith(1);         // 대장간 무기 강화
                 else if (_debugMenu == "cardshop") OpenCardShop();      // 미렐의 각인대             // 카드 시험장(-cdArenaStart면 1.2초 뒤 시작)
@@ -1906,6 +1917,7 @@ namespace Cardian
         {
             if (Ch3.Active(State)) { TalkNpc3(th); return; }
             if (Ch2.Active(State)) { TalkNpc2(th); return; }
+            if (TalkNpcTower(th)) return; // 탑 출근판 1장(대본 08 4·7절)
             var talk = Ch1.TalkTo(th.Id, State);
             if (talk.Lines.Count == 0) return;
             if (talk.Event == "report") { StartCoroutine(Ch1Ending(th)); return; } // 1장 끝: 헬다 등장 장면(대본 5-3절)
@@ -2020,10 +2032,11 @@ namespace Cardian
             int got = State.ReportQuest();
             State.Flags.Add(Ch1.Ended);
             AudioManager.SfxOr("sfx_chapter_end", "sfx_quest_report", 0.8f);
-            Toast(StoryDb.Text("ch1_note_report", $"의뢰 완료: 은화 {got}닢"), BannerKind.Reward);
+            Toast(StoryDb.Text("ch1_note_report", $"의뢰 완료: 은화 {got}닢", got), BannerKind.Reward);
             RefreshHud();
             GameRoot.Instance.Save();
             _busy = false;
+            if (TwOn) { GameRoot.Instance.Travel("guild_office", 4, 3); yield break; } // 탑 출근판: 지부장실 장면 뒤에 장 끝 카드(대본 08 8-2)
             // 장 끝 카드: 암전 → "1장 「출근」 끝" / "2장 「빈 패」" → 다시 필드
             _hud.EndCard(StoryDb.Text("ch1_end_card_1", "1장 끝"), StoryDb.Text("ch1_end_card_2", ""), TalkAuto);
             StartCoroutine(AfterCh1Card()); // 장 카드 뒤 → 지부장실(2장 [A])
@@ -2036,6 +2049,7 @@ namespace Cardian
             if (Ch2.Active(State)) { UseBoard2(); return; }
             var q = State.Quest;
             if (q == null) return;
+            if (TwOn && q.Stage == QuestStage.Offered) { _dlg.Play(new[] { "ch1_look_board_old", "ch1_look_board_old_r" }, null, null, TalkAuto); return; } // 의뢰는 모아가 창구에서
             string[] body = { StoryDb.Text("ch1_sheet_1"), StoryDb.Text("ch1_sheet_2"), StoryDb.Text("ch1_sheet_3") };
             bool accepted = q.Stage != QuestStage.Offered;
             _hud.OpenSheet("시작의 숲", q.Title, body, $"보수: 은화 {q.RewardSilver}닢", "모른힐 지부 · 모아", accepted, () =>

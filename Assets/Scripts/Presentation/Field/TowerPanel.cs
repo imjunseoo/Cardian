@@ -337,9 +337,9 @@ namespace Cardian
             var box = Open(400, 150);
             T(box, $"{floor}층 계단", Ui.Big, 'h', 20, 14, 360, 16);
             T(box, status, Ui.Small, '7', 20, 42, 360, 14);
-            T(box, "귀환석을 쓰면 지금까지 가진 것을 들고 마을로 돌아간다.", Ui.Small, '4', 20, 62, 360, 14);
-            B(box, $"{floor + 1}층으로 올라간다", 20, 104, 170, 28, () => { Close(); up?.Invoke(); });
-            B(box, "귀환석을 쓴다", 210, 104, 170, 28, () => { Close(); leave?.Invoke(); });
+            T(box, StoryDb.Text("menu_tower_return_body", "가방째 마을로 돌아가요.") + " · 오를수록 좋은 것이 나와요.", Ui.Small, '4', 20, 62, 360, 14);
+            B(box, $"{StoryDb.Text("menu_tower_up", "위층으로")} ({floor + 1}층)", 20, 104, 170, 28, () => { Close(); up?.Invoke(); });
+            B(box, StoryDb.Text("menu_tower_return", "귀환석을 쓴다"), 210, 104, 170, 28, () => { Close(); leave?.Invoke(); });
             if (DebugAutomation.Flag("-cdTowerAuto")) StartCoroutine(AutoClick(() => { Close(); up?.Invoke(); }));
         }
 

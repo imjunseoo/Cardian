@@ -84,7 +84,8 @@ namespace Cardian
 
     // ───────────── 글 이벤트 · NPC 만남(문구 = 스토리 세션 11-30 story_tower_text.json, 효과·값은 메인) ─────────────
 
-    public enum EventEffect { None, Heal, HealFull, Hurt, MaxHp, Card, Artifact, HurtForArtifact, HurtForCard, Loot, HurtForLoot }
+    /// <summary>Story = 탑 출근판 곁가지 줍기(Card 칸에 이벤트 id, TowerStory.Pick).</summary>
+    public enum EventEffect { None, Heal, HealFull, Hurt, MaxHp, Card, Artifact, HurtForArtifact, HurtForCard, Loot, HurtForLoot, Story }
 
     public sealed class EventChoice
     {
@@ -135,8 +136,23 @@ namespace Cardian
                 Choices = new[] { C("지금 먹는다", EventEffect.Heal, 18, "따뜻하다. 힘이 난다."), C("아껴 둔다", EventEffect.MaxHp, 3, "주머니가 든든하다."), C("주운 걸 받는다", EventEffect.Loot, 1, "미나가 주머니에서 반짝이는 걸 꺼냈다.") } },
         };
 
+        /// <summary>
+        /// 곁가지 글 이벤트(대본 08 9절, 사용자 ⚑3 "탑 안 한 번뿐인 글 이벤트로"): 맡은 판에만 TowerStory.Inject가 칸 하나를 바꾼다.
+        /// 그대로 두면 다음 판에 또 나온다.
+        /// </summary>
+        public static readonly TowerEvent[] Story =
+        {
+            new TowerEvent { Id = TowerStory.EvToolbox, Title = "버려진 벌목 수레", Lines = new[] { "이끼 덮인 수레 옆에 연장 상자.", "뚜껑에 이름이 둘. 하나는 흐리다." },
+                Choices = new[] { C("상자를 챙긴다", EventEffect.Story, 0, "뚜껑에 이름이 둘. 하나는 토르벤. 하나는 흐려서 안 읽혀.", TowerStory.EvToolbox),
+                                  C("그대로 둔다", EventEffect.None, 0, "수레는 그대로 두었다. 어디 안 간다.") } },
+            new TowerEvent { Id = TowerStory.EvDewcap, Title = "샘가 이슬갓", Lines = new[] { "그늘진 샘가에 이슬갓이 돋았다.", "갓마다 이슬이 맺혔다." },
+                Choices = new[] { C("세 송이 딴다", EventEffect.Story, 0, "이슬갓. 수프 한 그릇 몫.", TowerStory.EvDewcap),
+                                  C("지나간다", EventEffect.None, 0, "이슬갓은 다음에 따기로 했다.") } },
+        };
+
         public static TowerEvent Get(string id)
         {
+            foreach (var e in Story) if (e.Id == id) return e;
             foreach (var e in Text) if (e.Id == id) return e;
             foreach (var e in Npc) if (e.Id == id) return e;
             return null;
@@ -170,6 +186,8 @@ namespace Cardian
         public readonly List<string> Pending = new List<string>();
         /// <summary>남은 카드 고르기(이벤트·5층 우두머리 → 셋 중 하나, 사용자 11-30).</summary>
         public int CardPicks;
+        /// <summary>이 판에 한 번만 일어나는 일(곁가지 이벤트를 넣었는지 등).</summary>
+        public readonly HashSet<string> Flags = new HashSet<string>();
     }
 
     public static class Tower
@@ -259,7 +277,7 @@ namespace Cardian
             if (k == NodeKind.Boss)
             {
                 var boss = f >= 10
-                    ? new EncounterDef("tower_boss_10", 0, Scale(Enemies.RustTooth, hp, atk), Scale(Enemies.MossGoblin, hp, atk)) { Bg = "forest_bg" }
+                    ? new EncounterDef("tower_boss_10", 0, Scale(Enemies.RustTooth, hp, atk), Scale(Enemies.MossGoblin, hp, atk), Scale(Enemies.MossGoblin, hp, atk)) { Bg = "forest_bg" } // 녹슨 이빨 + 졸개 둘 = 빈 패 세 장(사용자 ⚑1)
                     : new EncounterDef("tower_boss_5", 0, Scale(Enemies.MossGoblinBig, 1.6f * hp, atk + 1), Scale(Enemies.SlingGoblin, hp, atk)) { Bg = "forest_bg" };
                 return boss;
             }
@@ -331,6 +349,7 @@ namespace Cardian
                 case EventEffect.HurtForArtifact: s.Hp = Math.Max(1, s.Hp - c.Value); return GiveArtifact(r, null);
                 case EventEffect.Loot: return GiveLoot(r, Math.Max(1, c.Value));
                 case EventEffect.HurtForLoot: s.Hp = Math.Max(1, s.Hp - 6); return GiveLoot(r, Math.Max(1, c.Value));
+                case EventEffect.Story: return TowerStory.Pick(s, c.Card);
             }
             return null;
         }

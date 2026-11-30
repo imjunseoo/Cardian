@@ -41,10 +41,10 @@ namespace Cardian
         /// <summary>못 만들면 이유, 만들 수 있으면 null.</summary>
         public static string CraftBlock(GameState s, Recipe r)
         {
-            if (r == null || Items.Equip(r.Equip) == null) return "모르는 장비";
-            if (s.OwnedEquip(r.Equip) > 0) return "이미 가졌다";
-            for (int i = 0; i < r.Loot.Length; i++) if (Have(s, r.Loot[i]) < r.Count[i]) return "재료가 모자라다";
-            if (s.Silver < r.Silver) return "은화가 모자라다";
+            if (r == null || Items.Equip(r.Equip) == null) return "모르는 장비예요";
+            if (s.OwnedEquip(r.Equip) > 0) return "이미 가졌어요";
+            for (int i = 0; i < r.Loot.Length; i++) if (Have(s, r.Loot[i]) < r.Count[i]) return "재료가 모자라요";
+            if (s.Silver < r.Silver) return "은화가 모자라요";
             return null;
         }
 
@@ -70,9 +70,9 @@ namespace Cardian
         public static string UpgradeBlock(GameState s, string weapon)
         {
             var e = Items.Equip(weapon);
-            if (e == null || e.Slot != EquipSlot.Weapon || s.OwnedEquip(weapon) == 0) return "가진 무기가 아니다";
-            if (Level(s, weapon) >= MaxLevel) return "더 벼릴 수 없다";
-            if (s.Silver < NextCost(s, weapon)) return "은화가 모자라다";
+            if (e == null || e.Slot != EquipSlot.Weapon || s.OwnedEquip(weapon) == 0) return "가진 무기가 아니에요";
+            if (Level(s, weapon) >= MaxLevel) return "다 벼렸어요";
+            if (s.Silver < NextCost(s, weapon)) return "은화가 모자라요";
             return null;
         }
 
@@ -90,6 +90,26 @@ namespace Cardian
             int lv = Level(s, weapon);
             if (lv <= 0) return;
             if (MagicWeapon(Items.Equip(weapon))) g.Magic += lv; else g.Atk += lv;
+        }
+
+        /// <summary>
+        /// 장비 효과 글(강화까지 더한 값, UI 검수 #18 W7): 강화 0이면 정의의 글 그대로,
+        /// 강화가 있으면 공격력·마력을 다시 세어 "공격력 +1 · 마력 +4"(+ 경합 시간 등 그 밖의 효과).
+        /// </summary>
+        public static string EffectOf(GameState s, string id)
+        {
+            var e = Items.Equip(id);
+            if (e == null) return "";
+            int lv = Level(s, id);
+            if (lv <= 0) return e.Effect;
+            bool mw = MagicWeapon(e);
+            int atk = e.Atk + (mw ? 0 : lv), mag = e.Magic + (mw ? lv : 0);
+            var l = new List<string>();
+            if (atk != 0) l.Add($"공격력 +{atk}");
+            if (mag != 0) l.Add($"마력 +{mag}");
+            if (Math.Abs(e.ClashTime) > 0.001f) l.Add($"경합 {(e.ClashTime > 0 ? "+" : "−")}{Math.Abs(e.ClashTime):0.0}초");
+            if (e.MaxHp != 0) l.Add($"HP 최대 +{e.MaxHp}");
+            return string.Join(" · ", l);
         }
 
         /// <summary>장비 이름 + 강화 단계("손에 익은 한손검 +2").</summary>

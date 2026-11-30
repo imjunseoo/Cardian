@@ -320,7 +320,7 @@ namespace Cardian
         public static List<string> BattleTips(string moment, int turn, IEnumerable<string> foes, GameState s)
         {
             var ids = new List<string>();
-            if (!Active(s)) return ids;
+            if (!Active(s) && !TowerStory.Active(s)) return ids; // 탑 출근판: 처음 만난 적 소개·녹슨 이빨 안내도
             var set = new HashSet<string>(foes);
             if (moment == "plan")
             {

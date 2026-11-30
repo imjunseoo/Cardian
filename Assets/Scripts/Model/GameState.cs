@@ -35,7 +35,7 @@ namespace Cardian
         /// <summary>1장: 「이끼 고블린 목격(3) 퇴치」. 보상 수치는 임시(CH1_PLAN 1절).</summary>
         public static Quest GoblinHunt() => new Quest { Id = "ch1_goblin_hunt", Title = "이끼 고블린 퇴치", EnemyId = "moss_goblin", Goal = 3, RewardSilver = 30 };
 
-        public static Quest ById(string id) => id == "ch1_goblin_hunt" ? GoblinHunt() : id == Ch2.QuestId ? Ch2.Woodcutter() : null;
+        public static Quest ById(string id) => id == "ch1_goblin_hunt" ? GoblinHunt() : id == Ch2.QuestId ? Ch2.Woodcutter() : id == TowerStory.QuestId ? TowerStory.NewQuest() : null;
     }
 
     public struct BattleReward

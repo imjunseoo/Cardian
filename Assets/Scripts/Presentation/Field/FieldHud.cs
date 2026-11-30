@@ -42,8 +42,19 @@ namespace Cardian
             if (_covered == on) return;
             _covered = on;
             _hudPanel.gameObject.SetActive(!on);
-            _questPanel.gameObject.SetActive(!on && _questWanted);
-            for (int i = 0; i < _sidePanel.Length; i++) _sidePanel[i].gameObject.SetActive(!on && _sideOn[i]);
+            _questPanel.gameObject.SetActive(!on && !_questHidden && _questWanted);
+            for (int i = 0; i < _sidePanel.Length; i++) _sidePanel[i].gameObject.SetActive(!on && !_questHidden && _sideOn[i]);
+        }
+
+        bool _questHidden;
+
+        /// <summary>가게·대장간 창이 떠 있는 동안 의뢰 줄(12-5)만 숨긴다 — HUD는 밝게 둔다(UI 검수 #18 W1).</summary>
+        public void SetQuestHidden(bool on)
+        {
+            if (_questHidden == on) return;
+            _questHidden = on;
+            _questPanel.gameObject.SetActive(!on && !_covered && _questWanted);
+            for (int i = 0; i < _sidePanel.Length; i++) _sidePanel[i].gameObject.SetActive(!on && !_covered && _sideOn[i]);
         }
         bool _questWanted;
         readonly TextMeshProUGUI[] _sideText = new TextMeshProUGUI[2];
@@ -335,14 +346,17 @@ namespace Cardian
             bool toGuild = !ch2 && q != null && q.Stage == QuestStage.Offered && s.Has(Ch1.DreamSeen); // 첫 장면 뒤: "길드로 출근하기"
             string goal2 = ch3 ? Ch3.GoalLine(s) : ch2 ? Ch2.GoalLine(s) : null;
             int goalN = ch3 ? Ch3.GoalCount(s) : ch2 ? Ch2.Traces(s) : 0;
-            bool show = ch2 ? goal2 != null : q != null && (toGuild || (q.Stage != QuestStage.Offered && q.Stage != QuestStage.Reported));
+            bool twOn = TowerStory.Active(s) && !ch2 && !ch3;   // 탑 출근판 1장(대본 08 3절): 단계 목표 한 줄
+            string twGoal = twOn ? TowerStory.GoalId(s) : null;
+            bool show = twOn ? twGoal != null : ch2 ? goal2 != null : q != null && (toGuild || (q.Stage != QuestStage.Offered && q.Stage != QuestStage.Reported));
             _questWanted = show;
-            _questPanel.gameObject.SetActive(show && !_covered);
+            _questPanel.gameObject.SetActive(show && !_covered && !_questHidden);
             if (show)
             {
                 bool done = q != null && q.Stage == QuestStage.Done;
                 string goal = Ch1.GoalLine(s);
-                _questText.text = ch2 ? StoryDb.Text(goal2, Ch2Fallback(goal2), goalN).Replace("{n}", goalN.ToString())
+                _questText.text = twOn ? StoryDb.Text(twGoal, TowerStory.GoalFallback(twGoal))
+                                : ch2 ? StoryDb.Text(goal2, Ch2Fallback(goal2), goalN).Replace("{n}", goalN.ToString())
                                 : done ? StoryDb.Text("ch1_goal_report", "길드에 보고하기")
                                 : toGuild ? StoryDb.Text("ch1_goal_guild", "길드로 출근하기")
                                 : goal != null ? $"{StoryDb.Text(goal, Ch1.GoalFallback[Mathf.Clamp(q.Count, 0, 2)])} {q.Count}/{q.Goal}"
@@ -361,7 +375,7 @@ namespace Cardian
                 bool on = i < side.Count;
                 _sideOn[i] = on;
                 _sideKey[i] = on ? (side[i].Key.StartsWith("sq_torben", StringComparison.Ordinal) ? Ch1.TrackTorben : Ch1.TrackMina) : null;
-                _sidePanel[i].gameObject.SetActive(on && !_covered);
+                _sidePanel[i].gameObject.SetActive(on && !_covered && !_questHidden);
                 if (!on) continue;
                 string text = StoryDb.Text(side[i].Key, "", side[i].Value);
                 _sideText[i].text = text;

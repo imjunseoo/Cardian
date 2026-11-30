@@ -16,6 +16,7 @@ namespace Cardian
     {
         RectTransform _root, _box, _panel, _rows;
         TextMeshProUGUI _silver, _note;
+        Image _coin;
         Button _tabCraft, _tabUp;
         TextMeshProUGUI _tabCraftL, _tabUpL;
         GameState _s;
@@ -47,9 +48,11 @@ namespace Cardian
             var img = sp != null ? Ui.Image(_box, "Panel", sp) : Ui.Panel(_box, "Panel", dark: true);
             img.raycastTarget = true;
             img.gameObject.AddComponent<UiClick>().Right = Close;
-            _panel = img.rectTransform.Place(130, 40, 700, 460);
-            MenuKit.T(_panel, "토르벤의 대장간", Ui.Big, 'h', 16, 14, 300, 14);
+            _panel = img.rectTransform.Place(130, 66, 700, 460); // UI_SPEC 16-7(검수 #18 W1: 초상 HUD를 덮지 않게)
+            MenuKit.T(_panel, "토르벤의 대장간", Ui.Big, '7', 16, 14, 300, 14); // W8: 가게 이름처럼 7
             _silver = MenuKit.T(_panel, "", Ui.Big, '7', 480, 14, 204, 14, TextAlignmentOptions.MidlineRight);
+            _coin = Ui.Image(_panel, "Coin", GameAssets.Instance.Icon("coin"));
+            _coin.enabled = _coin.sprite != null;
             _tabCraft = MenuKit.Btn(_panel, "제작", 16, 38, 96, 22, () => SetTab(0), Ui.Small, out _tabCraftL);
             _tabUp = MenuKit.Btn(_panel, "무기 강화", 116, 38, 96, 22, () => SetTab(1), Ui.Small, out _tabUpL);
             Ui.Image(_panel, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(16, 66, 668, 1);
@@ -91,14 +94,36 @@ namespace Cardian
             _noteUntil = Time.unscaledTime + 2.5f;
         }
 
+        static void Tab(Button b, TextMeshProUGUI l, bool on)
+        {
+            if (l != null) l.color = Palette.K(on ? 'W' : '7');
+            var sp = GameAssets.Instance.UiSprite("ui_button", on ? "ui_button/hover" : "ui_button/normal", "ui_button");
+            if (sp != null) b.GetComponent<Image>().sprite = sp;
+        }
+
+        /// <summary>줄 값: coin 아이콘 (470, y+16) + 글 (488, y+18, 62, 12)(W4).</summary>
+        void Price(int y, string text, char col)
+        {
+            var c = Ui.Image(_rows, "Coin", GameAssets.Instance.Icon("coin"));
+            c.enabled = c.sprite != null;
+            if (c.enabled) Ui.PlaceSprite(c, 470, y + 16, 16, 16);
+            MenuKit.T(_rows, text, Ui.Small, col, 488, y + 18, 62, 12);
+        }
+
         static string Hex(char k) => "#" + ColorUtility.ToHtmlStringRGB((Color)Palette.K(k));
 
         void Rebuild()
         {
             MenuKit.Clear(_rows);
-            _silver.text = $"은화 {_s.Silver}닢";
-            _tabCraftL.color = Palette.K(_tab == 0 ? 'h' : '7');
-            _tabUpL.color = Palette.K(_tab == 1 ? 'h' : '7');
+            // W4: 가게처럼 coin 아이콘 + "120닢"(오른쪽 끝 684)
+            string sv = $"{_s.Silver}닢";
+            _silver.text = sv;
+            int sw = Mathf.CeilToInt(_silver.GetPreferredValues(sv).x);
+            _silver.rectTransform.Place(684 - sw - 2, 14, sw + 2, 14);
+            if (_coin.enabled) Ui.PlaceSprite(_coin, 684 - sw - 20, 12, 16, 16);
+            // W3: 고른 탭 = hover 그림 + 글 W, 나머지 = normal + 7(16-0)
+            Tab(_tabCraft, _tabCraftL, _tab == 0);
+            Tab(_tabUp, _tabUpL, _tab == 1);
             if (_tab == 0) BuildCraft(); else BuildUpgrade();
         }
 
@@ -119,7 +144,7 @@ namespace Cardian
                 string kind = e.Slot == EquipSlot.Weapon ? "무기" : e.Slot == EquipSlot.Coat ? "코트" : "장신구";
                 var nt = MenuKit.T(_rows, e.Name, Ui.Big, owned ? '5' : '7', 78, y + 4, 240, 14);
                 MenuKit.T(_rows, kind, Ui.Tiny, '5', 78 + Mathf.CeilToInt(nt.GetPreferredValues(e.Name).x) + 6, y + 7, 60, 10);
-                MenuKit.T(_rows, e.Effect, Ui.Small, e.Magic > 0 ? 'B' : 'm', 78, y + 22, 300, 12);
+                MenuKit.T(_rows, e.Effect, Ui.Small, '6', 78, y + 22, 300, 12); // W2: 빨강은 모자람·안 됨에만
                 var parts = new List<string>();
                 for (int i = 0; i < rc.Loot.Length; i++)
                 {
@@ -128,7 +153,7 @@ namespace Cardian
                     parts.Add($"<color={Hex(have >= rc.Count[i] ? '7' : 'm')}>{(l != null ? l.Name : rc.Loot[i])} {have}/{rc.Count[i]}</color>");
                 }
                 MenuKit.T(_rows, "재료: " + string.Join(" · ", parts), Ui.Small, '6', 78, y + 38, 380, 12);
-                MenuKit.T(_rows, $"{rc.Silver}닢", Ui.Small, _s.Silver >= rc.Silver ? '7' : 'm', 470, y + 18, 80, 12, TextAlignmentOptions.MidlineRight);
+                Price(y, $"{rc.Silver}닢", _s.Silver >= rc.Silver ? '7' : 'm');
                 var recipe = rc;
                 var b = MenuKit.Btn(_rows, owned ? "가짐" : "만들기", 564, y + 12, 120, 28, () => Craft(recipe), Ui.Big, out var bl);
                 MenuKit.SetBtn(b, bl, block == null);
@@ -140,7 +165,7 @@ namespace Cardian
         void Craft(Recipe rc)
         {
             var e = Items.Equip(rc.Equip);
-            if (!Forge.Craft(_s, rc)) { AudioManager.SfxOr("sfx_buy_fail", "sfx_clash_fail", 0.5f); Note(Forge.CraftBlock(_s, rc) ?? "만들 수 없다", 'm'); return; }
+            if (!Forge.Craft(_s, rc)) { AudioManager.SfxOr("sfx_buy_fail", "sfx_clash_fail", 0.5f); Note(Forge.CraftBlock(_s, rc) ?? "만들 수 없어요", 'm'); return; }
             AudioManager.SfxOr("sfx_anvil", "sfx_buy", 0.8f);
             Note($"만들었다: {e.Name} — Tab 장비에서 낄 수 있다", 'w');
             _changed?.Invoke();
@@ -151,7 +176,7 @@ namespace Cardian
 
         void BuildUpgrade()
         {
-            MenuKit.T(_rows, $"무기마다 +{Forge.MaxLevel}까지 · 공격력 무기는 공격력, 마력이 더 큰 무기는 마력이 1씩 오른다", Ui.Tiny, '5', 224, 44, 460, 10);
+            MenuKit.T(_rows, $"무기마다 +{Forge.MaxLevel}까지 · 공격력 무기는 공격력, 마력이 더 큰 무기는 마력이 1씩 올라요", Ui.Tiny, '5', 224, 44, 460, 10);
             var seen = new HashSet<string>();
             int r = 0;
             foreach (var id in _s.EquipOwned)
@@ -165,12 +190,15 @@ namespace Cardian
                 MenuKit.Cell(_rows, "normal", 16, y + 4, 52, MenuKit.EquipArt(e.Layer, e.Slot));
                 MenuKit.T(_rows, Forge.NameOf(_s, id) + (_s.Weapon == id ? "  (끼고 있음)" : ""), Ui.Big, '7', 78, y + 4, 380, 14);
                 int baseV = magic ? e.Magic : e.Atk;
-                MenuKit.T(_rows, $"지금 {stat} +{baseV + lv}  (장비 {baseV} + 강화 {lv})", Ui.Small, magic ? 'B' : 'm', 78, y + 22, 380, 12);
+                MenuKit.T(_rows, $"지금 {stat} +{baseV + lv}  (장비 {baseV} + 강화 {lv})", Ui.Small, '7', 78, y + 22, 380, 12); // W2
                 MenuKit.T(_rows, $"강화 {lv}/{Forge.MaxLevel}", Ui.Small, 'h', 78, y + 38, 120, 12);
                 string block = Forge.UpgradeBlock(_s, id);
                 if (lv < Forge.MaxLevel)
-                    MenuKit.T(_rows, $"다음 +{lv + 1}: {stat} +1 · {Forge.NextCost(_s, id)}닢", Ui.Small, _s.Silver >= Forge.NextCost(_s, id) ? '7' : 'm', 200, y + 38, 260, 12);
-                else MenuKit.T(_rows, "다 벼렸다", Ui.Small, '5', 200, y + 38, 260, 12);
+                {
+                    MenuKit.T(_rows, $"다음 +{lv + 1}: {stat} +1", Ui.Small, '6', 200, y + 38, 260, 12);
+                    Price(y, $"{Forge.NextCost(_s, id)}닢", _s.Silver >= Forge.NextCost(_s, id) ? '7' : 'm');
+                }
+                else MenuKit.T(_rows, "다 벼렸어요", Ui.Small, '5', 200, y + 38, 260, 12); // W6
                 var wid = id;
                 var b = MenuKit.Btn(_rows, lv >= Forge.MaxLevel ? "최고" : "강화", 564, y + 12, 120, 28, () => Upgrade(wid), Ui.Big, out var bl);
                 MenuKit.SetBtn(b, bl, block == null);
@@ -182,7 +210,7 @@ namespace Cardian
 
         void Upgrade(string id)
         {
-            if (!Forge.Upgrade(_s, id)) { AudioManager.SfxOr("sfx_buy_fail", "sfx_clash_fail", 0.5f); Note(Forge.UpgradeBlock(_s, id) ?? "강화할 수 없다", 'm'); return; }
+            if (!Forge.Upgrade(_s, id)) { AudioManager.SfxOr("sfx_buy_fail", "sfx_clash_fail", 0.5f); Note(Forge.UpgradeBlock(_s, id) ?? "강화할 수 없어요", 'm'); return; }
             AudioManager.SfxOr("sfx_anvil", "sfx_buy", 0.8f);
             Note($"벼렸다: {Forge.NameOf(_s, id)}", 'w');
             _changed?.Invoke();

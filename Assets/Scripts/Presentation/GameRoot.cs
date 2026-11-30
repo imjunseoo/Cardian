@@ -21,7 +21,7 @@ namespace Cardian
         /// <summary>전투 사이에 이어지는 진행 상태(HP·덱·은화·의뢰·필드 기록).</summary>
         public GameState State { get; private set; }
         public Rng FieldRng { get; private set; } = new Rng(System.Environment.TickCount);
-        string _foeFlag, _returnToast, _returnTalk;
+        string _foeFlag, _returnToast, _returnTalk, _tutEnc;
         bool _towerDied;
         EncounterDef _enc = Encounters.Lone;
         BannerKind _returnKind;
@@ -31,6 +31,7 @@ namespace Cardian
             Instance = this;
             Application.targetFrameRate = 60;
             State = SaveSystem.Load() ?? new GameState(); // 저장이 있으면 이어 하기(타이틀 화면이 생기면 거기서 고름)
+            if (!State.Has(TowerStory.On) && !State.Has(Ch1.Ended) && !Ch2.Active(State) && !Ch3.Active(State)) TowerStory.Begin(State); // 탑 출근판 1장(대본 08)
             if (int.TryParse(DebugAutomation.Arg("-cdQuestOn"), out int qn)) // 캡처용: 의뢰·곁가지 의뢰를 맡고 목격 n곳을 끝낸 상태로
             {
                 State.Quest.Accept();
@@ -89,6 +90,7 @@ namespace Cardian
                 State.Hp = 28;
             }
             if (int.TryParse(DebugAutomation.Arg("-cdSilver"), out int silver)) State.Silver = silver; // 캡처용: 은화
+            if (int.TryParse(DebugAutomation.Arg("-cdTwStage"), out int tws)) TowerStory.DebugStage(State, tws); // 캡처용: 탑 출근판 단계
             if (DebugAutomation.Arg("-cdMapAt") is string ma && ma.Split(':') is var mp && mp.Length == 3 && float.TryParse(mp[1], out float mx) && float.TryParse(mp[2], out float my))
             { State.Map = mp[0]; State.PosX = mx; State.PosY = my; } // 캡처용: 지도:x:y에서 시작
             if (DebugAutomation.Arg("-cdForge") is string fg) foreach (var kv in fg.Split(',')) { var p = kv.Split(':'); if (p.Length == 2 && int.TryParse(p[1], out int lv)) State.Forged[p[0]] = lv; } // 캡처용: 무기:단계
@@ -113,7 +115,8 @@ namespace Cardian
             {
                 if (TestBattle || (!_fromField && !DebugAutomation.Flag("-cdTips"))) return null;
                 var pages = new System.Collections.Generic.List<BattleUi.TipPage>();
-                foreach (var id in StoryDb.Expand(Ch1.BattleTips(_enc.Id, moment, m.Turn, State)))
+                var tips = State.Run != null && TowerStory.Active(State) ? TowerStory.BattleTips(State, _tutEnc, moment, m.Turn) : Ch1.BattleTips(_enc.Id, moment, m.Turn, State);
+                foreach (var id in StoryDb.Expand(tips))
                 {
                     var l = StoryDb.Get(id);
                     if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch1.TipTarget(id), Do = Ch1.TipDo(id) });
@@ -249,6 +252,7 @@ namespace Cardian
         {
             SaveSystem.Delete();
             State = new GameState();
+            TowerStory.Begin(State); // 새 게임 = 탑 출근판 1장
             DropFields();
             EnterField(false);
             OpeningOrAreaName();
@@ -425,6 +429,7 @@ namespace Cardian
             _fromField = true;
             _foeFlag = foeFlag;
             _enc = enc ?? Encounters.Lone;
+            _tutEnc = State.Run != null && TowerStory.Active(State) ? TowerStory.TutorialFight(State, _enc.Foes.Length) : null; // 탑: 04 전투 안내를 첫 싸움·첫 무리 싸움에
             Field.Show(false);
             Ui.SetVisible(true);
             Ui.ResultNote = null;

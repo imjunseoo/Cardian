@@ -37,6 +37,7 @@ namespace Cardian
             _towerUi = TowerPanel.Create(_marks.parent as RectTransform);
             _loot = LootPanel.Create(_marks.parent as RectTransform);
             if (PendingRecord is var rec && rec != null && !Tower.IsTowerMap(MapName)) { PendingRecord = null; StartCoroutine(ShowRecordSoon(rec.Value)); }
+            else if (PendingReturn != null && !Tower.IsTowerMap(MapName)) { string why = PendingReturn; PendingReturn = null; AfterReturnStory(why); }
             if (DebugAutomation.Arg("-cdStash") is string st && State.Stash.Count == 0) State.Stash.AddRange(st.Split(',')); // 캡처용 보관함
             if (!Tower.IsTowerMap(MapName)) return;
             if (Run == null) { Tower.Begin(State, System.Environment.TickCount); State.Run.Layout = MapName; }
@@ -45,6 +46,8 @@ namespace Cardian
             if (_rawObjects != null)
                 foreach (var o in _rawObjects) if (o.kind == "node") { _nodes[o.id] = o; _nodeOrder.Add(o.id); }
             Tower.AssignKinds(Run, _nodeOrder);
+            TowerStory.Inject(State, Run);   // 맡은 곁가지 → 이 층의 글 이벤트 하나(대본 08 9절)
+            FirstFightGoblin();              // 전투 안내 전 1층 싸움 = 이끼 고블린
             if (DebugAutomation.Arg("-cdArtifacts") is string arts && Run.Artifacts.Count == 0) Run.Artifacts.AddRange(arts.Split(',')); // 캡처용
             if (DebugAutomation.Arg("-cdRunCards") is string rcs && Run.Cards.Count == 0) Run.Cards.AddRange(rcs.Split(',')); // 캡처용: 이 판 카드
             if (DebugAutomation.Arg("-cdPending") is string pend && Run.Pending.Count == 0 && Run.Bag.Items.Count == 0) Run.Pending.AddRange(pend.Split(',')); // 캡처용 주운 것
@@ -66,13 +69,15 @@ namespace Cardian
             _towerUi.Confirmed = id => { PreviewPath(id, true); StartCoroutine(GoTo(id)); };
             RefreshFloorLabel();
             Toast($"탑 {Run.Floor}층" + (Tower.IsBossFloor(Run.Floor) ? " · 우두머리" : ""), BannerKind.Area);
+            StartCoroutine(ArriveStory());
         }
 
         IEnumerator ShowRecordSoon((string title, string[] lines) rec)
         {
             yield return new WaitForSeconds(0.6f);
-            _towerUi.Record(rec.title, rec.lines, () => GameRoot.Instance.Save());
-            if (DebugAutomation.Flag("-cdTowerAuto")) { yield return new WaitForSeconds(2.5f); _towerUi.Close(); }
+            string why = PendingReturn; PendingReturn = null;
+            _towerUi.Record(rec.title, rec.lines, () => { GameRoot.Instance.Save(); AfterReturnStory(why); }); // 탑 출근판: 강제 귀환 · 처음 쓰러짐 · 처음 귀환
+            if (DebugAutomation.Flag("-cdTowerAuto")) { yield return new WaitForSeconds(2.5f); _towerUi.Close(); AfterReturnStory(why); }
         }
 
         void RefreshFloorLabel()
@@ -113,7 +118,9 @@ namespace Cardian
             if (Run == null || (_busy && after == null) || _deck.IsOpen || _towerUi.IsOpen) { after?.Invoke(); return; }
             _towerUi.ClosePaths();
             PreviewPath(null, false);
-            OpenDeck(() => { RefreshFloorLabel(); after?.Invoke(); }, DeckInventory.TabLoot);
+            void Open() => OpenDeck(() => { RefreshFloorLabel(); after?.Invoke(); }, DeckInventory.TabLoot);
+            if (Run.Pending.Count > 0) TipOnce("tw_loot", Open, new[] { "ch1_tw_loot_r" }, "tut_tw_loot_1", "tut_tw_loot_2", "tut_tw_safe_1", "tut_tw_safe_2"); // 첫 유실물(흐름표 14)
+            else TipOnce("tw_bag", Open, null, "tut_tw_bag_1");                                                                                            // 처음 [B](15)
         }
 
         static readonly Dictionary<NodeKind, (string label, char col)> KindLook = new Dictionary<NodeKind, (string, char)>
@@ -317,11 +324,17 @@ namespace Cardian
                 case NodeKind.Npc: case NodeKind.Event:
                     var ev = TowerEvents.Get(Run.Content[id]);
                     if (ev == null) { Run.Done.Add(id); break; }
-                    _towerUi.Event(ev, c => Describe(Tower.Apply(State, c)), () =>
+                    _busy = true;
+                    TipOnce("tw_event", () => // 첫 글 이벤트·만남(흐름표 16)
                     {
-                        Run.Done.Add(id); Run.Events++; RemoveNodeArt(id); RefreshHud(); RefreshFloorLabel();
-                        PickCards(() => { if (Run.Pending.Count > 0) OpenBag(); });
-                    });
+                        _busy = false;
+                        _towerUi.Event(ev, c => Describe(Tower.Apply(State, c)), () =>
+                        {
+                            Run.Done.Add(id); Run.Events++; RemoveNodeArt(id); RefreshHud(); RefreshFloorLabel();
+                            GameRoot.Instance.Save();
+                            PickCards(() => { if (Run.Pending.Count > 0) OpenBag(); });
+                        });
+                    }, null, "tut_tw_event_1");
                     break;
                 case NodeKind.Stairs: OpenStairs(); break;
                 case NodeKind.Chest: OpenChest(id); break;
@@ -341,7 +354,7 @@ namespace Cardian
             foreach (var g in got) names.Add(Loot.Get(g)?.Name ?? g);
             Toast($"보물상자: {string.Join(", ", names)}", BannerKind.Reward);
             RefreshFloorLabel();
-            OpenBag();
+            TipOnce("tw_chest", () => OpenBag(), null, "tut_tw_chest_1"); // 첫 보물상자(흐름표 18)
         }
 
         /// <summary>남은 카드 고르기를 차례로(셋 중 하나 → 이 판 덱에). 다 하면 then.</summary>
@@ -351,20 +364,22 @@ namespace Cardian
             Run.CardPicks--;
             var offer = Tower.OfferCards(State, Run.Rng, Run.Floor, Tower.IsBossFloor(Run.Floor) ? 30 : 0);
             if (offer.Count == 0) { PickCards(then); return; }
-            _towerUi.ChooseCard(offer, c =>
+            TipOnce("tw_card", () => _towerUi.ChooseCard(offer, c =>
             {
                 Tower.GiveCard(Run, c.Id);
                 AudioManager.SfxOr("sfx_card_get", "sfx_victory", 0.7f);
                 Toast($"카드: {c.Name} — 이 판에서만", BannerKind.Item);
                 RefreshFloorLabel();
                 PickCards(then);
-            });
+            }), null, "tut_tw_card_1", "tut_tw_card_2"); // 첫 카드 셋 중 하나(흐름표 17)
         }
 
         static string Describe(string got)
         {
             if (got == null) return null;
             if (got == "cardpick") return "카드를 하나 고른다 — 이 판에서만";
+            if (got == "story:" + TowerStory.EvToolbox) return "연장 상자를 챙겼다 — 토르벤에게 가져가자(가방 칸은 안 먹는다)";
+            if (got == "story:" + TowerStory.EvDewcap) return "이슬갓 세 송이 — 미나에게 가져가자(가방 칸은 안 먹는다)";
             if (got.StartsWith("loot:", System.StringComparison.Ordinal))
             {
                 var names = new List<string>();
@@ -387,8 +402,16 @@ namespace Cardian
         {
             _busy = true;
             _fightNode = id;
+            bool boss = Run.Kinds[id] == NodeKind.Boss;
+            if (boss) // 우두머리 앞(흐름표 21·23): 처음만 리에트의 말
+            {
+                bool said = false;
+                BossIntro(() => said = true);
+                while (!said) yield return null;
+                _busy = true;
+            }
             AudioManager.SfxOr("sfx_encounter", "sfx_parry", 0.7f);
-            Toast(Run.Kinds[id] == NodeKind.Boss ? $"{Run.Floor}층 우두머리!" : "적이 길을 막는다!");
+            Toast(boss ? (BossBanner() ?? $"{Run.Floor}층 우두머리!") : "적이 길을 막는다!");
             PlayHero(false);
             for (int i = 0; i < 4; i++)
             {
@@ -413,10 +436,10 @@ namespace Cardian
             bool boss = Run.Kinds[id] == NodeKind.Boss;
             int foes = Run.Fights.TryGetValue(id, out var fe) ? fe.Foes.Length : 1;
             Run.Pending.AddRange(Loot.FromFight(Run.Rng, Run.Floor, foes, boss)); // 유실물: 쓰러뜨린 적마다 확률로, 우두머리는 큰 것까지(사용자 11-30)
-            if (boss && Run.Floor >= Tower.TopFloor) { LeaveTower(true); return; } // 10층 정복 = 주운 것까지 전부 가져감
+            if (boss && Run.Floor >= Tower.TopFloor) { _busy = true; Boss10Story(); return; } // 10층 정복 = 주운 것까지 전부 가져감(처음이면 빈 패 · 강제 귀환)
             var offer = Artifacts.Offer(Run.Rng, Run.Floor, boss);
             _busy = true; // 아티팩트·가방이 끝날 때까지 갈래를 띄우지 않음
-            _towerUi.ChooseArtifact(offer, a =>
+            System.Action choose = () => TipOnce("tw_art", () => _towerUi.ChooseArtifact(offer, a =>
             {
                 Run.Artifacts.Add(a.Id);
                 AudioManager.SfxOr("sfx_card_get", "sfx_victory", 0.7f);
@@ -428,10 +451,16 @@ namespace Cardian
                     if (Run.Pending.Count > 0) OpenBag(() => _busy = false);
                     else _busy = false;
                 });
-            });
+            }), null, "tut_tw_art_1", "tut_tw_art_2"); // 첫 아티팩트(흐름표 13)
+            if (boss) Boss5Story(choose); else choose(); // 5층 우두머리를 처음 쓰러뜨리면 의뢰 갱신(흐름표 22)
         }
 
         void OpenStairs()
+        {
+            TipOnce("tw_stairs", OpenStairsPanel, new[] { "ch1_tw_stairs_r" }, "tut_tw_stairs_1", "tut_tw_stairs_2"); // 첫 계단(흐름표 19)
+        }
+
+        void OpenStairsPanel()
         {
             string status = $"HP {State.Hp}/{State.MaxHp} · 아티팩트 {Run.Artifacts.Count}개 · 가방 {Run.Bag.Value}닢 · 안전 칸 {Run.Safe.Value}닢";
             _towerUi.Stairs(Run.Floor, status, () =>
@@ -446,6 +475,7 @@ namespace Cardian
         /// <summary>판을 끝내고 마을로: 스스로 귀환(계단) · 10층 정복. 쓰러진 귀환은 GameRoot가 TowerDefeat로.</summary>
         void LeaveTower(bool cleared)
         {
+            if (PendingReturn == null) PendingReturn = cleared ? null : "back";
             int runs = State.TowerRuns;
             var end = Tower.Finish(State, cleared, false);
             PendingRecord = (cleared ? "10층 정복! 강제 귀환" : "귀환석으로 돌아왔다", RecordLines(State, end, runs, false));
@@ -459,6 +489,7 @@ namespace Cardian
             int runs = s.TowerRuns;
             var end = Tower.Finish(s, false, true);
             PendingRecord = ("쓰러졌다 — 귀환석이 빛났다", RecordLines(s, end, runs, true));
+            PendingReturn = "down";
         }
 
         /// <summary>기록 창 줄: 층 · 들고 나온 유실물 값(잃은 값) · 최고 기록 · 보관함.</summary>
@@ -480,7 +511,8 @@ namespace Cardian
         {
             if (_tower || (th.Id != "stall" && th.Id != "guruk") || State.Stash.Count == 0 || _loot == null) return false;
             string who = NpcName(th.Id);
-            void Sell() => _loot.ShowStash(State, who, () => { RefreshHud(); GameRoot.Instance.Save(); });
+            void Sell() => TipOnce("tw_sell", () => _loot.ShowStash(State, who, () => { RefreshHud(); GameRoot.Instance.Save(); }),
+                                   new[] { th.Id == "guruk" ? "ch1_tw_guruk_sell_1" : "ch1_tw_boro_sell_1" }, "tut_tw_sell_1", "tut_tw_sell_2");
             if (DebugAutomation.Flag("-cdTowerAuto")) { Sell(); return true; }
             _menus.Ask(who, $"유실물 {State.Stash.Count}개({Loot.ValueOf(State.Stash)}닢어치)를 팔까?", "판다", "이야기만", Sell, () => TalkNpc(th));
             return true;
@@ -492,14 +524,18 @@ namespace Cardian
             if (ex.to != "start_forest" || State.Run != null) return false;
             StopPath();
             _pos = _lastSafe;
-            string body = State.TowerBest > 0 ? $"최고 기록 {State.TowerBest}층 · {State.TowerRuns}번 출근했다" : "탑 1층부터 오른다. 쓰러지면 귀환석이 마을로 데려온다.";
+            if (TwOn && State.Quest != null && State.Quest.Stage == QuestStage.Offered) { Toast(StoryDb.Text("ch1_goal_guild", "길드로 출근하기")); return true; } // 의뢰 전: 길드부터
+            if (TwOn && !State.Has(Ch1.DowinSent)) { DowinIntro(() => TowerEnter(ex)); return true; }                                                     // 숲 어귀 첫 도착(흐름표 3)
+            if (TwOn && !State.Has("tip:tw_gate")) { TipOnce("tw_gate", () => TowerEnter(ex), null, "tut_tw_gate_1"); return true; }                       // 첫 출근(흐름표 4)
+            string body = StoryDb.Text("menu_tower_enter_body", "아티팩트와 탑에서 받은 카드는 / 판이 끝나면 사라져요.").Replace(" / ", "\n");
+            string title = StoryDb.Text("menu_tower_enter_title", "탑에 출근할까요?") + (State.TowerBest > 0 ? $" · 최고 {State.TowerBest}층" : "");
             void Go()
             {
                 Tower.Begin(State, DebugAutomation.Seed ?? System.Environment.TickCount);
                 AudioManager.SfxOr("sfx_quest_accept", "sfx_area_enter", 0.8f);
                 GameRoot.Instance.Travel(State.Run.Layout, -1f, -1f);
             }
-            _menus.Ask("탑 입구", body, "출근한다", "아직", Go);
+            _menus.Ask(title, body, StoryDb.Text("menu_tower_enter_yes", "출근한다"), StoryDb.Text("menu_cancel", "아직"), Go);
             if (DebugAutomation.Flag("-cdTowerAuto")) Go();
             return true;
         }

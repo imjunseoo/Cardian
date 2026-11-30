@@ -565,15 +565,15 @@ namespace Cardian
                 if (e != null)
                 {
                     MenuKit.T(_left, Forge.NameOf(_s, e.Id), Ui.Big, '7', 76, y + 16, 224, 14);
-                    MenuKit.T(_left, e.Effect, Ui.Small, e.Basic ? '5' : '6', 76, y + 32, 224, 12);
+                    MenuKit.T(_left, Forge.EffectOf(_s, e.Id), Ui.Small, e.Basic && Forge.Level(_s, e.Id) == 0 ? '5' : '6', 76, y + 32, 224, 12); // W7: 강화까지
                 }
                 else MenuKit.T(_left, "(비어 있음)", Ui.Big, '4', 76, y + 16, 224, 14);
                 var c = MenuKit.Hit(_left, 24, y, 276, 44).gameObject.AddComponent<UiClick>();
                 c.Left = () => ClickSlot(ii);
                 if (i >= 2) { c.Double = () => { int hp = _s.Hp; Done(_s.UnequipAcc(ii - 2), hp); }; c.Right = c.Double; }
             }
-            Ui.Image(_left, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(24, 378, 276, 1);
-            MenuKit.T(_left, "능력치", Ui.Big, '7', 24, 384, 120, 14);
+            Ui.Image(_left, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(24, 372, 276, 1); // 검수 #18 W5
+            MenuKit.T(_left, "능력치", Ui.Big, '7', 24, 376, 120, 14);
 
             // 바뀜 미리보기: 고른 안 낀 장비를 그 칸에 끼면
             float[] now = StatVals(gear), after = null;
@@ -587,12 +587,12 @@ namespace Cardian
             for (int r = 0; r < StatOrder.Length; r++)
             {
                 int i = StatOrder[r];
-                int y = 400 + 14 * r, ii = i; // 6줄(마력 추가) — 아래 안내 줄(488)과 겹치지 않게 14 간격
+                int y = 392 + 16 * r, ii = i; // 6줄(마력 추가): 간격 16, 위로 6(검수 #18 W5) — 마지막 줄 끝 486 < 출처 줄 488
                 _statHl[i] = Ui.Image(_left, "Hl", Placeholder.White(), (Color)Palette.K('a'));
-                _statHl[i].rectTransform.Place(20, y - 1, 284, 14);
+                _statHl[i].rectTransform.Place(20, y - 1, 284, 16);
                 _statHl[i].enabled = _hoverStat == i;
                 var ic = GameAssets.Instance.Icon(StatIcons[i]) ?? (i == 0 ? GameAssets.Instance.Icon("heart") : null);
-                if (ic != null) Ui.PlaceSprite(Ui.Image(_left, "Icon", ic), 24, y - 1, 16, 16);
+                if (ic != null) Ui.PlaceSprite(Ui.Image(_left, "Icon", ic), 24, y, 16, 16);
                 MenuKit.T(_left, StatNames[i], Ui.Small, '5', 44, y + 2, 100, 12);
                 string v = i == 0 ? ((int)now[0]).ToString() : i == 4 ? MenuKit.SignedSec(now[4]) : MenuKit.Signed((int)now[i]);
                 MenuKit.T(_left, v, Ui.Small, Mathf.Abs(now[i]) < 0.001f && i > 0 ? '5' : '7', 144, y + 2, 64, 12, TextAlignmentOptions.MidlineRight);
@@ -604,7 +604,7 @@ namespace Cardian
                     string dt = i == 4 ? MenuKit.SignedSec(dv) : i == 0 ? ((int)after[0]).ToString() : MenuKit.Signed((int)dv);
                     MenuKit.T(_left, dt, Ui.Small, better ? 'w' : 'm', 214, y + 2, 48, 12);
                 }
-                var hc = MenuKit.Hit(_left, 20, y - 1, 284, 14).gameObject.AddComponent<UiClick>();
+                var hc = MenuKit.Hit(_left, 20, y - 1, 284, 16).gameObject.AddComponent<UiClick>();
                 hc.Hover = on => { if (on) _hoverStat = ii; else if (_hoverStat == ii) _hoverStat = -1; DrawInfo(); };
             }
             _now = now;

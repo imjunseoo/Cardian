@@ -39,7 +39,7 @@ namespace Cardian
         }
 
         /// <summary>도윈은 수락 뒤 리에트가 망을 보라고 시키면 숲 문으로 옮겨 간다.</summary>
-        public static bool DowinAtGate(GameState s) => s.Has(DowinSent);
+        public static bool DowinAtGate(GameState s) => s.Has(DowinSent) || TowerStory.Active(s); // 탑 출근판: 처음부터 숲 어귀(탑 입구) 옆
 
         /// <summary>수락 전에는 숲 문을 못 나간다("의뢰서 없이 가면 공짜 노동이야").</summary>
         public static bool GateOpen(GameState s) => s.Quest == null || s.Quest.Stage != QuestStage.Offered;
@@ -97,6 +97,7 @@ namespace Cardian
                 case "ch1_battle_hint": case "tut_b1_habit_1": case "tut_b1_habit_2": return "habit"; // 그 적이 다시 노릴 칸(없으면 칸 셋)
                 case "tut_b2_plan_1": case "tut_b2_plan_2": return "enemy";
                 case "tut_b3_plan_1": case "tut_b3_plan_2": return "enemy";
+                case "tut_tw_target_1": return "enemy";
                 default: return null;
             }
         }
@@ -214,6 +215,10 @@ namespace Cardian
         /// <summary>그 의뢰의 다음 할 일이 있는 곳(없으면 null).</summary>
         public static Waypoint WaypointOf(string key, GameState s)
         {
+            if (key == TrackMain && TowerStory.Active(s)) return TowerStory.Waypoint(s);
+            if (key != TrackMain && TowerStory.Active(s) && SideActive(s, key))   // 곁가지: 탑에서 주움 → 탑 입구, 주웠으면 맡긴 사람
+                return key == TrackTorben ? (s.Has(TorbenGot) ? new Waypoint("mornhill", "npc", "torben") : new Waypoint("mornhill", "npc", "dowin"))
+                                          : (MinaCount(s) >= MinaGoal ? new Waypoint("mornhill", "npc", "mina") : new Waypoint("mornhill", "npc", "dowin"));
             if (key == TrackMain)
             {
                 var q = s.Quest;
@@ -260,6 +265,11 @@ namespace Cardian
                 l.Add(new ItemRow { Id = "item_blank_card", TextId = text, Count = s.BlankCards, Unit = "장" });
             }
             if (s.Has(Bullet)) l.Add(new ItemRow { Id = Bullet, TextId = Bullet, Count = 1 });
+            if (TowerStory.Active(s) && s.Quest != null && s.Quest.Stage != QuestStage.Offered) // 귀환석(10층에서 갈라짐 → 보고 뒤 새것)
+            {
+                bool cracked = s.Has(TowerStory.StoneCracked) && !s.Has(TowerStory.StoneNew);
+                l.Add(new ItemRow { Id = cracked ? "item_return_stone_cracked" : "item_return_stone", TextId = cracked ? "item_return_stone_cracked" : "item_return_stone", Count = 1 });
+            }
             if (s.Has(TorbenGot) && !s.Has(TorbenDone)) l.Add(new ItemRow { Id = "item_torben_box", TextId = "item_torben_box", Count = 1 });
             int m = MinaCount(s);
             if (m > 0 && !s.Has(MinaDone)) l.Add(new ItemRow { Id = "item_dew_mushroom", TextId = "item_dew_mushroom", Count = m, Unit = "송이" });

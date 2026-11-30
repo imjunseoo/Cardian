@@ -422,7 +422,7 @@ def mornhill():
     m.rect(22, 8, 23, 13, 'd')
     m.put(24, 12, 'S')
     m.obj('exit', 22, 10, to='guild_hall', toX=9, toY=5)            # 길드 문 → 홀 안(모아·게시판은 1장부터 홀 안, 사용자 11-27)
-    m.obj('npc', 26, 22, id='guruk', art='npc_guruk', alt='npc_villager_a', when='ch2')   # 구룩 행상(광장)
+    m.obj('npc', 26, 22, id='guruk', art='npc_guruk', alt='npc_villager_a')  # 탑 출근판(11-30): 처음부터 유실물 상인   # 구룩 행상(광장)
     m.obj('npc', 25, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='side:sq2_sheep')   # 양치기 할멈(숲 문 옆)
 
     # 3장 [B] 길드 앞(07 8-3): 길드 문 옆에 미렐, 짐 보따리 멘 도윈 — 장면이 끝나면 미렐은 따라오고 도윈은 숲으로
