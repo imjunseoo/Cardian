@@ -128,11 +128,11 @@ namespace Cardian
         {
             new TowerEvent { Id = "npc_dowin", Npc = "dowin", Title = "도윈", Lines = new[] { "선배님! 짐꾼 도윈, 여기까지 따라왔습니다!", "불 피워 놨어요. 좀 쉬었다 가세요." },
                 Choices = new[] { C("불가에서 쉰다", EventEffect.HealFull, 0, "몸이 다 풀렸다."), C("주운 걸 받는다", EventEffect.Loot, 1, "도윈이 짐 속에서 하나 꺼내 줬다."), C("먼저 간다", EventEffect.None, 0, "“넵! 조심하세요, 선배님!”") } },
-            new TowerEvent { Id = "npc_mirel", Npc = "mirel", Title = "미렐", Lines = new[] { "아, 리에트 씨! 이 층 각인을 적던 참이에요.", "패 한 장 새겨 드릴까요? 시험작이지만……." },
+            new TowerEvent { Id = "npc_mirel", Npc = "mirel", Title = "미렐", Lines = new[] { "아, 리에트 씨! 이 층 각인을 적던 참이에요.", "시험작인데, 패 한 장 새겨 드릴까요?" },
                 Choices = new[] { C("새겨 달라고 한다", EventEffect.Card, 0, "선이 곧은 패를 받았다."), C("괜찮다고 한다", EventEffect.None, 0, "“그럼 다음에요!”") } },
             new TowerEvent { Id = "npc_guruk", Npc = "guruk", Title = "구룩", Lines = new[] { "탑 안에서도 장사는 하지. 하나 사 갈래?", "돈은 됐고, 내 등짐 좀 위층까지 들어 줘." },
                 Choices = new[] { C("물건을 고른다(HP -8)", EventEffect.HurtForArtifact, 8, "등짐을 날라 주고, 이상한 물건을 받았다."), C("잡동사니를 받는다(HP -6)", EventEffect.HurtForLoot, 2, "등짐을 날라 주고, 보따리째 받았다."), C("사양한다", EventEffect.None, 0, "“흥, 다음엔 사.”") } },
-            new TowerEvent { Id = "npc_mina", Npc = "mina", Title = "미나", Lines = new[] { "출근길 도시락 배달이야! 탑 안까진 처음이네.", "식기 전에 먹어. 진짜로." },
+            new TowerEvent { Id = "npc_mina", Npc = "mina", Title = "미나", Lines = new[] { "출근길 도시락 배달이야! 탑 안까진 처음이네.", "식기 전에 먹어. 진짜로, 지금 당장." },
                 Choices = new[] { C("지금 먹는다", EventEffect.Heal, 18, "따뜻하다. 힘이 난다."), C("아껴 둔다", EventEffect.MaxHp, 3, "주머니가 든든하다."), C("주운 걸 받는다", EventEffect.Loot, 1, "미나가 주머니에서 반짝이는 걸 꺼냈다.") } },
         };
 
