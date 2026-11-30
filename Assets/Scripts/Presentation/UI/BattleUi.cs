@@ -187,7 +187,7 @@ namespace Cardian
             _heroHp = T(p, "", Ui.Small, '7', 182, 32, 50, 12, TextAlignmentOptions.MidlineRight);
             _heroBar = HpBar.Create(p, "ui_hp_bar", "fill", 132, 50, 100, Palette.Danger);
             Icon(p, "block", 132, 66);
-            T(p, "방어", Ui.Small, '5', 150, 68, 30, 12);
+            T(p, "방어도", Ui.Small, '5', 150, 68, 44, 12); // 용어 통일(사용자 11-30)
             _block = T(p, "0", Ui.Big, '3', 200, 67, 32, 14, TextAlignmentOptions.MidlineRight);
             Line(p, 132, 88, 100);
             T(p, "상태", Ui.Tiny, '5', 132, 92, 40, 10);
@@ -236,6 +236,17 @@ namespace Cardian
             _enemyMark = Ui.Image(_overlay, "EnemyMark", null);
             _enemyMark.rectTransform.Place(512, 14, 12, 12);
             _enemyMark.enabled = false;
+            // 적 표식 풀이(사용자 11-30 "적 HP 바 옆 노란·초록 아이콘이 뭔지 모르겠다"): 여러 마리 싸움에서만
+            _legend = Ui.Panel(_overlay, "MarkLegend", dark: true).rectTransform.Place(504, 50, 208, 30);
+            for (int j = 0; j < 3; j++)
+            {
+                var mk = Ui.Image(_legend, "M" + (j + 1), A.Sprite("ui_enemy_mark/m" + (j + 1)));
+                Ui.PlaceSprite(mk, 6 + 13 * j, 3, 12, 12);
+                mk.enabled = mk.sprite != null;
+            }
+            Ui.Text(_legend, "T1", "= 적 구분 표식(머리 위·예상 칸)", Ui.Tiny, Palette.K('6'), TextAlignmentOptions.MidlineLeft).rectTransform.Place(46, 4, 158, 10);
+            Ui.Text(_legend, "T2", "화살표 = 칠 적 · 바꾸기: 적 클릭·Q/E", Ui.Tiny, Palette.K('6'), TextAlignmentOptions.MidlineLeft).rectTransform.Place(6, 17, 198, 10);
+            _legend.gameObject.SetActive(false);
             for (int i = 0; i < _foeHit.Length; i++)
             {
                 int foe = i;
@@ -283,6 +294,7 @@ namespace Cardian
         readonly int[] _foeFillW = { -1, -1, -1 };
         int _foeHover = -1;
         Image _enemyMark;
+        RectTransform _legend;
 
         readonly float[] _headPx = { -1f, -1f, -1f };
 
@@ -370,6 +382,8 @@ namespace Cardian
                     Ui.PlaceSprite(_foeMarkImg[i], 28, cur && (int)(Time.unscaledTime / 0.4f) % 2 == 1 ? -2 : 0, 12, 10); // 400ms마다 y 0 ↔ −2
                 }
             }
+            bool legend = many && !_result.gameObject.activeSelf;
+            if (_legend != null && _legend.gameObject.activeSelf != legend) _legend.gameObject.SetActive(legend);
             // EnemyBox: 지목한(또는 공격 중인) 적의 표식을 이름 앞에
             var badge = many ? A.Sprite("ui_enemy_mark/m" + (_m.CurIndex + 1)) : null;
             _enemyMark.enabled = badge != null;
@@ -430,7 +444,7 @@ namespace Cardian
             _sumTarget.rectTransform.Place(604, 14, 12, 12);
             _sumTarget.enabled = false;
             Icon(_slotBar, "block", 522, 32);
-            T(_slotBar, "방어", Ui.Small, '5', 540, 34, 60, 12);
+            T(_slotBar, "방어도", Ui.Small, '5', 540, 34, 60, 12);
             _sumBlock = T(_slotBar, "0", Ui.Big, 'e', 656, 33, 44, 14, TextAlignmentOptions.MidlineRight);
 
             _start = Ui.Button(_slotBar, "Start", null, () => { if (PlanEnabled) { AudioManager.Sfx("sfx_ui_click"); CommitRequested?.Invoke(); } }, "ui_button_start");
@@ -442,9 +456,9 @@ namespace Cardian
 
         static (string, string) SlotEffect(int k) => k switch
         {
-            0 => ("공격 피해 +2", ""),
+            0 => ("피해 +2", ""),
             1 => ("강화 효과가", "양옆에 적용"),
-            _ => ("공격 피해", "×1.5"),
+            _ => ("피해 ×1.5", ""),
         };
 
         void BuildBanner()
@@ -668,6 +682,19 @@ namespace Cardian
         }
 
         /// <summary>전투 화면 전체를 숨김/보임(필드 시험판과 오갈 때). 숨긴 동안은 입력도 받지 않는다.</summary>
+        RectTransform _testBadge;
+
+        /// <summary>카드 시험장 전투 표시(턴 상자 오른쪽): "카드 시험장 · Esc = 그만두기".</summary>
+        public void SetTestBadge(bool on)
+        {
+            if (_testBadge == null)
+            {
+                _testBadge = Ui.Panel(_overlay, "TestBadge", dark: true).rectTransform.Place(78, 8, 176, 24);
+                T(_testBadge, "카드 시험장 · Esc = 그만두기", Ui.Small, 'h', 0, 5, 176, 14, TextAlignmentOptions.Midline);
+            }
+            _testBadge.gameObject.SetActive(on);
+        }
+
         public void SetVisible(bool on)
         {
             GetComponent<Canvas>().enabled = on;
@@ -729,11 +756,13 @@ namespace Cardian
             }
             if (PlanEnabled)
             {
-                if (_selectedHand >= 0)
+                int key = kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame ? 0
+                        : kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame ? 1
+                        : kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame ? 2 : -1;
+                if (key >= 0)
                 {
-                    if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) ClickSlot(0);
-                    else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) ClickSlot(1);
-                    else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) ClickSlot(2);
+                    if (_selectedHand < 0 && _hover != null && _hover.SlotIndex < 0 && !_hover.Dragging) _selectedHand = _hover.HandIndex;
+                    if (_selectedHand >= 0) ClickSlot(key);
                 }
                 if (kb.f1Key.wasPressedThisFrame) { DebugRevealTarget = !DebugRevealTarget; UpdateSlots(); }
             }
@@ -873,7 +902,7 @@ namespace Cardian
                     preview = true;
                 }
             }
-            var plan = BattleModel.ComputePlan(slots);
+            var plan = _m.PreviewFor(slots); // 공격력·숫돌·끌어당김·석상·최대 HP까지(사용자 11-30 "예상에 공격력을 더한 값")
             int sum = 0, block = 0;
             for (int k = 0; k < Stats.SlotCount; k++)
             {
@@ -1002,31 +1031,37 @@ namespace Cardian
                 switch (c.Kind)
                 {
                     case CardKind.Attack:
-                        icon = c.Id == "arcane_slash" ? "magic" : "sword";
+                        icon = a.Magic ? "magic" : "sword";
                         value = a.TotalDamage.ToString();
-                        col = a.Notes.Count > 0 ? 'n' : '7';
+                        if (a.Hits > 1 && !a.Notes.Exists(x => x.Contains("2연타"))) m2 = $"{a.DamagePerHit}×{a.Hits}회";
+                        col = a.Magic ? 'C' : 'm'; // 마법 = 파랑, 물리 = 빨강(사용자 11-30)
                         var mods = new List<string>();
                         foreach (var n in a.Notes)
                         {
                             if (n.Contains("2연타")) { m1 = "2회 타격"; continue; }
                             int sp = n.LastIndexOf(' ');
-                            mods.Add(sp >= 0 ? n.Substring(sp + 1) : n);
+                            bool num = n.Contains("+") || n.Contains("×");
+                            mods.Add(num && sp >= 0 ? n.Substring(sp + 1) : n); // "+2"·"×1.5"는 숫자만, "콤보"·"모든 적"·"③에서만"은 그대로
                         }
                         string ms = string.Join(" ", mods);
                         if (m1 == "") m1 = ms; else m2 = ms;
                         break;
                     case CardKind.Buff:
-                        icon = c.Id; value = "강화"; size = Ui.Small; col = 'h';
-                        m1 = k == 1 ? "→ ①③ 강화" : k == 0 ? "→ ② 공격" : "대상 없음";
+                        icon = c.Id == "hone" || c.Id == "rune" ? c.Id : "hone"; value = "강화"; size = Ui.Small; col = c.Tree == CardTree.Arcane ? 'B' : 'h';
+                        if (c.Id == "hone" || c.Id == "rune" || c.Id == "imbue" || c.Id == "overcharge") m1 = k == 1 ? "→ ①③ 강화" : k == 0 ? "→ ② 공격" : "대상 없음";
+                        else m1 = a.Notes.Count > 0 ? a.Notes[0] : "";
                         if (c.Id == "rune" && k == 0) m2 = "모든 공격 +2";
+                        if (a.Vulnerable > 0) m2 = $"무방비 +{a.Vulnerable}";
                         break;
                     default:
                         if (a.IsParry) { icon = "parry"; value = "패링"; size = Ui.Small; col = 'B'; m1 = "노리면 경합"; }
-                        else if (a.Block > 0) { icon = "block"; value = a.Block.ToString(); col = 'e'; if (k == 2) m1 = "③ 보너스"; }
+                        else if (a.Block > 0) { icon = "block"; value = a.Block.ToString(); col = 'e'; if (c.Id == "guard" && k == 2) m1 = "③ 보너스"; else if (a.Notes.Count > 0) m1 = a.Notes[0]; }
+                        else if (c.Id == "smoke_bomb") { icon = "block"; value = "연막"; size = Ui.Small; col = '6'; m1 = a.Notes.Count > 0 ? a.Notes[0] : ""; }
+                        else if (c.Id == "caltrops") { icon = "block"; value = "가시"; size = Ui.Small; col = 'h'; m1 = a.Notes.Count > 0 ? a.Notes[0] : ""; }
                         else if (a.Heal > 0) { icon = "heart"; value = "+" + a.Heal; col = 'w'; if (k == 1) m1 = "② 보너스"; }
                         break;
                 }
-                if (preview) col = 'B';
+                if (preview && c.Kind != CardKind.Attack) col = 'B';
             }
             var s = icon != null ? A.Icon(icon) : null;
             _pIcon[k].sprite = s;
@@ -1086,6 +1121,7 @@ namespace Cardian
                 _dDesc.text = l != null && l.t.Length > 1 ? l.t[1] + (l.t.Length > 2 ? "\n" + l.t[2] : "") : "";
                 _dDesc.color = Palette.K('7');
                 _dBonus.text = $"→ {hs + 1}번 칸({Stats.SlotNames[hs]})";
+                _dBonus.rectTransform.Place(12, 275, 216, 12);
                 _dBonus.color = Palette.K('m');
                 return;
             }
@@ -1098,6 +1134,8 @@ namespace Cardian
             _dDesc.text = tx.Long;
             _dDesc.color = Palette.K('7');
             _dBonus.text = tx.BonusLong ?? "";
+            int dh = Mathf.CeilToInt(_dDesc.GetPreferredValues(tx.Long ?? "", 216, 0).y);
+            _dBonus.rectTransform.Place(12, 248 + Mathf.Max(26, dh) + 1, 216, 12); // 설명이 세 줄이면 보너스 줄을 한 줄 내림(겹침 방지)
             bool active = w != null && ((w.SlotIndex >= 0 && w.SlotIndex == c.BonusSlot) || (_hoverSlot >= 0 && _hoverSlot == c.BonusSlot));
             _dBonus.color = Palette.K(active ? 'B' : '5');
         }

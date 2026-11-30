@@ -73,7 +73,7 @@ def ramp4(*keys):
     return list(keys)
 
 
-def tube(img, pts, radii, ramp, light=(-0.55, -0.75, 0.45), cut=None, grain=None, seed=0, outline=None):
+def tube(img, pts, radii, ramp, light=(-0.55, -0.75, 0.45), cut=None, grain=None, seed=0, outline=None, bands=None):
     """a round body along a polyline (pts, one radius per point), shaded as a cylinder lit from the top left.
     ramp = keys dark -> light (any length); grain = (key, list of normal offsets in -1..1) for bark furrows.
     cut(mask) -> mask lets the caller hide parts (in the ground). Returns the mask drawn."""
@@ -81,6 +81,8 @@ def tube(img, pts, radii, ramp, light=(-0.55, -0.75, 0.45), cut=None, grain=None
     X, Y = grid(W, H)
     P = np.array(pts, float)
     R = np.array(radii, float)
+    if len(R) != len(P):                                          # (r_start, r_end) -> one per point
+        R = np.linspace(R[0], R[-1], len(P))
     best = np.full((H, W), 1e9)
     nx = np.zeros((H, W)); ny = np.zeros((H, W)); rr = np.ones((H, W)); tt = np.zeros((H, W))
     seglen = np.hypot(*(P[1:] - P[:-1]).T)
@@ -104,11 +106,20 @@ def tube(img, pts, radii, ramp, light=(-0.55, -0.75, 0.45), cut=None, grain=None
     if cut is not None:
         mask = cut(mask)
     s = np.clip(best, 0, 1)
-    nz = np.sqrt(np.maximum(0, 1 - s * s))
-    L = np.array(light, float); L /= np.linalg.norm(L)
-    lam = (nx * s) * L[0] + (ny * s) * L[1] + nz * L[2]
-    lv = np.clip((lam + 0.25) / 1.15, 0, 0.999)
-    idx = (lv * len(ramp)).astype(int)
+    if bands:
+        # pixel-art cylinder: lit band along the top-left edge, body, dark band along the bottom-right edge
+        L2 = np.array(light[:2], float); L2 /= np.linalg.norm(L2)
+        val = (nx * L2[0] + ny * L2[1]) * s
+        idx = np.zeros_like(val, int)
+        for i, th in enumerate(bands):
+            idx[val > th] = i + 1
+        idx = np.minimum(idx, len(ramp) - 1)
+    else:
+        nz = np.sqrt(np.maximum(0, 1 - s * s))
+        L = np.array(light, float); L /= np.linalg.norm(L)
+        lam = (nx * s) * L[0] + (ny * s) * L[1] + nz * L[2]
+        lv = np.clip((lam + 0.25) / 1.15, 0, 0.999)
+        idx = (lv * len(ramp)).astype(int)
     for i, k in enumerate(ramp):
         img[mask & (idx == i)] = K[k]
     if grain:

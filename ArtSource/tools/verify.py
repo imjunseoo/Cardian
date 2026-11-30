@@ -21,6 +21,9 @@ HEROINE = {
     "guard": (4, 80), "potion": (6, 90), "parry": (4, 50), "clash": (4, 80),
     "deflect": (5, 60), "deflect_2": (7, 60),   # 2026-11-26 parrying thrown stones (FX request, incoming frames)
     "clash_push": (3, 50), "counter": (8, 50), "hurt": (4, 70), "death": (8, 100), "victory": (6, 120),
+    # 2026-11-30 card core motions (incoming, per-frame ms from ms_frames.txt -> no fixed ms here)
+    "flash_cut": (5, None), "crush": (6, None), "mana_burst": (5, None), "star_cleave": (6, None),
+    "chain_frenzy": (6, None), "throw": (4, None),
 }
 GOBLIN = {
     "idle": (6, 130), "walk_in": (6, 100), "ready": (4, 90), "stance": (4, 150), "attack": (8, 70),

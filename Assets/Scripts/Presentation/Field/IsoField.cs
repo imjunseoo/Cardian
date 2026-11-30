@@ -130,7 +130,43 @@ namespace Cardian
         /// <summary>타이틀이 떠 있는가(이 필드는 배경일 뿐이라 저장하지 않는다).</summary>
         public bool TitleOpen => _menus != null && _menus.TitleOpen;
         bool _titleMode;
-        bool Paused => _busy || _decor || (_menus != null && _menus.AnyOpen) || (_dlg != null && _dlg.Active) || (_hud != null && (_hud.SheetOpen || _hud.CardOpen)) || (_deck != null && _deck.IsOpen) || (_shop != null && _shop.IsOpen);
+        TestArenaPanel _arena;
+        SmithPanel _smith;
+
+        /// <summary>대장간 창(토르벤). tab 0 = 제작, 1 = 무기 강화.</summary>
+        void OpenSmith(int tab = 0)
+        {
+            StopPath();
+            _smith.Open(State, () => { RefreshHud(); GameRoot.Instance.Save(); }, tab);
+        }
+
+        /// <summary>미렐의 각인대(카드 가게): 출근마다 바뀌는 카드 5장.</summary>
+        void OpenCardShop()
+        {
+            StopPath();
+            _shop.Open("mirel", State, () => { RefreshHud(); GameRoot.Instance.Save(); },
+                       "미렐: “오늘 새긴 패예요. 내일 아침엔 또 다른 걸 새겨 둘게요.”"); // 문구 = 스토리 세션
+        }
+
+        /// <summary>마을 3단계(사용자 11-30): 토르벤 = 대장간(이야기도 고를 수 있음), 미렐(각인대) = 카드 가게. 열었으면 true.</summary>
+        bool VillageShop(Thing th)
+        {
+            if (_tower || _smith == null) return false;
+            if (th.Id == "engraver") { OpenCardShop(); return true; }
+            if (th.Id != "torben") return false;
+            if (DebugAutomation.Flag("-cdTowerAuto")) { OpenSmith(); return true; }
+            _menus.Ask("토르벤", "“물레만 돌리는 줄 알았나? 쇠도 좀 만지네.\n재료는 탑에서 들고 나온 걸로 하세.”", "대장간", "이야기만", () => OpenSmith(), () => TalkNpc(th)); // 문구 = 스토리 세션
+            return true;
+        }
+
+        /// <summary>카드 시험장 창을 연다(일시정지 · 시험 전투가 끝난 뒤).</summary>
+        public void OpenArena()
+        {
+            StopPath();
+            _arena.Open(State);
+        }
+
+        bool Paused => _busy || _decor || (_arena != null && _arena.IsOpen) || (_smith != null && _smith.IsOpen) || (_menus != null && _menus.AnyOpen) || (_dlg != null && _dlg.Active) || (_hud != null && (_hud.SheetOpen || _hud.CardOpen)) || (_deck != null && _deck.IsOpen) || (_shop != null && _shop.IsOpen);
         static float TalkAuto => float.TryParse(DebugAutomation.Arg("-cdTalkAuto"), out float v) ? v : DebugAutomation.Flag("-cdCh1Run") ? 0.3f : 0f; // 캡처용: 대사 자동 넘김(초)
         readonly Dictionary<int, Thing> _things = new Dictionary<int, Thing>();
         int _useAfterWalk = -1;
@@ -175,6 +211,8 @@ namespace Cardian
 
         /// <summary>진행 상태의 지도 대신 이 지도를 연다(타이틀 배경용). 만든 뒤에는 null로 되돌린다.</summary>
         public static string ForcedMap;
+        static bool _debugFieldUsed;
+        bool _firstDebug;
 
         public static IsoField Create(bool topDown = false)
         {
@@ -182,8 +220,10 @@ namespace Cardian
             var go = new GameObject(topDown ? "TopField" : "IsoField");
             var f = go.AddComponent<IsoField>();
             f._top = topDown;
-            f.MapName = DebugAutomation.Arg("-cdFieldMap") ?? ForcedMap ?? GameRoot.Instance.State.Map ?? "mornhill";
+            f._firstDebug = !_debugFieldUsed; // 캡처용 -cdFieldMap·-cdFieldAt·-cdFieldClick·-cdFieldUse는 처음 만든 필드에만(지도를 옮긴 뒤엔 실제 흐름대로)
+            f.MapName = (f._firstDebug ? DebugAutomation.Arg("-cdFieldMap") : null) ?? ForcedMap ?? GameRoot.Instance.State.Map ?? "mornhill";
             f.Build();
+            if (ForcedMap == null) _debugFieldUsed = true;
             return f;
         }
 
@@ -317,11 +357,12 @@ namespace Cardian
             BuildHero();
             BuildUi();
             if (Ch3.Active(State)) StartCoroutine(Ch3Enter()); // 3장: 지도에 들어올 때의 장면 · 미렐 · 이펙트
+            TowerBuild(); // 탑 층이면 갈래 칸 · 층 표시(Docs/GDD_TOWER.md), 마을이면 귀환 기록 창
             _cursor = Put("Cursor", _top ? IsoArt.SquareMark("cursor_sq", Palette.A('W', 0.9f), false) : IsoArt.Diamond("cursor", Palette.A('W', 0.9f), false), Vector2.zero, -90);
             _goal = Put("Goal", _top ? IsoArt.SquareMark("goal_sq", Palette.A('B', 0.75f), true) : IsoArt.Diamond("goal", Palette.A('B', 0.75f), true), Vector2.zero, -91);
             _cursor.enabled = _goal.enabled = false;
-            _debugClick = DebugAutomation.Arg("-cdFieldClick"); // 캡처용: 그 칸을 우클릭(이동)한 것처럼(첫 프레임 뒤에 적용)
-            _debugUse = DebugAutomation.Arg("-cdFieldUse");     // 캡처용: 그 칸을 좌클릭(상호작용)한 것처럼
+            _debugClick = _firstDebug ? DebugAutomation.Arg("-cdFieldClick") : null; // 캡처용: 그 칸을 우클릭(이동)한 것처럼(첫 프레임 뒤에 적용)
+            _debugUse = _firstDebug ? DebugAutomation.Arg("-cdFieldUse") : null;     // 캡처용: 그 칸을 좌클릭(상호작용)한 것처럼
         }
 
         string _debugClick, _debugUse;
@@ -681,7 +722,7 @@ namespace Cardian
             // 이어 하기: 저장된 위치가 이 지도의 걸을 수 있는 칸이면 거기서
             var st = State;
             if (st.Map == MapName && st.PosX >= 0 && Height(Mathf.RoundToInt(st.PosX), Mathf.RoundToInt(st.PosY)) >= 0) _pos = new Vector2(st.PosX, st.PosY);
-            if (DebugAutomation.Arg("-cdFieldAt") is string at)
+            if (_firstDebug && DebugAutomation.Arg("-cdFieldAt") is string at)
             {
                 var p = at.Split(',');
                 if (p.Length == 2 && float.TryParse(p[0], out float x) && float.TryParse(p[1], out float y)) _pos = new Vector2(x, y);
@@ -709,6 +750,7 @@ namespace Cardian
                 int key = gy * _w + gx;
                 int order = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6;
                 if (o.kind == "foe") continue; // 싸움 자리(목격 지점): SpawnFoes가 때에 맞춰 세운다
+                if (o.kind == "node") continue; // 탑 갈래 칸: IsoField.Tower가 표시를 세운다
                 if (o.kind == "pick")
                 {
                     // 곁가지 의뢰로 줍는 것: 맡았고 아직 안 주운 것만 보인다(머리 위 표시로 흩뿌린 장식과 구분)
@@ -792,6 +834,7 @@ namespace Cardian
         /// <summary>필드에 세울 적 그림: 그 적의 필드 그림(&lt;id&gt;_field, 예: moss_goblin_small_field)이 있으면 그것, 없으면 이끼 고블린.</summary>
         AnimSet FoeSet(EnemyDef d = null) => (d != null && d.Statue ? GameAssets.Instance.Anim("gate_statue") : null)
                                              ?? (_top ? GameAssets.Instance.Anim("moss_goblin_top") : null) ?? (d != null ? GameAssets.Instance.Anim(d.Id + "_field") : null)
+                                             ?? (d != null && d.Art != null && d.Art.StartsWith("adm_") ? GameAssets.Instance.Anim(d.Art) : null) // 숲 몬스터(슬라임·늑대)는 전투 그림 그대로
                                              ?? GameAssets.Instance.Anim("moss_goblin_field") ?? GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin();
 
         void AddFoe(int gx, int gy, EncounterDef enc, string flag)
@@ -851,6 +894,10 @@ namespace Cardian
             _deck.RestRequested = RestHere; // 가방의 각인 부싯깃(16-2)
             _menus = FieldMenus.Create(root, _hud); // 타이틀·설정·일시정지(11-5·11-6)
             _menus.DeckRequested = back => OpenDeck(back);
+            _arena = TestArenaPanel.Create(root); // 카드 시험장(사용자 11-30) — 일시정지에서 연다
+            _smith = SmithPanel.Create(root);     // 토르벤의 대장간(사용자 11-30, 마을 3단계)
+            _arena.StartRequested = (deck, enc, gear) => GameRoot.Instance.StartTestBattle(deck, enc, gear);
+            _menus.ArenaRequested = OpenArena;
             _menus.ReturnTown = () => { AudioManager.SfxOr("sfx_area_enter", "sfx_ui_click", 0.7f); GameRoot.Instance.Travel("mornhill", 24f, 6f); }; // 숲 문 안쪽
             _menus.TutorialReset = () => { Ch1.ResetTips(State); GameRoot.Instance.Save(); };
             _menus.CanResetTutorial = () => Ch1.HasTipRecord(State);
@@ -923,13 +970,19 @@ namespace Cardian
         }
 
         /// <summary>창이 나는 자리: 왼쪽 벽 한 곳, 오른쪽 벽 두 곳.</summary>
-        static bool WallWindow(int i, bool left) => left ? i == 3 : i == 2 || i == 5;
+        bool WallWindow(int i, bool left) => !MapName.StartsWith("ruin_", System.StringComparison.Ordinal) && (left ? i == 3 : i == 2 || i == 5); // 3장 유적 방은 창 없이(벽화 판이 덮음)
 
         /// <summary>방 뒤쪽 두 변에 칸마다 벽 한 장(왼쪽 벽 = gx 0 쪽 변, 오른쪽 벽 = gy 0 쪽 변). 앞쪽 두 변은 벽 없이 열어 둔다.</summary>
         void BuildWalls()
         {
             for (int gy = 0; gy < RoomH; gy++) AddWall(0, gy, true);
             for (int gx = 0; gx < RoomW; gx++) AddWall(gx, 0, false);
+            if (MapName == "ruin_mural") // 벽화의 방(07 11-3): 벽 그림 위에 벽화 판(가운데 칸 + 양옆 = 벽 3장 폭)과 아래 귀퉁이 그림(ART_LOG 3장 필드)
+                foreach (var (art, gx, gy) in new[] { ("iso_mural_1", 0, 2), ("iso_mural_2", 0, 6), ("iso_mural_3", 2, 0), ("iso_mural_4", 6, 0), ("iso_mural_carriers", 0, 8) })
+                {
+                    var sp = GameAssets.Instance.Sprite(art);
+                    if (sp != null) Put("Mural_" + art, sp, ToScreen(gx, gy) + new Vector2(0, 24), -190);
+                }
         }
 
         void AddWall(int gx, int gy, bool left)
@@ -1346,6 +1399,7 @@ namespace Cardian
             _fighting = null;
             RefreshHud();
             if (encId != null) AfterBattle3(encId, won);
+            if (_tower) TowerAfterBattle(won);
         }
 
         void RefreshHud() => _hud.Refresh(State);
@@ -1376,7 +1430,7 @@ namespace Cardian
                 if (c.Length == 2 && int.TryParse(c[0], out int cx) && int.TryParse(c[1], out int cy)) Interact(cx, cy);
             }
             // 대화·의뢰서가 떠 있는 동안, 그리고 닫힌 바로 그 프레임(닫는 클릭이 필드에 먹지 않게)은 입력을 받지 않는다
-            bool talking = _dlg.Active || _hud.SheetOpen || _hud.CardOpen || _deck.IsOpen || _shop.IsOpen || _menus.AnyOpen;
+            bool talking = _dlg.Active || _hud.SheetOpen || _hud.CardOpen || _deck.IsOpen || _shop.IsOpen || _menus.AnyOpen || (_arena != null && _arena.IsOpen) || (_smith != null && _smith.IsOpen) || (_towerUi != null && _towerUi.IsOpen) || (_loot != null && _loot.IsOpen);
             _hud.SetModal(talking || _decor);
             _hud.SetCovered(_deck.IsOpen || _titleMode);
             _hud.SetBannerHold(_decor || _shop.IsOpen || _deck.IsOpen || _hud.SheetOpen || _menus.AnyOpen);
@@ -1385,13 +1439,19 @@ namespace Cardian
             {
                 StopPath();
                 GameRoot.Instance.Save();
-                _menus.OpenPause(StoryDb.Text("menu_pause_saved", "자동 저장됨 · {n}장 {장 제목}").Replace("{n}장 {장 제목}", ChapterName), _fog); // 숲(안개 지도)에서만 "모른힐로 돌아가기"
+                _menus.OpenPause(StoryDb.Text("menu_pause_saved", "자동 저장됨 · {n}장 {장 제목}").Replace("{n}장 {장 제목}", ChapterName), _fog && !_tower); // 숲(안개 지도)에서만 "모른힐로 돌아가기" — 탑 안에선 계단의 귀환석으로만
                 talking = true;
             }
             // I = 가방 탭, C = 장비 탭(16-0, 전투 밖, 다른 창이 없을 때)
             if (!_titleMode && !_busy && !talking && !_dlgWas && !_decor && Keyboard.current != null && (Keyboard.current.iKey.wasPressedThisFrame || Keyboard.current.cKey.wasPressedThisFrame))
             {
                 OpenDeck(null, Keyboard.current.iKey.wasPressedThisFrame ? DeckInventory.TabBag : DeckInventory.TabEquip);
+                talking = true;
+            }
+            // B = 유실물: 탑 안에선 가방(TowerInput), 마을에선 보관함 — 모두 Tab 창의 "유실물" 탭(사용자 11-30)
+            if (!_tower && !_titleMode && !_busy && !talking && !_dlgWas && !_decor && Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
+            {
+                OpenDeck(null, DeckInventory.TabLoot);
                 talking = true;
             }
             // Tab = 덱 인벤토리(전투 밖이면 어디서나). 닫으면 저장.
@@ -1402,11 +1462,20 @@ namespace Cardian
             {
                 _debugMenuUsed = true;
                 if (_debugMenu == "pause") _menus.OpenPause($"자동 저장됨 · {ChapterName}", _fog);
-                else if (_debugMenu == "items" || _debugMenu == "bag") OpenDeck(null, DeckInventory.TabBag);
+                else if (_debugMenu == "items" || _debugMenu == "bag") OpenDeck(null, DeckInventory.TabBag); // (유실물 가방은 lootbag)
                 else if (_debugMenu == "equip") OpenDeck(null, DeckInventory.TabEquip);
                 else if (_debugMenu == "board") UseBoard2();           // 2장 게시판 목록
                 else if (_debugMenu == "boardsheet") { UseBoard2(); OpenBoardRowDebug(1); } // 목록에서 둘째 줄(첫 작은 의뢰)을 누른 것처럼
                 else if (_debugMenu == "settings") _menus.OpenSettings();
+                else if (_debugMenu == "arena") OpenArena();
+                else if (_debugMenu == "smith") OpenSmith(0);           // 대장간 제작
+                else if (_debugMenu == "smithup") OpenSmith(1);         // 대장간 무기 강화
+                else if (_debugMenu == "cardshop") OpenCardShop();      // 미렐의 각인대             // 카드 시험장(-cdArenaStart면 1.2초 뒤 시작)
+                else if (_debugMenu == "artifacts" && _tower) ToggleArtifacts();  // 탑: 아티팩트 창
+                else if (_debugMenu == "lootbag" && _tower) OpenBag();             // 탑: 유실물 가방(-cdPending으로 주운 것)
+                else if (_debugMenu == "cardpick" && _tower) { Run.CardPicks++; PickCards(null); } // 탑: 카드 셋 중 하나
+                else if (_debugMenu == "stash" && !_tower) _loot.ShowStash(State, null, RefreshHud);      // 마을: 보관함
+                else if (_debugMenu == "sell" && !_tower) _loot.ShowStash(State, "보로", RefreshHud);     // 마을: 보로에게 팔기
                 else if (_debugMenu == "newgame") _menus.DebugNewGameConfirm();
                 else if (_debugMenu == "continue") { _debugMenu = null; GameRoot.Instance.ResumeGame(); return; }  // 타이틀에서 [이어 하기]를 누른 것처럼
                 else if (_debugMenu == "new") { _debugMenu = null; GameRoot.Instance.StartNewGame(); return; }       // [새로 시작] → 확인까지 누른 것처럼
@@ -1454,7 +1523,8 @@ namespace Cardian
                     _deck.DebugTryClose();
                 }
             }
-            if (!_busy && !talking && !_dlgWas && !_decor) { MoveHero(); CheckExit(); }
+            if (_tower) { if (!_busy && !talking && !_dlgWas) TowerInput(); } // 탑: 우클릭 대신 갈래 칸 고르기
+            else if (!_busy && !talking && !_dlgWas && !_decor) { MoveHero(); CheckExit(); }
             else if (!_busy) PlayHero(false);
             _dlgWas = talking;
             // R = 길 안내 목표까지 알아서 걷기(11-27). 다른 지도면 그쪽 출구까지.
@@ -1471,6 +1541,7 @@ namespace Cardian
             UpdateFoes();
             PlaceHero();
             UpdateMirel();
+            TowerUpdate();
             UpdateGuide(_decor || _hud.CardOpen || _deck.IsOpen || _menus.TitleOpen, talking); // PlaceHero가 카메라를 옮긴 뒤라 UI 좌표가 이 프레임 것
             UpdateHints(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
             UpdateLooks(_decor || _titleMode || _hud.CardOpen || _deck.IsOpen || talking);
@@ -1488,6 +1559,7 @@ namespace Cardian
         {
             int gx = Mathf.RoundToInt(_pos.x), gy = Mathf.RoundToInt(_pos.y);
             if (!_exits.TryGetValue(gy * _w + gx, out var ex)) { _lastSafe = _pos; return; }
+            if (TowerEnter(ex)) return; // 숲 어귀 = 탑 입구(사용자 11-29)
             if (ex.gate && !Ch1.GateOpen(State))
             {
                 StopPath();
@@ -1660,6 +1732,8 @@ namespace Cardian
             _useAfterWalk = -1;
             Vector2 d = ToScreen(gx, gy) - ToScreen(_pos.x, _pos.y);
             Face(d);
+            if (th.Kind == 'n' && VillageShop(th)) return;
+            if (th.Kind == 'n' && LootBuyer(th)) return;
             if (th.Kind == 'n') { TalkNpc(th); return; }
             if (th.Kind == 'b') { UseBoard(); return; }
             if (th.Kind == 'h') { UseFurniture(th.Id); return; }
@@ -1698,7 +1772,7 @@ namespace Cardian
 
         static string NpcName(string id) => id == "moa" ? "모아" : id == "dowin" ? "도윈" : id == "torben" ? "토르벤" : id == "mina" ? "미나"
                                           : id == "stall" ? "보로" : id == "helda" ? "헬다" : id == "guruk" ? "구룩" : id == "mirel" ? "미렐"
-                                          : id == "woodcutter" ? "나무꾼" : id == "shepherd" ? "양치기 할멈" : null;
+                                          : id == "woodcutter" ? "나무꾼" : id == "shepherd" ? "양치기 할멈" : id == "engraver" ? "미렐" : null;
 
         // ───────────────────────── 2장(Model/Ch2.cs) ─────────────────────────
 
@@ -2426,6 +2500,7 @@ namespace Cardian
         bool ResolveGuide(out Vector2 cell, out string place)
         {
             cell = default; place = null;
+            if (_tower) return false; // 탑 안: 길 안내 대신 갈래 칸 표시
             var wp = Ch3.Active(State) ? Ch3Waypoint() : Ch2.Active(State) ? Ch2Waypoint() : Ch1.CurrentWaypoint(State);
             if (wp == null) return false;
             float best = float.MaxValue;
@@ -2587,7 +2662,7 @@ namespace Cardian
 
         const float CardinalSpeedX = 90f, CardinalSpeedY = 60f; // 화면 좌우·상하로 걸을 때의 속도(px/s)
         /// <summary>걷기 배율(11-27 사용자 "이동이 너무 번거롭다"): ×1.5 = 프레임당 1.5px(1·2px 번갈아, 고르게 보임). Shift 달리기는 그 위에 ×2.</summary>
-        const float WalkMul = 1.5f;
+        const float WalkMul = 2.2f; // 사용자 11-30 "필드 움직임이 느려 답답" → 1.5 → 2.2
         float MoveMul => WalkMul * (_run ? 2f : 1f);
 
         void FollowPath()

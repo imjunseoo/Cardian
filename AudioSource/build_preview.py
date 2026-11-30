@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 AUD = ROOT / "Assets" / "Audio"
-STAGE = HERE / "build" / "ch3"  # 3장 후보(사용자 검수 전, Assets에 없음)
+STAGES = ("ch3", "cards")  # build/<folder>/: 후보(사용자 검수 전, Assets에 없음) — 3장 · 새 카드
 
 # recommended mixer group levels (dB) - mirrored in Docs/SOUND_LOG.md
 GROUPS = {"BGM": -8, "SFX": 0, "Ambient": -6}
@@ -50,14 +50,17 @@ def prev_of(f):
 
 def main():
     metrics = json.loads((HERE / "report" / "metrics.json").read_text(encoding="utf-8"))
-    sm = HERE / "report" / "ch3" / "metrics.json"  # staged candidates (analyze.py --dir build/ch3)
-    if sm.exists():
-        metrics.update(json.loads(sm.read_text(encoding="utf-8")))
+    for st in STAGES:  # staged candidates (analyze.py --dir build/<folder>)
+        sm = HERE / "report" / st / "metrics.json"
+        if sm.exists():
+            metrics.update(json.loads(sm.read_text(encoding="utf-8")))
     sfx_meta = json.loads((HERE / "build" / "sfx_meta.json").read_text(encoding="utf-8"))
     ca = HERE / "build" / "cc0_assets.json"  # in-game files made from CC0 sources (cc0_assets.py)
     game_meta = json.loads(ca.read_text(encoding="utf-8")) if ca.exists() else {}
     items = []
-    staged = sorted(STAGE.rglob("*")) if STAGE.exists() else []
+    stage_of = {f: st for st in STAGES for f in (HERE / "build" / st).rglob("*")
+                if not (AUD / f.parent.name / f.name).exists()}  # already moved into the game -> show only the game file
+    staged = sorted(stage_of)
     for f in sorted(AUD.rglob("*")) + staged:
         if f.suffix.lower() not in (".wav", ".ogg"):
             continue
@@ -69,7 +72,7 @@ def main():
         g = game_meta.get(name)
         synth = HERE / "build" / "synth" / f.parent.name / f.name
         items.append({
-            "name": name, "cat": cat, "src": "../" + str(f.relative_to(ROOT)).replace("\\", "/"), "stage": f in staged,
+            "name": name, "cat": cat, "src": "../" + str(f.relative_to(ROOT)).replace("\\", "/"), "stage": stage_of.get(f),
             "title": title, "desc": g["desc"] if g else synth_desc, "loop": name in LOOPS,
             "credits": g["credits"] if g else [], "lpf": g.get("lpf") if g else None,
             "synth": ("build/synth/" + f.parent.name + "/" + f.name) if synth.exists() else None,
@@ -211,6 +214,12 @@ progress{width:100%;height:6px;accent-color:var(--mint)}
       석상전: 석상 곡 + 깨어남 → 베기가 돌에 튕김 ×2 → 내려찍기(맞음) → 경합 키 3번 → 시험 통과 → 흘려받기 → 사슬 걸기 → 경합 → 시험 통과 → 금 번짐 → 0.5초 뒤 터짐(곡 1.5초 페이드아웃). /
       제단: 제단 곡(2.5초 페이드인).</p>
       <div class="row"><button data-seq="ch3tree">붉은 나무·돌문</button><button data-seq="ch3inner">유적 안</button><button data-seq="ch3statue">석상전</button><button data-seq="ch3altar">제단</button></div></div>
+    <div class="test"><b>⑫ 새 카드 (게임에 들어감 · 2026-11-30)</b><p>연출 코드(BattleDirector) 시간 그대로, 소리는 원래 높이(pitch 1.0)로. 맞는 소리 = 기존 sfx_hit_enemy.
+      일섬: 발도 자세 → 0.3초 '슥' → 0.28초 정적 → 늦게 터지는 베임. / 내려찍기: 뛰어오름 → 0.42초 착지. / 마력 폭발: 모으기 0.6초 → 방출 → 폭발(불발 버튼 따로). /
+      별 가르기: 별빛 모으기 0.56초 → 검기 → 폭발. / 사슬 난무: 휘돌리기 → 베기 8연타(치명타 2번). / 표창 · 연막탄(→ 적 공격 빗나감) · 마름쇠 · 치명타.</p>
+      <div class="row"><button data-seq="cFlash">일섬</button><button data-seq="cCrush">내려찍기</button><button data-seq="cMana">마력 폭발</button><button data-seq="cFizzle">불발</button>
+        <button data-seq="cStar">별 가르기</button><button data-seq="cFrenzy">사슬 난무</button><button data-seq="cShuriken">표창</button><button data-seq="cSmoke">연막탄·빗나감</button>
+        <button data-seq="cCaltrops">마름쇠</button><button data-seq="cCrit">치명타</button><button data-seq="cAll">전투곡 위에 차례로</button></div></div>
   </div>
 
   <h2>CC0 비교 <span>게임 = 지금 Assets에 들어간 것(CC0 가공) · 합성 = 이전 우리 합성 · B = CC0 후보 원음(같은 크기로 맞춤, 효과음은 모노) · 고음 = 5–10 kHz 에너지 비율(낮을수록 부드러움, 귀 피로 기준 −18 dB 이하)</span></h2>
@@ -343,19 +352,19 @@ document.getElementById("cc0note").textContent = Object.keys(CC0).length
   : "CC0 비교 파일이 없습니다(AudioSource에서 python -I cc0_compare.py 실행).";
 
 // ---------- cards
-const sections = [["BGM","3장 후보 · 배경음악",true],["Ambient","3장 후보 · 앰비언스",true],["SFX","3장 후보 · 효과음",true],
-                  ["SFX","효과음 (모노)",false],["BGM","배경음악",false],["Ambient","앰비언스",false]];
+const sections = [["SFX","새 카드 후보 · 효과음","cards"],["BGM","3장 후보 · 배경음악","ch3"],["Ambient","3장 후보 · 앰비언스","ch3"],["SFX","3장 후보 · 효과음","ch3"],
+                  ["SFX","효과음 (모노)",null],["BGM","배경음악",null],["Ambient","앰비언스",null]];
 const lists = document.getElementById("lists");
 const picked = new Set();
 const pickBox = document.createElement("div"); pickBox.className = "test"; pickBox.id = "ch3";
 if (DATA.some(d => d.stage)){
-  pickBox.innerHTML = `<b>3장 후보 검수</b><p>아직 게임(Assets)에 없는 3장 후보입니다. 들어 보고 넣을 것에 <b>☑ 넣기</b>를 체크하세요. 아래 글을 복사해 채팅에 붙여 주면 그것만 Assets에 넣습니다. 다시 만들 것은 이름과 원하는 느낌을 적어 주세요.</p><div class="log" id="pickOut">고른 것: (없음)</div><div class="row" style="margin-top:6px"><button id="pickCopy">글 복사</button></div>`;
+  pickBox.innerHTML = `<b>후보 검수 (새 카드 · 3장)</b><p>아직 게임(Assets)에 없는 후보입니다. 들어 보고 넣을 것에 <b>☑ 넣기</b>를 체크하세요. 아래 글을 복사해 채팅에 붙여 주면 그것만 Assets에 넣습니다. 다시 만들 것은 이름과 원하는 느낌을 적어 주세요.</p><div class="log" id="pickOut">고른 것: (없음)</div><div class="row" style="margin-top:6px"><button id="pickCopy">글 복사</button></div>`;
   lists.appendChild(pickBox);
   document.getElementById("pickCopy").onclick = () => navigator.clipboard && navigator.clipboard.writeText(document.getElementById("pickOut").textContent);
 }
 const showPicked = () => { const o = document.getElementById("pickOut"); if (o) o.textContent = "고른 것: " + (picked.size ? [...picked].join(", ") : "(없음)"); };
 for (const [cat, label, stg] of sections){
-  const rows = DATA.filter(d => d.cat === cat && !!d.stage === stg); if(!rows.length) continue;
+  const rows = DATA.filter(d => d.cat === cat && (d.stage || null) === stg); if(!rows.length) continue;
   const h = document.createElement("h2"); h.innerHTML = `${label} <span>${rows.length}개 · ${rows[0].src.replace("../","").replace(/[^/]+$/,"")}</span>`; lists.appendChild(h);
   const grid = document.createElement("div"); grid.className = "grid"; lists.appendChild(grid);
   for (const d of rows){
@@ -575,6 +584,26 @@ const SEQ = {
          [14800, "sfx_clash_key_3", 0, 1], [15150, "sfx_clash_key_4", 0, 1], [15500, "sfx_clash_key_5", 0, 1], [16000, "sfx_trial_pass", 0, 1],
          [18200, "sfx_statue_crack", 0, 1], [18700, "sfx_statue_burst", 0, 1]]);
     later(18700, () => fadeOutEl(b, 1500));
+  },
+  cFlash: (t0=0) => run([[0, "sfx_flash_charge", 0, 1], [300, "sfx_flash_cut", 0, 1], [640, "sfx_flash_cut_hit", 0, 1], [640, pick(HITE)]], t0),
+  cCrush: (t0=0) => run([[140, "sfx_jump", 0, 1], [420, "sfx_crush", 0, 1], [420, pick(HITE)]], t0),
+  cMana: (t0=0) => run([[0, "sfx_mana_charge", 0, 1], [600, "sfx_mana_release", 0, 1], [800, "sfx_mana_blast", 0, 1], [800, pick(HITE)]], t0),
+  cFizzle: (t0=0) => run([[0, "sfx_mana_charge", 0, 1], [600, "sfx_fizzle", 0, 1]], t0),
+  cStar: (t0=0) => run([[0, "sfx_star_charge", 0, 1], [630, "sfx_star_cleave", 0, 1], [740, pick(HITE)]], t0),
+  cFrenzy: (t0=0) => { const ev = [[0, "sfx_chain_whirl", 0, 1]];
+    for (let h = 0; h < 8; h++){ const t = 210 + 95 * h; ev.push([t, "sfx_slash_01", -5, 1.05 + 0.05 * h], [t + 10, pick(HITE), -2, 1]); if (h === 2 || h === 6) ev.push([t + 10, "sfx_crit", -4, 1]); }
+    return run(ev, t0); },
+  cShuriken: (t0=0) => run([[140, "sfx_shuriken", 0, 1], [360, pick(HITE)], [370, pick(HITE), -3, 1.05]], t0),
+  cSmoke: (t0=0) => run([[140, "sfx_smoke_throw", 0, 1], [300, "sfx_smoke", 0, 1], [1500, "sfx_enemy_attack", 0, 1], [1780, "sfx_whiff", 0, 1]], t0),
+  cCaltrops: (t0=0) => run([[0, "sfx_caltrops", 0, 1]], t0),
+  cCrit: (t0=0) => run([[0, pick(SLASH)], [180, pick(HITE)], [180, "sfx_crit", -4, 1]], t0),
+  cAll: () => {
+    let b = null;
+    later(0, () => { b = loopFade("bgm_forest_battle", 400); });
+    const order = ["cFlash", "cCrush", "cMana", "cFizzle", "cStar", "cFrenzy", "cShuriken", "cSmoke", "cCaltrops", "cCrit"];
+    const gap = {cFlash: 2600, cCrush: 2000, cMana: 2600, cFizzle: 1600, cStar: 2800, cFrenzy: 2200, cShuriken: 1600, cSmoke: 3000, cCaltrops: 1400, cCrit: 1600};
+    let t = 900; for (const k of order){ SEQ[k](t); t += gap[k]; }
+    later(t, () => fadeOutEl(b, 800));
   },
   ch3altar: () => { later(0, () => loopFade("bgm_altar", 2500)); },
   guildbag: () => {

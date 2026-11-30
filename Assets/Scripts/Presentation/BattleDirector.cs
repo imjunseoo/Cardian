@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -101,7 +102,8 @@ namespace Cardian
             bool alive = foe >= 0 && _m.Foes[foe].Alive;
             int v = _m.UseItem(d, foe);
             if (v < 0) return;
-            s.SpendInBattle(d.Id);
+            bool test = GameRoot.Instance.TestBattle;
+            if (!test) s.SpendInBattle(d.Id); // 카드 시험장: 소지품은 그대로
             if (d.Use == UseEffect.Heal)
             {
                 AudioManager.SfxOr("sfx_heal", "sfx_ui_click", 0.8f);
@@ -117,7 +119,7 @@ namespace Cardian
                 if (alive && !_m.Foes[foe].Alive && !_m.IsOver) StartCoroutine(FoeDown(view));
                 if (_m.IsOver) _cur = view;
             }
-            GameRoot.Instance.Save();
+            if (!test) GameRoot.Instance.Save();
         }
 
         public void RequestCommit() => OnCommit();
@@ -205,7 +207,14 @@ namespace Cardian
             if (statueFight) { var v = View(0); v.SetX(v.HomeX); v.ShowFrame("wake", 1, hold: true); } // 고개 숙인 채 기다림
             else for (int i = 0; i < foes; i++) { var v = View(i); v.SetX(Layout.WorldW + 24 + 26 * i); v.Loop("walk_in"); StartCoroutine(v.MoveTo(v.HomeX, 1.1f)); }
             if (statueFight) _ui.Banner(Tx("ch3_boss_banner", "문지기 석상이 검을 맞댄다!"), 'h', 1.2f);
-            else _ui.Banner(foes > 1 ? $"시작의 숲 — 이끼 고블린 {foes}마리 출현!" : $"시작의 숲 — {BattleUi.EnemyName(_m.Enemy)} 출현!", 'h', 1.2f);
+            else
+            {
+                // 무리 이름은 실제 구성대로(숲 몬스터가 섞이면 "이끼 늑대 외 2마리" 등)
+                var defs = new EnemyDef[_m.Foes.Count];
+                for (int i = 0; i < defs.Length; i++) defs[i] = _m.Foes[i].Def;
+                string who = foes > 1 ? new EncounterDef("", 0, defs).Title : BattleUi.EnemyName(_m.Enemy);
+                _ui.Banner($"시작의 숲 — {who} 출현!", 'h', 1.2f);
+            }
             yield return Hero.MoveTo(Hero.HomeX, 1.1f);
             Dust(H(-6, 4), false);
             if (statueFight)
@@ -235,6 +244,11 @@ namespace Cardian
                 _cur = View(_m.Focus);
                 _ui.Portrait("neutral");
                 _ui.Banner($"턴 {_m.Turn} · 카드 배치", '7');
+                if (_m.StartBlock > 0) // 아티팩트(이끼 껍데기·뿌리 결계): 턴 시작 방어도
+                {
+                    _w.Fx("fx_guard", H(14, 16), 60, "play", false, Palette.Sky, 24);
+                    _ui.Float(Hero.Feet, $"방어도 +{_m.StartBlock}", FloatKind.Blocked);
+                }
                 yield return _ui.DealCo(); // 덱 → 손패 한 장씩
                 _ui.RebuildCards();
                 yield return FoeArrivals(); // 2장: 보스 울음 · 졸개 등장
@@ -269,6 +283,12 @@ namespace Cardian
 
                 // 1-5 EnemyAttack ~ 1-11
                 yield return EnemyTurn();
+                if (_smoke != null) // 연막이 걷힘(fade 한 번)
+                {
+                    var p = _smoke.transform.localPosition;
+                    Destroy(_smoke); _smoke = null;
+                    if (HasFx("fx_smoke_cloud")) _w.Fx("fx_smoke_cloud", new Vector2(p.x * Placeholder.PPU, p.y * Placeholder.PPU), 64, "fade", tint: new Color(1f, 1f, 1f, 0.6f));
+                }
                 if (_m.IsOver) break;
 
                 yield return _ui.DiscardCo(); // 쓴 카드 → 버린 더미
@@ -327,16 +347,36 @@ namespace Cardian
             _m.HitSlot = a.Slot;
             _slotNow = a.Slot;
             string id = a.Card.Id;
-            if (id == "arcane_slash") yield return _ui.CutInCo(a.Card.Name); // 강한 카드: 리에트 눈매 컷인
+            bool cutIn = id == "arcane_slash" || a.Card.Rarity >= 3 || id == "mana_burst" || id == "crush"; // 강한 카드: 리에트 눈매 컷인
+            if (cutIn) yield return _ui.CutInCo(a.Card.Name);
             yield return _ui.CastCo(a.Slot, a.Card, H(0, 16));
             Hero.WhiteFlash(0.04f, 0.35f); // 카드 힘이 리에트에게 들어감
+            _m.ApplyExtras(a); // 무방비 · 투지 · 연막탄 · 마름쇠(세 갈래 카드)
+            if (a.Vulnerable > 0) _ui.Float(Hero.Feet + new Vector2(0, 12), $"무방비 +{a.Vulnerable}", FloatKind.Info);
             yield return Ms(40);
 
             if (a.Card.Kind == CardKind.Attack)
             {
                 // 기본 베기만 공용 근접 연출. 그 밖의 공격 카드는 카드마다 전용 모션·연출(GDD 5-1).
-                if (id == "chain_thrust" || id == "chain_hook") yield return ChainThrust(a); // 사슬 걸기도 던져 걸고 당기는 같은 형
-                else if (id == "arcane_slash") yield return ArcaneSlash(a);
+                // 상위 카드는 바탕 카드 모션을 같이 쓴다(사용자 11-30 GDD 5-1 예외 승인). 전용 모션은 그림이 오면.
+                if (id == "flash_cut") yield return FlashCut(a);
+                else if (id == "crush") yield return Crush(a);
+                else if (id == "mana_burst") yield return ManaBurst(a);
+                else if (id == "star_cleave") yield return StarCleave(a);
+                else if (id == "chain_frenzy") yield return ChainFrenzy(a);
+                else if (a.AllFoes) yield return Shuriken(a);
+                else if (id == "chain_thrust" || id == "chain_hook" || id == "chain_bind" || id == "chain_skewer") yield return ChainThrust(a); // 사슬 갈래: 던져 걸고 당기는 형
+                else if (a.Magic)
+                {
+                    yield return ArcaneSlash(a);
+                    for (int h = 1; h < a.Hits && !_m.IsOver && _hitFoeAlive; h++) // 쌍검기 ②: 검기 하나 더
+                    {
+                        yield return Ms(90);
+                        AudioManager.SfxOr("sfx_arcane", "sfx_slash", 0.7f, 1.15f);
+                        _w.Fx("fx_arcane", E(-4, 12), 61, "play", false, Palette.Cyan, 32);
+                        yield return HitEnemy(a.DamagePerHit, 70, 2, 120);
+                    }
+                }
                 else
                 {
                     // 근접(11-28 사용자 "적 앞으로 가기 전에 살짝 슬로우 후 대시"):
@@ -353,8 +393,19 @@ namespace Cardian
                     _w.Fx("fx_slash", H(12, 15), 60, "play", false, Palette.White, 24);
                     _w.Fx("fx_hit_spark", E(-5 + UnityEngine.Random.Range(-1, 2), 10 + UnityEngine.Random.Range(-1, 2)), 61, "play", false, Palette.Gold, 12);
                     yield return HitEnemy(a.DamagePerHit, 50, 2, 90);
+                    for (int h = 1; h < a.Hits && !_m.IsOver && _hitFoeAlive; h++) // 연속 베기: 한 번 더(콤보면 두 번)
+                    {
+                        Hero.ShowFrame("slash", 2, hold: true);
+                        yield return Ms(50);
+                        Hero.ShowFrame("slash", 3, hold: false);
+                        AudioManager.Sfx("sfx_slash", 0.8f, 1f + 0.08f * h);
+                        yield return Ms(50);
+                        _w.Fx("fx_slash", H(12, 15), 60, "play", false, Palette.White, 24);
+                        yield return HitEnemy(a.DamagePerHit, 40, 1, 70);
+                    }
                     yield return WaitAnimEnd(Hero);
                 }
+                if (_m.Bound) { _m.Bound = false; _ui.Float(Enemy.Feet + new Vector2(0, 14), "2번 칸을 노린다!", FloatKind.Info); } // 사슬 묶기
                 if (!_m.IsOver)
                 {
                     yield return Ms(130);
@@ -372,21 +423,42 @@ namespace Cardian
             {
                 case "hone":
                 case "rune":
+                case "power_up":
+                case "imbue":
+                case "overcharge":
+                case "weight_hook":
+                case "resolve":
                     Hero.Play("buff", next: "stance");
                     AudioManager.Sfx("sfx_buff");
                     yield return Ms(80);
-                    _w.Fx("fx_buff", H(7, 16), 60, "play", false, Palette.Gold, 24);
+                    _w.Fx("fx_buff", H(7, 16), 60, "play", false, a.Card.Tree == CardTree.Arcane ? Palette.Cyan : Palette.Gold, 24);
                     yield return Ms(240);
-                    if (a.Slot == 1) { _ui.SlotGlow(0); _ui.SlotGlow(2); } else _ui.SlotGlow(a.Slot + 1);
+                    if (id == "weight_hook") _ui.SlotGlow(2);
+                    else if (id == "power_up" || id == "resolve") _ui.Float(Hero.Feet, id == "resolve" ? "공격력 +1" : "물리 +2", FloatKind.Info);
+                    else if (a.Slot == 1) { _ui.SlotGlow(0); _ui.SlotGlow(2); } else _ui.SlotGlow(a.Slot + 1);
                     yield return WaitAnimEnd(Hero);
                     break;
+                case "smoke_bomb":
+                    yield return SmokeBomb(a);
+                    break;
+                case "caltrops":
+                    Hero.Play("guard");
+                    AudioManager.SfxFb(id == "smoke_bomb" ? "sfx_smoke" : "sfx_caltrops", "sfx_guard", 0.7f);
+                    yield return Ms(80);
+                    if (id == "smoke_bomb") { Dust(H(10, 4), false); Dust(H(-8, 4), true); _w.Fx("fx_guard", H(14, 16), 60, "play", false, Palette.Lavender, 24); }
+                    else _ui.SlotGlow(a.Slot);
+                    _ui.Float(Hero.Feet, id == "smoke_bomb" ? (a.MissFirst ? "연막 · 첫 공격 빗나감" : $"연막 · 적 공격 -{a.EnemyDown}") : $"마름쇠 {a.Thorns}", FloatKind.Info);
+                    yield return WaitAnimEnd(Hero);
+                    break;
+                case "brace":
+                case "mana_veil":
                 case "guard":
                     Hero.Play("guard");
                     AudioManager.Sfx("sfx_guard");
                     yield return Ms(80);
-                    _w.Fx("fx_guard", H(14, 16), 60, "play", false, Palette.Sky, 24);
+                    _w.Fx("fx_guard", H(14, 16), 60, "play", false, id == "mana_veil" ? Palette.Cyan : Palette.Sky, 24);
                     _m.ApplySupport(a);
-                    _ui.Float(Hero.Feet, $"막기 {a.Block}", FloatKind.Blocked);
+                    _ui.Float(Hero.Feet, $"방어도 +{a.Block}", FloatKind.Blocked);
                     yield return WaitAnimEnd(Hero);
                     break;
                 case "potion":
@@ -460,15 +532,282 @@ namespace Cardian
             yield return HitEnemy(a.DamagePerHit, 50, 1, 80);
             yield return Ms(60);
             if (chain != null) Destroy(chain.gameObject);
-            if (a.Hits > 1 && !_m.IsOver && _hitFoeAlive)
+            for (int h = 1; h < a.Hits && !_m.IsOver && _hitFoeAlive; h++)
             {
-                // 두 번째 찌르기: 4 → 5프레임을 한 번 더(처음 겨눈 적이 쓰러졌으면 남은 타는 사라진다)
-                Hero.ShowFrame(tag, 4, hold: false);
-                yield return Ms(60);
-                _w.Fx("fx_hit_spark", E(-1, 15), 61, "play", false, Palette.Gold, 12);
-                AudioManager.Sfx("sfx_slash");
-                yield return HitEnemy(a.DamagePerHit, 70, 2, 100);
+                // 다음 찌르기: 4 → 5프레임을 한 번 더(처음 겨눈 적이 쓰러졌으면 남은 타는 사라진다). 사슬 난무는 빠르게 몰아친다.
+                bool frenzy = a.Hits > 3;
+                Hero.ShowFrame(tag, h % 2 == 1 ? 4 : 5, hold: false);
+                yield return Ms(frenzy ? 35 : 60);
+                _w.Fx("fx_hit_spark", E(-1 + (h % 3) * 2, 11 + (h % 4) * 2), 61, "play", false, Palette.Gold, 12);
+                AudioManager.Sfx("sfx_slash", frenzy ? 0.6f : 1f, 1f + 0.04f * h);
+                yield return HitEnemy(a.DamagePerHit, frenzy ? 30 : 70, frenzy ? 1 : 2, frenzy ? 60 : 100);
             }
+            yield return WaitAnimEnd(Hero);
+        }
+
+
+        // ───────────────────────── 핵심 카드 전용 공격(사용자 11-30 "새로운 이펙트·모션·공격 방식") ─────────────────────────
+        // 새 그림(리에트 태그·이펙트)이 오면 그 이름 그대로 바뀐다. 없으면 기존 프레임·이펙트로 대신.
+
+        bool HeroHas(string tag) => Hero.Anim.Has(tag);
+        static bool HasFx(string n) => GameAssets.Instance.Anim(n) != null;
+        GameObject _smoke;
+
+        void HeroFrame(string tag, int n, string altTag, int altN, bool hold = true)
+        {
+            if (HeroHas(tag)) Hero.ShowFrame(tag, n, hold); else Hero.ShowFrame(altTag, altN, hold);
+        }
+
+        IEnumerator ThrowPose()
+        {
+            HeroFrame("throw", 1, "chain_thrust", 1);
+            yield return Ms(70);
+            HeroFrame("throw", 2, "chain_thrust", 2);
+            yield return Ms(70);
+        }
+
+        /// <summary>
+        /// 일섬(전설): ① 발도 자세로 웅크려 숨을 고름(배경 어둡게) → ② 눈에 안 보이게 적을 꿰뚫고 뒤까지(잔상) →
+        /// ③ 등진 채 정적(시간이 멈춘 듯) → 그제야 적 몸에 X자가 터지며 피해 → 잔상만 남기고 제자리로 돌아옴.
+        /// </summary>
+        IEnumerator FlashCut(SlotAction a)
+        {
+            _w.Dim(0.55f, 0.12f);
+            HeroFrame("flash_cut", 1, "slash", 1);
+            AudioManager.SfxFb("sfx_flash_charge", "sfx_slow_in", 0.7f, 0.8f);
+            StartCoroutine(SlowTo(0.4f, 0.05f));
+            _w.Fx("fx_hit_spark", H(6, 26), 61, "play", false, Palette.White, 8); // 칼자루에서 반짝
+            yield return Ms(300);
+            yield return SlowTo(1f, 0.03f);
+            float from = Hero.X, behind = Enemy.X + 36;
+            HeroFrame("flash_cut", 2, "slash", 2);
+            AudioManager.SfxFb("sfx_flash_cut", "sfx_chain_dash", 1f, 1.4f);
+            yield return DashTo(Hero, behind, 0.06f);
+            float lineY = Hero.Feet.y + 16;
+            if (HasFx("fx_flash_line")) _w.Fx("fx_flash_line", new Vector2((from + behind) * 0.5f, lineY), 62, "play");
+            else for (float x = from; x <= behind; x += 14f) _w.Fx("fx_hit_spark", new Vector2(x, lineY), 62, "play", false, Palette.White, 6);
+            HeroFrame("flash_cut", 3, "slash", 5);
+            yield return StopWait(280); // 정적
+            AudioManager.SfxFb("sfx_flash_cut_hit", "sfx_slash", 1f, 0.7f);
+            if (HasFx("fx_flash_mark")) _w.Fx("fx_flash_mark", E(-2, 14), 63, "play");
+            else { _w.Fx("fx_slash", E(-2, 14), 63, "play", false, Palette.Cyan, 24, new Color(0.7f, 1f, 1f)); _w.Fx("fx_slash", E(-2, 14), 63, "play", true, Palette.Cyan, 24, new Color(0.7f, 1f, 1f)); }
+            _w.Flash(Color.white, 0.6f, 0.05f);
+            _w.Dim(0f, 0.15f);
+            yield return HitEnemy(a.DamagePerHit, 160, 5, 260);
+            HeroFrame("flash_cut", 4, "slash", 6, hold: false);
+            yield return Ms(160);
+            // 잔상만 남기고 제자리로(돌아서 걷지 않는다)
+            Hero.Ghost(GhostTint, 0.25f);
+            Hero.SetX(Hero.HomeX);
+            Hero.Ghost(GhostTint, 0.2f);
+            HeroFrame("flash_cut", 5, "slash", 7, hold: false);
+            yield return Ms(120);
+        }
+
+        /// <summary>내려찍기(영웅 [검술]): ① 웅크림 → ② 적 위로 뛰어올라 → ④ 내리꽂아 → ⑤ 땅이 갈라지는 착지(흔들림 크게, 맞은 적 공격 −3).</summary>
+        IEnumerator Crush(SlotAction a)
+        {
+            HeroFrame("crush", 1, "slash", 1);
+            Dust(H(-6, 4), false);
+            yield return Ms(140);
+            HeroFrame("crush", 2, "slash", 2);
+            AudioManager.SfxFb("sfx_jump", "sfx_chain_dash", 0.7f, 0.9f);
+            // crush 그림은 ②③④가 이미 공중(발 7·12·6px 뜸) → 그림이 있으면 코드로는 안 띄우고 앞으로만
+            bool crushArt = HeroHas("crush");
+            float sx = Hero.X, tx = Enemy.X - 18;
+            yield return Hero.FlyTo(tx, 0.24f, crushArt ? 0 : 30, x => { if (crushArt) Hero.ShowFrame("crush", Mathf.InverseLerp(sx, tx, x) < 0.45f ? 2 : 3, hold: true); });
+            HeroFrame("crush", 4, "slash", 3);
+            yield return Ms(40);
+            HeroFrame("crush", 5, "slash", 4);
+            AudioManager.SfxFb("sfx_crush", "sfx_hit_enemy", 1f, 0.75f);
+            if (HasFx("fx_crush_quake")) _w.Fx("fx_crush_quake", E(-14, 8), 61, "play"); // 충격점(48,23) = 땅 줄
+            else { Dust(E(-26, 4), false); Dust(E(-4, 4), true); _w.Fx("fx_hit_spark", E(-14, 6), 61, "play", false, Palette.Gold, 16); }
+            Dust(E(-20, 4), false); Dust(E(-8, 4), true);
+            yield return HitEnemy(a.DamagePerHit, 140, 5, 260);
+            HeroFrame("crush", 6, "slash", 6, hold: false);
+            yield return Ms(120);
+        }
+
+        /// <summary>
+        /// 마력 폭발(영웅 [공명] ③에서만): ① 칼끝에 푸른 구슬을 길게 모음(배경 어둡게) → ③ 찌르듯 뻗어 구슬을 날림(천천히) →
+        /// 큰 폭발(번쩍 70%, 흔들림 5) → ④ 폭발에 밀려 젖혀짐 + 붉게 깜빡(무방비). ③이 아니면 구슬이 꺼져 불발.
+        /// </summary>
+        IEnumerator ManaBurst(SlotAction a)
+        {
+            bool fizzle = a.DamagePerHit <= 0;
+            _w.Dim(0.55f, 0.1f);
+            HeroFrame("mana_burst", 1, "arcane_slash", 2);
+            AudioManager.SfxFb("sfx_mana_charge", "sfx_arcane_charge", 1f, 0.9f);
+            var tip = H(26, 14);
+            bool orbArt = HasFx("fx_mana_orb");
+            string orbName = orbArt ? "fx_mana_orb" : HasFx("fx_arcane_charge") ? "fx_arcane_charge" : "fx_mana_orb";
+            if (orbArt) _w.Fx("fx_mana_orb", tip, 62, "grow"); // 빛이 빨려 들며 자람(240ms) → 이어서 맥동
+            var orb = _w.FxObject(orbName, tip, 62, orbArt ? "loop" : "play", loop: true, phColor: Palette.Cyan, phSize: 12);
+            if (orbArt && orb != null) orb.SetActive(false);
+            for (float t = 0f; t < 0.6f; t += WorldTime.Dt)
+            {
+                if (orbArt) { if (orb != null && !orb.activeSelf && t >= 0.24f) orb.SetActive(true); }
+                else if (orb != null) orb.transform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.6f, t / 0.6f);
+                if (HeroHas("mana_burst")) Hero.ShowFrame("mana_burst", (int)(t / 0.12f) % 2 == 0 ? 1 : 2, hold: true);
+                yield return null;
+            }
+            if (fizzle)
+            {
+                if (orb != null) Destroy(orb);
+                _w.Dim(0f, 0.15f);
+                AudioManager.SfxFb("sfx_fizzle", "sfx_ui_cancel", 0.6f);
+                _ui.Float(Hero.Feet + new Vector2(0, 12), "불발(③에서만)", FloatKind.Info);
+                yield break;
+            }
+            HeroFrame("mana_burst", 3, "arcane_slash", 4);
+            AudioManager.SfxFb("sfx_mana_release", "sfx_arcane_wave", 1f, 0.7f);
+            var to = E(-4, 12);
+            for (float t = 0f; t < 0.2f && orb != null; t += WorldTime.Dt) { WorldView.MoveFx(orb, Vector2.Lerp(tip, to, t / 0.2f)); yield return null; }
+            if (orb != null) Destroy(orb);
+            AudioManager.SfxFb("sfx_mana_blast", "sfx_arcane", 1f, 0.7f);
+            _w.Fx(HasFx("fx_mana_blast") ? "fx_mana_blast" : HasFx("fx_arcane_big") ? "fx_arcane_big" : "fx_arcane", E(-2, 12), 63, "play", false, Palette.Cyan, 48);
+            _w.Flash(Color.white, 0.7f, 0.06f);
+            _w.Dim(0f, 0.2f);
+            yield return HitEnemy(a.DamagePerHit, 150, 5, 260);
+            HeroFrame("mana_burst", 4, "hurt", 1);
+            StartCoroutine(Hero.MoveTo(Hero.X - 6, 0.1f));
+            Hero.Flash(new Color(1f, 0.55f, 0.55f), 0.14f); // 무방비
+            yield return Ms(160);
+            HeroFrame("mana_burst", 5, "arcane_slash", 6, hold: false);
+            yield return Ms(100);
+        }
+
+        /// <summary>별 가르기(전설 비기): ① 칼을 하늘로 → 위에서 별빛이 모여듦(배경 아주 어둡게) → ③④ 크게 내리그어 하늘에서 세로 초승달 검기가 적에게 떨어짐 → 큰 폭발.</summary>
+        IEnumerator StarCleave(SlotAction a)
+        {
+            _w.Dim(0.7f, 0.15f);
+            if (HeroHas("star_cleave")) Hero.ShowFrame("star_cleave", 1, hold: true);
+            else if (HeroHas("arcane_charge")) Hero.Loop("arcane_charge"); else Hero.ShowFrame("arcane_slash", 2, hold: true);
+            AudioManager.SfxFb("sfx_star_charge", "sfx_arcane_charge", 1f, 1.1f);
+            GameObject gather = HasFx("fx_star_gather") ? _w.FxObject("fx_star_gather", H(7, 27 + 16), 62, "loop", loop: true) : null;
+            for (int i = 0; i < 7; i++)
+            {
+                if (gather == null) _w.Fx("fx_hit_spark", H(UnityEngine.Random.Range(-24, 28), UnityEngine.Random.Range(36, 64)), 62, "play", false, Palette.White, 8);
+                if (HeroHas("star_cleave")) Hero.ShowFrame("star_cleave", i % 2 == 0 ? 1 : 2, hold: true); // 치켜든 채 버팀
+                yield return Ms(80);
+            }
+            if (gather != null) Destroy(gather);
+            HeroFrame("star_cleave", 3, "arcane_slash", 3);
+            yield return Ms(70);
+            HeroFrame("star_cleave", 4, "arcane_slash", 4);
+            AudioManager.SfxFb("sfx_star_cleave", "sfx_arcane_wave", 1f, 0.6f);
+            if (HasFx("fx_star_wave"))
+            {
+                _w.Fx("fx_star_wave", E(-30, 48), 63, "play"); // 가장 볼록한 곳이 적 앞, 아래 끝이 땅
+                yield return Ms(110);                           // ③(가장 큼)에서 맞음
+            }
+            else
+            {
+                var top = E(0, 96);
+                var wave = _w.FxObject("fx_arcane_wave", top, 63, "fly", loop: true, phColor: Palette.White, phSize: 32);
+                var hitAt = E(0, 18);
+                for (float t = 0f; t < 0.16f && wave != null; t += WorldTime.Dt) { WorldView.MoveFx(wave, Vector2.Lerp(top, hitAt, t / 0.16f)); yield return null; }
+                if (wave != null) Destroy(wave);
+            }
+            _w.Fx(HasFx("fx_arcane_big") ? "fx_arcane_big" : "fx_arcane", E(-2, 14), 63, "play", false, Palette.Cyan, 48);
+            _w.Flash(Color.white, 0.85f, 0.07f);
+            _w.Dim(0f, 0.25f);
+            yield return HitEnemy(a.DamagePerHit, 200, 6, 320);
+            HeroFrame("star_cleave", 5, "arcane_slash", 6, hold: false);
+            yield return Ms(140);
+        }
+
+        /// <summary>사슬 난무(전설 궁극기): 제자리에서 몸을 돌리며 사슬을 휘둘러 — 사슬이 높이를 바꿔 가며 8번 꽂힌다(타마다 치명타) → 마지막에 끌어당김.</summary>
+        IEnumerator ChainFrenzy(SlotAction a)
+        {
+            bool has = HeroHas("chain_frenzy");
+            Hero.ShowFrame(has ? "chain_frenzy" : "chain_thrust", has ? 1 : 2, hold: true);
+            var whirl = HasFx("fx_chain_whirl") ? _w.FxObject("fx_chain_whirl", H(0, 20), 59, "loop", loop: true) : null; // 고리 중심 = 허리
+            AudioManager.SfxFb("sfx_chain_whirl", "sfx_chain_throw", 0.9f, 0.9f);
+            for (int f = 0; f < 3; f++) { if (has) Hero.ShowFrame("chain_frenzy", 1 + f % 4, hold: true); yield return Ms(70); } // 제자리 회전(①~④)
+            for (int h = 0; h < a.Hits && !_m.IsOver && _hitFoeAlive; h++)
+            {
+                float y = 6f + (h * 7) % 22;
+                var hand = H(10, 12 + (h % 3) * 3);
+                var end = E(-4, y);
+                var c = _w.Chain(hand, end, 0.05f);
+                while (c != null && !c.Landed) yield return null;
+                _w.Fx("fx_hit_spark", end, 61, "play", false, Palette.Gold, 12);
+                if (has) Hero.ShowFrame("chain_frenzy", 1 + (h + 3) % 4, hold: true); // 돌면서 휘두름
+                else Hero.ShowFrame("chain_thrust", h % 2 == 0 ? 2 : 5, hold: true);
+                AudioManager.Sfx("sfx_slash", 0.55f, 1.05f + 0.05f * h);
+                bool last = h == a.Hits - 1;
+                yield return HitEnemy(a.DamagePerHit, last ? 120 : 25, last ? 4 : 1, last ? 200 : 50);
+                if (c != null) Destroy(c.gameObject);
+            }
+            if (whirl != null) Destroy(whirl);
+            if (!_m.IsOver && _hitFoeAlive)
+            {
+                HeroFrame("chain_frenzy", 6, "chain_thrust", 6, hold: false);
+                StartCoroutine(Enemy.Jitter(0.12f, 2)); // 끌어당김
+            }
+            yield return Ms(120);
+        }
+
+        /// <summary>연막탄(도구): 던져서 리에트 앞에 터뜨림 → 적 차례 동안 연기가 남아 있다(빗나감·약화). 적 차례가 끝나면 걷힘.</summary>
+        IEnumerator SmokeBomb(SlotAction a)
+        {
+            yield return ThrowPose();
+            AudioManager.SfxFb("sfx_smoke_throw", "sfx_chain_throw", 0.6f, 1.2f);
+            var from = H(12, 18); var to = H(28, 4);
+            var ball = _w.FxObject("fx_smoke_ball", from, 63, "play", loop: true, phColor: Palette.Stone, phSize: 5);
+            for (float t = 0f; t < 0.16f && ball != null; t += WorldTime.Dt) { WorldView.MoveFx(ball, Vector2.Lerp(from, to, t / 0.16f) + new Vector2(0, Mathf.Sin(t / 0.16f * Mathf.PI) * 8f)); yield return null; }
+            if (ball != null) Destroy(ball);
+            AudioManager.SfxFb("sfx_smoke", "sfx_guard", 0.8f, 0.8f);
+            if (HasFx("fx_smoke_cloud"))
+            {
+                var veil = new Color(1f, 1f, 1f, 0.6f); // 반투명: 연기 속 리에트가 보이게
+                _w.Fx("fx_smoke_cloud", H(24, 12), 64, "burst", tint: veil); // 바닥점(48,44) = 땅
+                if (_smoke != null) Destroy(_smoke);
+                yield return Ms(300);
+                _smoke = _w.FxObject("fx_smoke_cloud", H(24, 12), 64, "loop", loop: true, tint: veil);
+            }
+            else for (int i = 0; i < 5; i++) Dust(H(4 + 8 * i, 4 + (i % 2) * 6), i % 2 == 0);
+            _ui.Float(Hero.Feet, a.MissFirst ? "연막 · 첫 공격 빗나감" : $"연막 · 적 공격 -{a.EnemyDown}", FloatKind.Info);
+            HeroFrame("throw", 4, "guard", 1, hold: false);
+            yield return Ms(160);
+        }
+
+        /// <summary>표창(도구): 제자리에서 던져 살아 있는 모든 적에게 같은 피해. 전용 그림·소리가 오기 전에는 사슬 던지기 자세.</summary>
+        IEnumerator Shuriken(SlotAction a)
+        {
+            yield return ThrowPose();
+            AudioManager.SfxFb("sfx_shuriken", "sfx_chain_throw", 0.8f, 1.3f);
+            // 살아 있는 적마다 표창 하나(도는 8×8, 없으면 임시 점) — 포물선 0.22초
+            var stars = new List<(GameObject go, Vector2 from, Vector2 to)>();
+            for (int i = 0; i < _m.Foes.Count; i++)
+            {
+                if (!_m.Foes[i].Alive || View(i) == null) continue;
+                var from = H(12, 18);
+                var to = View(i).Feet + new Vector2(-4, 14);
+                stars.Add((_w.FxObject("fx_shuriken", from, 63, "play", loop: true, phColor: Palette.Silver, phSize: 6), from, to));
+            }
+            for (float t = 0f; t < 0.22f; t += WorldTime.Dt)
+            {
+                float k = t / 0.22f;
+                foreach (var s in stars) WorldView.MoveFx(s.go, Vector2.Lerp(s.from, s.to, k) + new Vector2(0, Mathf.Sin(k * Mathf.PI) * 10f));
+                yield return null;
+            }
+            foreach (var s in stars) if (s.go != null) Destroy(s.go);
+            var got = _m.HitAll(a.DamagePerHit);
+            AudioManager.Sfx("sfx_hit_enemy", 0.8f, 1.1f);
+            for (int i = 0; i < got.Length && i < _m.Foes.Count; i++)
+            {
+                var v = View(i);
+                if (v == null || got[i] <= 0) continue;
+                _w.Fx("fx_hit_spark", v.Feet + new Vector2(-4, 14), 61, "play", false, Palette.Gold, 12);
+                v.WhiteFlash(0.05f);
+                v.Play("hurt", next: _m.Foes[i].Alive ? "stance" : null);
+                _ui.Float(v.Feet, got[i].ToString(), FloatKind.EnemyDamage);
+                if (!_m.Foes[i].Alive && !_m.IsOver) StartCoroutine(FoeDown(v));
+            }
+            _ui.Shake(2, 90, +1);
+            yield return StopWait(60);
             yield return WaitAnimEnd(Hero);
         }
 
@@ -558,6 +897,9 @@ namespace Cardian
             var foe = _m.Cur;
             var view = Enemy;
             bool weakBefore = foe.Weak > 0;
+            bool crit = false;
+            if (!foe.Def.Statue) dmg = _m.RollCrit(dmg, out crit); // 치명타(사용자 11-30): 기본 5% · ×1.5, 장비·아티팩트가 더함
+            if (crit) { stopMs += 40; shakeA += 2; }
             _m.HitEnemy(dmg);
             _hitFoeAlive = foe.Alive;
             // 1→2→3칸으로 갈수록: 스톱 +15ms씩, 3칸은 흔들림 +1, 타격음이 반음씩 올라감(11-27 "3칸이 마무리처럼")
@@ -578,7 +920,11 @@ namespace Cardian
                 _ui.Float(view.Feet, Tx("ch3_statue_bounce_short", "튕김"), FloatKind.Info);
                 if (!_saidBounce) { _saidBounce = true; _ui.Banner(Tx("ch3_statue_bounce", "돌에 튕겼다!") + "  “" + Tx("ch3_statue_bounce_r", "돌이야. 안 베여.") + "”", '7', 1.0f); }
             }
-            else _ui.Float(view.Feet, dmg.ToString(), FloatKind.EnemyDamage);
+            else
+            {
+                _ui.Float(view.Feet, dmg.ToString(), FloatKind.EnemyDamage);
+                if (crit) { _ui.Float(view.Feet + new Vector2(0, 14), "치명타!", FloatKind.Info); AudioManager.SfxFb("sfx_crit", "sfx_parry", 0.6f); }
+            }
             if (!weakBefore && foe.Weak > 0 && foe.Alive) _ui.Float(view.Feet + new Vector2(0, 12), $"공격 -{foe.Weak}", FloatKind.Info); // 사슬 걸기
             if (!foe.Alive && !_m.IsOver) StartCoroutine(FoeDown(view));
         }
@@ -931,7 +1277,7 @@ namespace Cardian
                     _ui.Portrait("hurt");
                     _ui.Shake(2 + k, 120 + 20 * k, -1);
                     yield return StopWait(70);
-                    if (s.Blocked > 0) _ui.Float(Hero.Feet, $"막음 {s.Blocked}", FloatKind.Blocked);
+                    if (s.Blocked > 0) _ui.Float(Hero.Feet, $"방어도 -{s.Blocked}", FloatKind.Blocked);
                     if (s.Taken > 0) _ui.Float(Hero.Feet, "-" + s.Taken, FloatKind.HeroDamage);
                     yield return Ms(120);
                 }
@@ -1223,7 +1569,15 @@ namespace Cardian
         IEnumerator HeroHurt(EnemyAttackResult r)
         {
             Signal(Phase.Hurt);
-            bool fatal = _m.IsOver;
+            if (r.Missed) // 연막탄 ①: 첫 공격이 빗나감
+            {
+                Dust(H(8, 4), false);
+                AudioManager.SfxFb("sfx_whiff", "sfx_ui_cancel", 0.6f);
+                _ui.Float(Hero.Feet, "빗나감!", FloatKind.Info);
+                yield return Ms(120);
+                yield break;
+            }
+            bool fatal = _m.IsOver && _m.Phase == Phase.Defeat;
             int stop, a, t;
             if (r.Taken > 0)
             {
@@ -1246,11 +1600,22 @@ namespace Cardian
             if (fatal) { stop = 200; a = 4; t = 300; }
             _ui.Shake(a, t, -1);
             yield return StopWait(stop);
-            if (r.Blocked > 0) _ui.Float(Hero.Feet, $"막음 {r.Blocked}", FloatKind.Blocked);
+            if (r.Blocked > 0) _ui.Float(Hero.Feet, $"방어도 -{r.Blocked}", FloatKind.Blocked);
             if (r.Taken > 0)
             {
                 if (r.Blocked > 0) yield return new WaitForSeconds(0.08f);
                 _ui.Float(Hero.Feet, "-" + r.Taken, FloatKind.HeroDamage);
+            }
+            if (r.Thorns > 0) // 마름쇠: 노린 적이 밟음
+            {
+                var v = View(r.Foe);
+                if (v != null)
+                {
+                    _w.Fx("fx_hit_spark", v.Feet + new Vector2(0, 4), 61, "play", false, Palette.Gold, 12);
+                    v.WhiteFlash(0.05f);
+                    _ui.Float(v.Feet, r.Thorns.ToString(), FloatKind.Counter);
+                    if (!_m.Foes[r.Foe].Alive && !_m.IsOver) StartCoroutine(FoeDown(v));
+                }
             }
         }
 

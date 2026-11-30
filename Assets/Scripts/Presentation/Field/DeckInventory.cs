@@ -37,18 +37,22 @@ namespace Cardian
         public bool IsOpen => _rt != null && _rt.gameObject.activeSelf;
         /// <summary>가방 탭에서 각인 부싯깃을 썼다: 화면을 닫고 쉬기 연출.</summary>
         public Action RestRequested;
-        public const int TabDeck = 0, TabBag = 1, TabEquip = 2;
+        public const int TabDeck = 0, TabBag = 1, TabEquip = 2, TabLoot = 3, TabRelic = 4;
+        const int TabCount = 5;
         /// <summary>지금 탭(UI_SPEC 16-0: 덱 Tab · 가방 I · 장비 C).</summary>
         public int Tab { get; private set; }
         static int _lastTab;
 
         RectTransform _rt, _deckRoot, _grid, _rows, _detail, _warn, _float;
-        readonly Button[] _tabBtn = new Button[3];
-        readonly TextMeshProUGUI[] _tabL = new TextMeshProUGUI[3], _tabNew = new TextMeshProUGUI[3];
+        readonly Button[] _tabBtn = new Button[TabCount];
+        readonly TextMeshProUGUI[] _tabL = new TextMeshProUGUI[TabCount], _tabNew = new TextMeshProUGUI[TabCount];
+        // 유실물 · 아티팩트 탭(사용자 11-30 "유실물·아티팩트·장비를 Tab 한곳에서 창을 넘기며")
+        RectTransform _lootRoot, _relicRoot;
+        LootPanel _loot;
         TextMeshProUGUI _hp, _silver, _blank;
         readonly BagTab _bag = new BagTab();
         readonly EquipTab _equip = new EquipTab();
-        static readonly string[] TabNames = { "덱 Tab", "가방 I", "장비 C" };
+        static readonly string[] TabNames = { "덱 Tab", "가방 I", "장비 C", "유실물 B", "아티팩트 A" };
         TextMeshProUGUI _total, _deckCount, _warnBody1, _warnBody2;
         readonly TextMeshProUGUI[] _kindCount = new TextMeshProUGUI[4];
         readonly Button[] _tabs = new Button[5];
@@ -108,7 +112,7 @@ namespace Cardian
             Ui.Image(_rt, "Dim", Placeholder.White(), (Color)Palette.A('0', 0.75f), raycast: true).rectTransform.Place(0, 0, Layout.UiW, Layout.UiH);
 
             // ── 머리띠(16-0): 탭 셋 · HP · 은화 · 빈 패 · ×
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < TabCount; i++)
             {
                 int k = i;
                 _tabBtn[i] = Btn(_rt, TabNames[i], 12 + 92 * i, 6, 88, 22, () => SetTab(k, true), Ui.Small, out _tabL[i]);
@@ -131,7 +135,7 @@ namespace Cardian
                 _tabs[i] = Btn(dr, Filters[i], 24 + 56 * i, 62, 52, 18, () => { _filter = k; AudioManager.Sfx("sfx_ui_click", 0.6f); Refresh(); }, Ui.Small, out _tabLabels[i]);
             }
             _grid = Ui.Rect("Grid", dr).Place(0, 0, Layout.UiW, Layout.UiH);
-            T(dr, "좌클릭: 고르기 · 더블클릭·우클릭: 넣기/빼기 · Tab·Esc: 닫기 · I·C: 화면 바꾸기", Ui.Tiny, '5', 24, 510, 564, 10);
+            T(dr, "좌클릭: 고르기 · 더블클릭·우클릭: 넣기/빼기 · Tab·Esc: 닫기 · I·C·B·A: 화면 바꾸기", Ui.Tiny, '5', 24, 510, 564, 10);
 
             // ── 덱(오른쪽 위)
             Panel(dr, "Deck", "ui_panel_deck", 608, 32, 340, 280);
@@ -157,6 +161,12 @@ namespace Cardian
             _bag.RestRequested = () => { ForceClose(); RestRequested?.Invoke(); };
             _equip.Build(_rt);
             _equip.HpChanged = n => { RefreshHeader(); if (n > 0) FloatUp(n); };
+            _lootRoot = Ui.Rect("LootTab", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
+            _loot = LootPanel.CreateEmbedded(_lootRoot);
+            _loot.CloseRequested = () => TryClose();
+            _lootRoot.gameObject.SetActive(false);
+            _relicRoot = Ui.Rect("RelicTab", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
+            _relicRoot.gameObject.SetActive(false);
             _float = Ui.Rect("Float", _rt).Place(0, 0, Layout.UiW, Layout.UiH);
 
             // ── 경고창(10장 미만으로 닫으려 할 때)
@@ -191,8 +201,8 @@ namespace Cardian
             _hp.color = Palette.K(_s.Hp <= _s.MaxHp * 0.3f ? 'm' : '7');
             _silver.text = $"{_s.Silver}닢";
             _blank.text = $"{_s.BlankCards}장";
-            bool[] nw = { false, BagTab.HasNew(_s), EquipTab.HasNew(_s) };
-            for (int i = 0; i < 3; i++)
+            bool[] nw = { false, BagTab.HasNew(_s), EquipTab.HasNew(_s), _s.Run != null && _s.Run.Pending.Count > 0, false };
+            for (int i = 0; i < TabCount; i++)
             {
                 bool on = i == Tab;
                 if (_tabL[i] != null) _tabL[i].color = Palette.K(on ? 'W' : '7');
@@ -225,12 +235,17 @@ namespace Cardian
         public void SetTab(int t, bool sound = false)
         {
             if (t == Tab) return;
-            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave();
+            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave(); else if (Tab == TabLoot) _loot.Leave();
             Tab = _lastTab = t;
             _deckRoot.gameObject.SetActive(t == TabDeck);
             _bag.Root.gameObject.SetActive(t == TabBag);
             _equip.Root.gameObject.SetActive(t == TabEquip);
-            if (t == TabBag) _bag.Open(_s); else if (t == TabEquip) _equip.Open(_s); else Refresh();
+            _lootRoot.gameObject.SetActive(t == TabLoot);
+            _relicRoot.gameObject.SetActive(t == TabRelic);
+            if (t == TabBag) _bag.Open(_s); else if (t == TabEquip) _equip.Open(_s);
+            else if (t == TabLoot) _loot.ShowFor(_s);
+            else if (t == TabRelic) RelicView.Build(_relicRoot, _s);
+            else Refresh();
             if (sound) AudioManager.SfxOr("sfx_ui_tab", "sfx_ui_click", 0.6f);
             RefreshHeader();
         }
@@ -254,6 +269,12 @@ namespace Cardian
 
         void TryClose()
         {
+            // 탑 안: 주운 것이 남았으면 유실물 탭에서 "두고 갈까?"
+            if (_s.Run != null && _s.Run.Pending.Count > 0)
+            {
+                if (Tab != TabLoot) SetTab(TabLoot);
+                if (_loot.ConfirmLeave(TryClose)) return;
+            }
             if (_s.Deck.Count < GameState.DeckMin)
             {
                 _warnBody1.text = $"지금 {_s.Deck.Count}장이에요.";
@@ -275,7 +296,7 @@ namespace Cardian
 
         void Close()
         {
-            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave();
+            if (Tab == TabBag) _bag.Leave(); else if (Tab == TabEquip) _equip.Leave(); else if (Tab == TabLoot) _loot.Leave();
             _rt.gameObject.SetActive(false);
             AudioManager.SfxOr("sfx_menu_close", "sfx_card_return", 0.7f);
             var cb = _onClose; _onClose = null;
@@ -292,8 +313,9 @@ namespace Cardian
                 if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) _warn.gameObject.SetActive(false);
                 return;
             }
-            if (kb.escapeKey.wasPressedThisFrame) { if (!(Tab == TabEquip && _equip.Cancel())) TryClose(); return; }
-            int want = kb.tabKey.wasPressedThisFrame ? TabDeck : kb.iKey.wasPressedThisFrame ? TabBag : kb.cKey.wasPressedThisFrame ? TabEquip : -1;
+            if (kb.escapeKey.wasPressedThisFrame) { if (!(Tab == TabEquip && _equip.Cancel()) && !(Tab == TabLoot && _loot.Cancel())) TryClose(); return; }
+            int want = kb.tabKey.wasPressedThisFrame ? TabDeck : kb.iKey.wasPressedThisFrame ? TabBag : kb.cKey.wasPressedThisFrame ? TabEquip
+                     : kb.bKey.wasPressedThisFrame ? TabLoot : kb.aKey.wasPressedThisFrame ? TabRelic : -1;
             if (want >= 0) { if (want == Tab) TryClose(); else SetTab(want, true); return; } // 지금 탭의 키 = 닫기(덱 10장 검사는 닫을 때만)
             if (Tab == TabBag) _bag.HandleKeys(kb); else if (Tab == TabEquip) _equip.HandleKeys(kb);
         }
@@ -394,7 +416,8 @@ namespace Cardian
             // 덱 줄: 카드마다 한 줄(×n)
             Clear(_rows);
             int n = _s.Deck.Count;
-            _deckCount.text = $"{n} / {GameState.DeckMax}장";
+            int runN = _s.Run != null ? _s.Run.Cards.Count : 0;
+            _deckCount.text = runN > 0 ? $"{n} / {GameState.DeckMax}장 + 이 판 {runN}" : $"{n} / {GameState.DeckMax}장";
             RefreshHeader();
             _deckCount.color = Palette.K(n < GameState.DeckMin || n > GameState.DeckMax ? 'm' : '7');
             var kindTotals = new int[4];
@@ -419,6 +442,33 @@ namespace Cardian
                 Btn(_rows, "−", 902, ry + 1, 16, 16, () => Remove(cid), Ui.Small, out _);
                 j++;
             }
+            // 이 판 카드(탑 이벤트·미렐에게서 받음, 판이 끝나면 사라짐 — 사용자 11-30 "Tab 덱에서 보여야"):
+            // 마을 덱 줄 아래 금색 줄로. 이 판 전투 덱에 이미 들어가 있어 뺄 수 없다.
+            if (runN > 0)
+            {
+                var runCount = new Dictionary<string, int>();
+                var order = new List<string>();
+                foreach (var id in _s.Run.Cards) { if (!runCount.ContainsKey(id)) { runCount[id] = 0; order.Add(id); } runCount[id]++; }
+                foreach (var id in order)
+                {
+                    var def = Cards.Get(id);
+                    if (def == null) continue;
+                    kindTotals[KindIndex(def)] += runCount[id];
+                    if (j >= 12) continue;
+                    int ry = 88 + 18 * j;
+                    string cid = id;
+                    bool sel = cid == _sel;
+                    var bg = Ui.Image(_rows, "RunRow", Placeholder.White(), sel ? (Color)Palette.K('o') : (Color)Palette.A('h', 0.16f), raycast: true);
+                    bg.rectTransform.Place(616, ry, 324, 18);
+                    var rc = bg.gameObject.AddComponent<UiClick>();
+                    rc.Left = () => { AudioManager.Sfx("sfx_card_pick", 0.6f); Select(cid); };
+                    Ui.Image(_rows, "Bar", Placeholder.White(), (Color)Palette.K(KindColors[KindIndex(def)])).rectTransform.Place(618, ry + 3, 4, 12);
+                    T(_rows, def.Name, Ui.Small, sel ? 'x' : 'h', 628, ry + 3, 170, 12);
+                    T(_rows, "이 판에서만", Ui.Tiny, 'h', 776, ry + 4, 70, 10, TextAlignmentOptions.MidlineRight);
+                    T(_rows, "×" + runCount[id], Ui.Small, 'h', 852, ry + 3, 40, 12, TextAlignmentOptions.MidlineRight);
+                    j++;
+                }
+            }
             for (int i = 0; i < 4; i++)
             {
                 _kindCount[i].text = $"{Kinds[i]} {kindTotals[i]}";
@@ -442,9 +492,11 @@ namespace Cardian
             var longT = T(_detail, tx.Long ?? d.Desc, Ui.Small, '7', 704, 368, 232, 26, TextAlignmentOptions.TopLeft);
             longT.textWrappingMode = TextWrappingModes.Normal;
             longT.lineSpacing = 6f;
-            T(_detail, tx.BonusLong ?? "", Ui.Small, '5', 704, 396, 232, 12);
-            Ui.Image(_detail, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(704, 414, 232, 1);
-            if (!string.IsNullOrEmpty(tx.Flavor)) T(_detail, "“" + tx.Flavor + "”", Ui.Small, '6', 704, 420, 232, 12); // 한 줄 설명은 여기서만
+            // 설명이 세 줄 이상이어도 겹치지 않게: 실제 높이만큼 아래 줄들을 내린다(사용자 11-30 "카드 설명 텍스트가 잘림")
+            int ly = 368 + Mathf.Max(26, Mathf.CeilToInt(longT.GetPreferredValues(tx.Long ?? d.Desc ?? "", 232, 0).y)) + 2;
+            T(_detail, tx.BonusLong ?? "", Ui.Small, '5', 704, ly, 232, 12);
+            Ui.Image(_detail, "Line", Placeholder.White(), (Color)Palette.K('3')).rectTransform.Place(704, ly + 18, 232, 1);
+            if (!string.IsNullOrEmpty(tx.Flavor)) T(_detail, "“" + tx.Flavor + "”", Ui.Small, '6', 704, ly + 24, 232, 12); // 한 줄 설명은 여기서만
             var add = Btn(_detail, "덱에 넣기", 620, 490, 154, 26, () => Add(d.Id), Ui.Big, out var addL);
             add.interactable = _s.CanAddToDeck(d.Id);
             if (addL != null) addL.color = Palette.K(add.interactable ? '7' : '4');

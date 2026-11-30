@@ -39,6 +39,16 @@ namespace Cardian
         public static void SfxOr(string name, string fallback, float volume = 1f, float pitch = 1f)
             => Sfx(GameAssets.Instance.Audio(name) != null ? name : fallback, volume, pitch);
 
+        /// <summary>
+        /// name이 있으면 그 소리를 제 음량·높이 그대로(사운드 세션이 맞춘 대로), 없을 때만 fallback을 fbVolume·fbPitch로 비틀어 대신 낸다.
+        /// (SfxOr는 새 파일에도 대체용 음량·높이를 걸어 버려 — 사운드 세션 11-30 지적 — 새 카드 효과음 18개는 이걸 쓴다.)
+        /// </summary>
+        public static void SfxFb(string name, string fallback, float fbVolume = 1f, float fbPitch = 1f)
+        {
+            if (GameAssets.Instance.Audio(name) != null) Sfx(name);
+            else Sfx(fallback, fbVolume, fbPitch);
+        }
+
         /// <summary>배경음. 다른 곡이 나오고 있으면 0.4초에 줄였다가 바꿔 0.6초에 키운다. name = null이면 끈다.</summary>
         public static void Music(string name, float volume = 0.45f) { if (_i != null) { _i._musicVol = volume; _i.Switch(_i._music, name, volume * MusicScale, ref _i._musicCo); } }
         public static void Ambience(string name, float volume = 0.35f) { if (_i != null) { _i._ambVol = volume; _i.Switch(_i._amb, name, volume * SfxScale, ref _i._ambCo); } }

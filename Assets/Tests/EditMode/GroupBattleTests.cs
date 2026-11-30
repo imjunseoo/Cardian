@@ -64,8 +64,9 @@ namespace Cardian.Tests
         }
 
         [Test]
-        public void Block_StaysForTheWholeTurn()
+        public void Block_IsUsedUpAcrossTheTurn()
         {
+            // 방어도(사용자 11-30): 그 턴 동안 남고, 막은 만큼 깎인다
             var m = Group(5, "guard", Enemies.MossGoblinSmall, Enemies.MossGoblinSmall);
             m.BeginTurn();
             m.Place(0, 0);
@@ -73,7 +74,10 @@ namespace Cardian.Tests
             Assert.AreEqual(5, m.Block);
             var r1 = m.EnemyAttack(); var r2 = m.EnemyAttack();
             Assert.AreEqual(System.Math.Min(5, r1.RawDamage), r1.Blocked);
-            Assert.AreEqual(System.Math.Min(5, r2.RawDamage), r2.Blocked);
+            Assert.AreEqual(System.Math.Min(5 - r1.Blocked, r2.RawDamage), r2.Blocked);
+            Assert.AreEqual(5 - r1.Blocked - r2.Blocked, m.Block);
+            m.EndTurn(); m.BeginTurn();
+            Assert.AreEqual(0, m.Block); // 다음 턴엔 사라짐
         }
 
         [Test]

@@ -347,7 +347,7 @@ namespace Cardian
         public Action<int> HpChanged;
 
         RectTransform _rt, _left, _info, _grid, _detail;
-        readonly Image[] _statHl = new Image[5];
+        readonly Image[] _statHl = new Image[6];
         float[] _now;
         TextMeshProUGUI _total;
         readonly Button[] _filters = new Button[4];
@@ -359,8 +359,10 @@ namespace Cardian
         readonly List<Image> _accCells = new List<Image>();
         static readonly string[] FilterNames = { "전체", "무기", "코트", "장신구" };
         static readonly string[] SlotNames = { "무기", "코트", "장신구 1", "장신구 2" };
-        static readonly string[] StatIcons = { "hp", "sword", "block", "coat", "time" };
-        static readonly string[] StatNames = { "HP 최대", "공격 피해", "막기", "받는 피해", "경합 시간" };
+        static readonly string[] StatIcons = { "hp", "sword", "block", "coat", "time", "magic" };
+        /// <summary>보이는 줄 순서: 최대 HP · 공격력 · 마력 · 방어도 · 받는 피해 · 경합 시간(마력 = 5번, 사용자 11-30).</summary>
+        static readonly int[] StatOrder = { 0, 1, 5, 2, 3, 4 };
+        static readonly string[] StatNames = { "최대 HP", "공격력", "방어도", "받는 피해", "경합 시간", "마력" }; // 용어 통일(사용자 11-30)
 
         public RectTransform Root => _rt;
 
@@ -466,6 +468,7 @@ namespace Cardian
         {
             var g = new HeroGear();
             for (int i = 0; i < 4; i++) g.Add(Items.Equip(i == slot ? id : SlotItem(i)));
+            Forge.AddLevel(ref g, _s, slot == 0 ? id : SlotItem(0)); // 대장간 강화
             return g;
         }
 
@@ -480,7 +483,7 @@ namespace Cardian
             return -1;
         }
 
-        static float[] StatVals(HeroGear g) => new float[] { Stats.HeroMaxHp + g.MaxHp, g.Atk, g.Block, -g.DmgReduce, g.ClashTime };
+        static float[] StatVals(HeroGear g) => new float[] { Stats.HeroMaxHp + g.MaxHp, g.Atk, g.Block, -g.DmgReduce, g.ClashTime, g.Magic };
 
         void Act()
         {
@@ -561,7 +564,7 @@ namespace Cardian
                 MenuKit.T(_left, SlotNames[i], Ui.Tiny, '5', 76, y + 4, 224, 10);
                 if (e != null)
                 {
-                    MenuKit.T(_left, e.Name, Ui.Big, '7', 76, y + 16, 224, 14);
+                    MenuKit.T(_left, Forge.NameOf(_s, e.Id), Ui.Big, '7', 76, y + 16, 224, 14);
                     MenuKit.T(_left, e.Effect, Ui.Small, e.Basic ? '5' : '6', 76, y + 32, 224, 12);
                 }
                 else MenuKit.T(_left, "(비어 있음)", Ui.Big, '4', 76, y + 16, 224, 14);
@@ -581,14 +584,15 @@ namespace Cardian
                 if (ts >= 0 && _s.EquipBlock(se.Id, ts >= 2 ? ts - 2 : -1) == null) after = StatVals(GearWith(ts, se.Id));
             }
             bool anyChange = false;
-            for (int i = 0; i < 5; i++)
+            for (int r = 0; r < StatOrder.Length; r++)
             {
-                int y = 402 + 16 * i, ii = i;
+                int i = StatOrder[r];
+                int y = 400 + 14 * r, ii = i; // 6줄(마력 추가) — 아래 안내 줄(488)과 겹치지 않게 14 간격
                 _statHl[i] = Ui.Image(_left, "Hl", Placeholder.White(), (Color)Palette.K('a'));
-                _statHl[i].rectTransform.Place(20, y - 2, 284, 16);
+                _statHl[i].rectTransform.Place(20, y - 1, 284, 14);
                 _statHl[i].enabled = _hoverStat == i;
                 var ic = GameAssets.Instance.Icon(StatIcons[i]) ?? (i == 0 ? GameAssets.Instance.Icon("heart") : null);
-                if (ic != null) Ui.PlaceSprite(Ui.Image(_left, "Icon", ic), 24, y, 16, 16);
+                if (ic != null) Ui.PlaceSprite(Ui.Image(_left, "Icon", ic), 24, y - 1, 16, 16);
                 MenuKit.T(_left, StatNames[i], Ui.Small, '5', 44, y + 2, 100, 12);
                 string v = i == 0 ? ((int)now[0]).ToString() : i == 4 ? MenuKit.SignedSec(now[4]) : MenuKit.Signed((int)now[i]);
                 MenuKit.T(_left, v, Ui.Small, Mathf.Abs(now[i]) < 0.001f && i > 0 ? '5' : '7', 144, y + 2, 64, 12, TextAlignmentOptions.MidlineRight);
@@ -600,7 +604,7 @@ namespace Cardian
                     string dt = i == 4 ? MenuKit.SignedSec(dv) : i == 0 ? ((int)after[0]).ToString() : MenuKit.Signed((int)dv);
                     MenuKit.T(_left, dt, Ui.Small, better ? 'w' : 'm', 214, y + 2, 48, 12);
                 }
-                var hc = MenuKit.Hit(_left, 20, y - 2, 284, 16).gameObject.AddComponent<UiClick>();
+                var hc = MenuKit.Hit(_left, 20, y - 1, 284, 14).gameObject.AddComponent<UiClick>();
                 hc.Hover = on => { if (on) _hoverStat = ii; else if (_hoverStat == ii) _hoverStat = -1; DrawInfo(); };
             }
             _now = now;
@@ -618,7 +622,7 @@ namespace Cardian
         void DrawInfo()
         {
             MenuKit.Clear(_info);
-            for (int i = 0; i < 5; i++) if (_statHl[i] != null) _statHl[i].enabled = _hoverStat == i;
+            for (int i = 0; i < _statHl.Length; i++) if (_statHl[i] != null) _statHl[i].enabled = _hoverStat == i;
             var now = _now;
             var _left = _info;
             if (_hoverStat >= 0)
@@ -629,12 +633,14 @@ namespace Cardian
                 {
                     var e = Items.Equip(SlotItem(s));
                     if (e == null) continue;
-                    float v = _hoverStat == 0 ? e.MaxHp : _hoverStat == 1 ? e.Atk : _hoverStat == 2 ? e.Block : _hoverStat == 3 ? -e.DmgReduce : e.ClashTime;
+                    float v = _hoverStat == 0 ? e.MaxHp : _hoverStat == 1 ? e.Atk : _hoverStat == 2 ? e.Block : _hoverStat == 3 ? -e.DmgReduce : _hoverStat == 5 ? e.Magic : e.ClashTime;
                     if (Mathf.Abs(v) > 0.001f) parts.Add((_hoverStat == 4 ? MenuKit.SignedSec(v).Replace("초", "") : MenuKit.Signed((int)v)) + " (" + e.Name + ")");
                 }
                 string baseV = _hoverStat == 0 ? Stats.HeroMaxHp.ToString() : "0";
                 MenuKit.T(_left, line1, Ui.Tiny, '7', 24, 488, 276, 10);
-                MenuKit.T(_left, $"기본 {baseV} · 장비 " + (parts.Count > 0 ? string.Join(", ", parts) : "0") + " · 강화 0", Ui.Tiny, '6', 24, 500, 276, 10);
+                int lv = Forge.Level(_s, _s.Weapon);
+                bool forgeHere = lv > 0 && (_hoverStat == 1 && !Forge.MagicWeapon(Items.Equip(_s.Weapon)) || _hoverStat == 5 && Forge.MagicWeapon(Items.Equip(_s.Weapon)));
+                MenuKit.T(_left, $"기본 {baseV} · 장비 " + (parts.Count > 0 ? string.Join(", ", parts) : "0") + $" · 강화 {(forgeHere ? "+" + lv : "0")}", Ui.Tiny, '6', 24, 500, 276, 10);
             }
             else
             {
@@ -706,8 +712,9 @@ namespace Cardian
             bool worn = WornAt(_selItem);
             string kindN = e.Slot == EquipSlot.Weapon ? "무기" : e.Slot == EquipSlot.Coat ? "코트" : "장신구";
             MenuKit.Cell(_detail, "normal", 340, 330, 60, MenuKit.EquipArt(e.Layer, e.Slot));
-            MenuKit.T(_detail, e.Name, Ui.Big, '7', 412, 332, 300, 14);
-            MenuKit.T(_detail, kindN + " · " + (worn ? "끼고 있음" : "안 낌"), Ui.Small, '5', 412, 350, 300, 12);
+            MenuKit.T(_detail, Forge.NameOf(_s, e.Id), Ui.Big, '7', 412, 332, 300, 14);
+            int flv = Forge.Level(_s, e.Id);
+            MenuKit.T(_detail, kindN + " · " + (worn ? "끼고 있음" : "안 낌") + (flv > 0 ? $" · 대장간 강화 +{flv}({(Forge.MagicWeapon(e) ? "마력" : "공격력")} +{flv})" : ""), Ui.Small, '5', 412, 350, 400, 12);
             MenuKit.T(_detail, e.Basic ? "기본 장비 — 바뀌는 능력치 없음." : Detail(e), Ui.Small, '7', 412, 368, 516, 12);
             MenuKit.T(_detail, "“" + e.Flavor + "”", Ui.Small, '6', 340, 404, 588, 12);
 
@@ -740,11 +747,12 @@ namespace Cardian
         static string Detail(EquipDef e)
         {
             var l = new List<string>();
-            if (e.Atk != 0) l.Add($"공격 피해 {MenuKit.Signed(e.Atk)}.");
+            if (e.Atk != 0) l.Add($"공격력 {MenuKit.Signed(e.Atk)}(물리).");
+            if (e.Magic != 0) l.Add($"마력 {MenuKit.Signed(e.Magic)}(마법 공격 피해).");
             if (Mathf.Abs(e.ClashTime) > 0.001f) l.Add($"경합 시간 {MenuKit.SignedSec(e.ClashTime)} (모든 경합).");
             if (e.DmgReduce != 0) l.Add($"받는 피해 −{e.DmgReduce} (한 대마다, 최소 1).");
             if (e.MaxHp != 0) l.Add($"HP 최대 +{e.MaxHp} (지금 HP도 같이 오름).");
-            if (e.Block != 0) l.Add($"막기 +{e.Block}.");
+            if (e.Block != 0) l.Add($"막기 카드 방어도 +{e.Block}.");
             if (e.ChainFlat != 0) l.Add($"사슬 찌르기 한 대마다 피해 +{e.ChainFlat}.");
             if (e.SilverPct != 0) l.Add($"싸움에서 받는 은화 +{e.SilverPct}% (올림).");
             return string.Join(" ", l);

@@ -135,7 +135,8 @@ namespace Cardian
             return list;
         }
 
-        public Sprite CardArt(string cardId) => Sprite("card_" + cardId);
+        /// <summary>카드 그림. 아직 없는 새 카드는 같은 갈래 바탕 카드 그림(CardDef.ArtAlt)으로 대신.</summary>
+        public Sprite CardArt(string cardId) => Sprite("card_" + cardId) ?? (Cards.Get(cardId)?.ArtAlt is string alt ? Sprite("card_" + alt) : null);
         public Sprite UiIcon(string icon) => Sprite("ui_icons/" + icon, "icon_" + icon);
 
         /// <summary>정확한 이름 → 없으면 "_01.._NN" 변형 중 랜덤.</summary>

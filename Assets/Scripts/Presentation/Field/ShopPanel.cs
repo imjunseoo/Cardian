@@ -140,7 +140,11 @@ namespace Cardian
             _rt.gameObject.SetActive(false);
         }
 
-        static string Title(string shop) => shop == "mina" ? "졸린 물레 — 카드" : "보로의 노점 — 가구·바닥·벽";
+        static string Title(string shop) => shop == "mirel" ? "미렐의 각인대" : shop == "mina" ? "졸린 물레 — 카드" : "보로의 노점 — 가구·바닥·벽";
+        /// <summary>제목 옆 작은 글(각인대: 스토리 세션 문구).</summary>
+        static string Sub(string shop) => shop == "mirel" ? "출근할 때마다 새 패 5장" : "";
+        TextMeshProUGUI _sub;
+        string _shopId;
 
         void Describe(ShopItem it, out string name, out string desc, out int have, out Sprite art, out Vector2Int? crop)
         {
@@ -148,7 +152,10 @@ namespace Cardian
             if (it.Kind == "card")
             {
                 var c = Cards.Get(it.Id);
-                name = c.Name; desc = c.Desc + (c.BonusDesc != null ? " · " + c.BonusDesc : "");
+                var tx = CardText.Get(c);
+                name = c.Name;
+                // 카드 면의 줄을 이어서(사용자 11-30 "카드 설명이 잘림": 한 줄 330 안에 들어가는 짧은 글)
+                desc = $"{Rarity.Name(c.Rarity)} · {c.TreeName} — {tx.Line1}" + (string.IsNullOrEmpty(tx.Line2) ? "" : " " + tx.Line2) + (string.IsNullOrEmpty(tx.Bonus) ? "" : " · " + tx.Bonus);
                 have = _s.OwnedCount(it.Id);
                 art = A.CardArt(it.Id);
                 crop = new Vector2Int(14, 6); // 카드 일러스트의 (14, 6)부터 36×36
@@ -173,11 +180,15 @@ namespace Cardian
             }
         }
 
-        public void Open(string shop, GameState s, Action onChange)
+        public void Open(string shop, GameState s, Action onChange, string greet = null)
         {
             _s = s; _onChange = onChange;
-            _items = Shops.Of(shop);
+            _items = Shops.Of(shop, s);
+            _shopId = shop;
             _title.text = Title(shop);
+            if (_sub == null) _sub = T(_panel, "", Ui.Small, '5', 0, 16, 300, 12);
+            _sub.text = Sub(shop);
+            _sub.rectTransform.Place(16 + Mathf.CeilToInt(_title.GetPreferredValues(_title.text).x) + 10, 16, 300, 12);
             _note.text = "";
             _pageIndex = 0;
             _openFrame = Time.frameCount;
@@ -186,6 +197,7 @@ namespace Cardian
             _dim?.Invoke(true);
             AudioManager.SfxOr("sfx_menu_open", "sfx_card_pick", 0.7f);
             Rebuild();
+            if (!string.IsNullOrEmpty(greet)) Note(greet, '6', 5f);
         }
 
         int Pages => Mathf.Max(1, (_items.Count + PerPage - 1) / PerPage);
@@ -228,7 +240,8 @@ namespace Cardian
                 var cell = HomeArt.Cell("normal");
                 (cell != null ? Ui.Image(_rows, "Cell", cell) : Ui.Panel(_rows, "Cell", dark: true)).rectTransform.Place(16, y + 4, 40, 40);
                 HomeArt.Clipped(_rows, art, 18, y + 6, 36, 36, sold ? 0.2f : 1f, crop);
-                T(_rows, name, Ui.Big, sold ? '4' : '7', 64, y + 6, 300, 14);
+                char nameCol = sold ? '4' : it.Kind == "card" && Cards.Get(it.Id) is CardDef cd ? Rarity.Col(cd.Rarity) : '7'; // 카드 = 등급 색
+                T(_rows, name, Ui.Big, nameCol, 64, y + 6, 300, 14);
                 T(_rows, desc, Ui.Small, '5', 64, y + 24, 330, 12);
                 var coin = Ui.Image(_rows, "Coin", A.Icon("coin"));
                 coin.enabled = coin.sprite != null;
@@ -257,7 +270,7 @@ namespace Cardian
             if (_s.Buy(it))
             {
                 AudioManager.SfxOr("sfx_buy", "sfx_silver", 0.8f);
-                Note(StoryDb.Text("shop_buy_ok", "샀다: {name}").Replace("{name}", name), 'w');
+                Note(StoryDb.Text("shop_buy_ok", "샀다: {name}").Replace("{name}", name) + (it.Kind == "card" ? " — Tab 덱에서 넣을 수 있다" : ""), 'w');
                 _onChange?.Invoke();
             }
             else
@@ -269,17 +282,17 @@ namespace Cardian
         }
 
         /// <summary>알림 줄: 2초 뒤 지운다.</summary>
-        void Note(string text, char color)
+        void Note(string text, char color, float secs = 2f)
         {
             _note.text = text;
             _note.color = Palette.K(color);
             if (_noteCo != null) StopCoroutine(_noteCo);
-            _noteCo = StartCoroutine(NoteCo());
+            _noteCo = StartCoroutine(NoteCo(secs));
         }
 
-        IEnumerator NoteCo()
+        IEnumerator NoteCo(float secs)
         {
-            yield return new WaitForSecondsRealtime(2f);
+            yield return new WaitForSecondsRealtime(secs);
             _note.text = "";
             _noteCo = null;
         }

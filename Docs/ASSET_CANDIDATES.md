@@ -32,7 +32,7 @@
 
 ## 아이템 아이콘 32×32
 | Shikashi's Fantasy Icons v2 | https://shikashipx.itch.io/shikashis-fantasy-icons-pack | CC-BY 4.0, **출처 필수**(Matt Firth, game-icons.net) | 284개 |
-| Pixel Art Icon Pack RPG (Cainos) | https://cainos.itch.io/pixel-art-icon-pack-rpg | NYOP, 상업 가능, 출처 불필요 | 107개 |
+| Pixel Art Icon Pack RPG (Cainos) | https://cainos.itch.io/pixel-art-icon-pack-rpg | NYOP, 상업 가능, 출처 불필요 | 107개 — **받음 11-30**, 탑 유실물·아티팩트 아이콘(ART_LOG) |
 
 ## FX
 | PVFX Foundry Thirteen (nerijs) | https://nerijs.itch.io/pvfx-foundry-thirteen | CC0 | 253종, 28MB |

@@ -22,6 +22,7 @@ namespace Cardian
         public GameState State { get; private set; }
         public Rng FieldRng { get; private set; } = new Rng(System.Environment.TickCount);
         string _foeFlag, _returnToast, _returnTalk;
+        bool _towerDied;
         EncounterDef _enc = Encounters.Lone;
         BannerKind _returnKind;
 
@@ -75,12 +76,22 @@ namespace Cardian
                 float[,] at = { { 6, 2 }, { 9, 5 }, { 9, 5 }, { 25, 37 }, { 25, 30 }, { 25, 30 }, { 4, 7 }, { 5, 8 }, { 5, 2 }, { 25, 30 } };
                 if (k >= 0) { State.Map = maps[k]; State.PosX = at[k, 0]; State.PosY = at[k, 1]; }
             }
+            if (int.TryParse(DebugAutomation.Arg("-cdTower"), out int tf)) // 캡처용: 탑 그 층에서 새 판을 시작한 상태로
+            {
+                Tower.Begin(State, DebugAutomation.Seed ?? 7);
+                if (tf > 1) Tower.PlanFloor(State, Mathf.Clamp(tf, 1, Tower.TopFloor));
+                State.Map = State.Run.Layout; State.PosX = State.PosY = -1f;
+            }
             if (DebugAutomation.Flag("-cdGiveItems")) // 캡처용: 소모품·장비를 하나씩(16절 화면 확인)
             {
                 foreach (var c in Items.Consumables) State.GrantItem(c.Id, c.Id == "use_salve" ? 3 : 1);
                 foreach (var e in Items.Equips) if (State.OwnedEquip(e.Id) == 0) State.GrantEquip(e.Id);
                 State.Hp = 28;
             }
+            if (int.TryParse(DebugAutomation.Arg("-cdSilver"), out int silver)) State.Silver = silver; // 캡처용: 은화
+            if (DebugAutomation.Arg("-cdMapAt") is string ma && ma.Split(':') is var mp && mp.Length == 3 && float.TryParse(mp[1], out float mx) && float.TryParse(mp[2], out float my))
+            { State.Map = mp[0]; State.PosX = mx; State.PosY = my; } // 캡처용: 지도:x:y에서 시작
+            if (DebugAutomation.Arg("-cdForge") is string fg) foreach (var kv in fg.Split(',')) { var p = kv.Split(':'); if (p.Length == 2 && int.TryParse(p[1], out int lv)) State.Forged[p[0]] = lv; } // 캡처용: 무기:단계
             if (DebugAutomation.Arg("-cdEquip") is string eqs) foreach (var id in eqs.Split(',')) State.Equip(id); // 캡처용: 끼고 시작
             EnsureEventSystem();
             var cam = Camera.main;
@@ -100,7 +111,7 @@ namespace Cardian
             // 전투 튜토리얼(필드에서 들어온 싸움만): 무엇을 언제 띄울지는 Ch1.Tips, 글은 ch1.json(없으면 임시 글)
             BattleDirector.TipSource = (m, moment) =>
             {
-                if (!_fromField && !DebugAutomation.Flag("-cdTips")) return null;
+                if (TestBattle || (!_fromField && !DebugAutomation.Flag("-cdTips"))) return null;
                 var pages = new System.Collections.Generic.List<BattleUi.TipPage>();
                 foreach (var id in StoryDb.Expand(Ch1.BattleTips(_enc.Id, moment, m.Turn, State)))
                 {
@@ -142,6 +153,25 @@ namespace Cardian
         void OnBattlePhase(Phase p)
         {
             if (!_fromField || Model == null) return;
+            if (TestBattle) // 카드 시험장: 보상·벌칙·저장 없음
+            {
+                if (p != Phase.Victory && p != Phase.Defeat) return;
+                Ui.ResultNote = p == Phase.Victory ? $"시험 끝 — {Model.Turn}턴 · 남은 HP {Model.HeroHp}/{Model.HeroMaxHp} · 보상·벌칙 없음"
+                                                   : $"시험 끝 — {Model.Turn}턴 버팀 · 보상·벌칙 없음";
+                Ui.RetryLabel = "시험장으로";
+                if (DebugAutomation.Flag("-cdAutoReturn")) StartCoroutine(AutoReturn());
+                return;
+            }
+            if (State.Run != null && (p == Phase.Victory || p == Phase.Defeat)) // 탑(Docs/GDD_TOWER.md): 은화 없음(유실물은 2단계), 쓰러지면 귀환석
+            {
+                _towerDied = p == Phase.Defeat;
+                if (p == Phase.Victory) State.Hp = Mathf.Clamp(Model.HeroHp, 1, State.MaxHp);
+                Ui.ResultNote = p == Phase.Victory ? "승리 — 아티팩트를 고를 수 있다" : "귀환석이 빛난다… 마을로 돌아간다";
+                Ui.RetryLabel = p == Phase.Victory ? "계속" : "귀환";
+                _returnToast = null; _returnTalk = null; _returnKind = BannerKind.Plain;
+                if (DebugAutomation.Flag("-cdAutoReturn")) StartCoroutine(AutoReturn());
+                return;
+            }
             if (p == Phase.Victory)
             {
                 var r = State.Win(_enc.Foes, Model.HeroHp, FieldRng, _foeFlag, _enc.Sight > 0);
@@ -237,6 +267,7 @@ namespace Cardian
         {
             var kb = Keyboard.current;
             if (kb == null) return;
+            if (TestBattle && !InField && kb.escapeKey.wasPressedThisFrame) { EndTestBattle(); return; } // 시험 전투 그만두기
             if (kb.f2Key.wasPressedThisFrame) EnterField(false);
             else if (kb.f3Key.wasPressedThisFrame) EnterField(true);
             else if (kb.f9Key.wasPressedThisFrame && InField) NewGame();
@@ -247,11 +278,19 @@ namespace Cardian
         void OnRetry()
         {
             if (!_fromField) { StartBattle(); return; }
+            if (TestBattle) { EndTestBattle(); return; }
             bool won = Model != null && Model.Phase == Phase.Victory;
             _fromField = false;
             Director.Halt();
             Ui.SetVisible(false);
             Ui.ResultNote = null; Ui.RetryLabel = null;
+            if (!won && _towerDied)
+            {
+                _towerDied = false;
+                IsoField.TowerDefeat(State); // 귀환석: 마을 탑 입구로, 기록 창은 다음 필드가 띄운다
+                Travel(Tower.Entrance, Tower.EntranceX, Tower.EntranceY);
+                return;
+            }
             if (!won)
             {
                 // 패배: "오늘은 퇴근" — 모른힐 길드 앞으로 돌아오고 모아가 한마디(대본 7절). 은화 손실은 이미 반영됨.
@@ -391,11 +430,47 @@ namespace Cardian
             Ui.ResultNote = null;
             Ui.RetryLabel = "돌아가기";
             int seed = DebugAutomation.Seed ?? System.Environment.TickCount;
-            Model = new BattleModel(seed, null, State.Deck, State.Hp, _enc.Foes);
+            Model = new BattleModel(seed, null, State.Run != null ? Tower.Deck(State) : State.Deck, State.Hp, _enc.Foes); // 탑: 마을 덱 + 이 판 카드
             State.StartBattle(Model); // 장비 보정 · 대기 중인 "다음 싸움" 효과(도시락·숫돌)
             DebugAutomation.ApplyModel(Model);
             World.SetBackground(_enc.Bg);
             Director.Run(Model, World, Ui);
+        }
+
+        /// <summary>카드 시험장 전투 중인가: 보상·벌칙·저장·튜토리얼 없음, 전투 가방을 써도 안 줄어든다.</summary>
+        public bool TestBattle { get; private set; }
+
+        /// <summary>카드 시험장(사용자 11-30): 고른 덱 · 상대 · 장비로 싸운다. HP는 가득, 끝나거나 Esc면 시험장 창으로(제자리).</summary>
+        public void StartTestBattle(System.Collections.Generic.List<string> deck, EncounterDef enc, HeroGear gear)
+        {
+            TestBattle = true;
+            _fromField = true;
+            _foeFlag = null; _towerDied = false;
+            _enc = enc ?? Encounters.Lone;
+            Field.Show(false);
+            Ui.SetVisible(true);
+            Ui.ResultNote = null;
+            Ui.RetryLabel = "시험장으로";
+            Ui.SetTestBadge(true);
+            int seed = DebugAutomation.Seed ?? System.Environment.TickCount;
+            Model = new BattleModel(seed, null, deck, 0, _enc.Foes);
+            Model.ApplyGear(gear);
+            Model.HeroHp = Model.HeroMaxHp;
+            DebugAutomation.ApplyModel(Model);
+            World.SetBackground(_enc.Bg);
+            Director.Run(Model, World, Ui);
+        }
+
+        void EndTestBattle()
+        {
+            TestBattle = false;
+            _fromField = false;
+            Director.Halt();
+            Ui.SetTestBadge(false);
+            Ui.SetVisible(false);
+            Ui.ResultNote = null; Ui.RetryLabel = null;
+            Field.Show(true);
+            Field.OpenArena();
         }
 
         public void StartBattle()

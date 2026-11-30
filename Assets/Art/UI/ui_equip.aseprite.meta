@@ -135,8 +135,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 42
+      x: 79
+      y: 4
       width: 28
       height: 28
     spriteID: dfe2079bbe50aa44ab4422c8befbd7c5
@@ -147,7 +147,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 2, y: 40}
+    uvTransform: {x: 77, y: 2}
   - name: coat_start
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -156,8 +156,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 188
+      x: 221
+      y: 4
       width: 26
       height: 28
     spriteID: 33f28d6cde712414a8a299e360f0150a
@@ -168,7 +168,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 1, y: 186}
+    uvTransform: {x: 218, y: 2}
   - name: acc_gear
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -177,8 +177,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 76
+      x: 176
+      y: 41
       width: 22
       height: 30
     spriteID: 036477117edc2a748b1fb676eae0d7af
@@ -189,7 +189,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 35, y: 75}
+    uvTransform: {x: 171, y: 40}
   - name: pin_crescent
     originalName: 
     pivot: {x: 0.48, y: 0.48}
@@ -198,8 +198,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 114
+      x: 4
+      y: 79
       width: 25
       height: 25
     spriteID: 662a626f866f15e4893fae655d9afd91
@@ -210,7 +210,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 36, y: 110}
+    uvTransform: {x: 0, y: 75}
   - name: slot_weapon
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -219,8 +219,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 78
+      x: 115
+      y: 4
       width: 28
       height: 28
     spriteID: c848f5693d9f53d479736c904a525bb8
@@ -231,7 +231,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 2, y: 76}
+    uvTransform: {x: 113, y: 2}
   - name: slot_coat
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -240,8 +240,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 224
+      x: 74
+      y: 41
       width: 26
       height: 28
     spriteID: ee58023f753fd714d91d3d8fe0f8a3c9
@@ -252,7 +252,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 1, y: 222}
+    uvTransform: {x: 71, y: 39}
   - name: slot_acc
     originalName: 
     pivot: {x: 0.5263158, y: 0.5217391}
@@ -261,8 +261,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 208
+      x: 124
+      y: 79
       width: 19
       height: 23
     spriteID: 7de2f50f20484f0458b9ed70376482bb
@@ -273,7 +273,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 34, y: 204}
+    uvTransform: {x: 118, y: 75}
   - name: sword_rust
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -282,8 +282,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 114
+      x: 151
+      y: 4
       width: 28
       height: 28
     spriteID: 03937cd230d0b104cb5cee7cf4944c0e
@@ -294,7 +294,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 2, y: 112}
+    uvTransform: {x: 149, y: 2}
   - name: coat_wool
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -303,8 +303,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 150
+      x: 40
+      y: 41
       width: 26
       height: 30
     spriteID: 90383f3c4dffb934ea98e2e566ea85bd
@@ -315,7 +315,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 1, y: 149}
+    uvTransform: {x: 37, y: 40}
   - name: coat_ordin
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -324,8 +324,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 4
+      x: 108
+      y: 41
       width: 26
       height: 28
     spriteID: 59b4d0a94bcabb14b8c764eb1fae9b5e
@@ -336,7 +336,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 37, y: 2}
+    uvTransform: {x: 105, y: 39}
   - name: acc_wrist
     originalName: 
     pivot: {x: 0.5, y: 0.5555556}
@@ -345,8 +345,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 182
+      x: 90
+      y: 79
       width: 26
       height: 18
     spriteID: 6cbce7dab0afa254fad8e622f08bace9
@@ -357,7 +357,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 37, y: 176}
+    uvTransform: {x: 87, y: 73}
   - name: acc_chain_ring
     originalName: 
     pivot: {x: 0.46428573, y: 0.53333336}
@@ -367,7 +367,7 @@ ScriptedImporter:
     rect:
       serializedVersion: 2
       x: 4
-      y: 4
+      y: 41
       width: 28
       height: 30
     spriteID: 9f19d4bdcb479774ebd21448040c5a95
@@ -378,7 +378,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 1, y: 4}
+    uvTransform: {x: 1, y: 41}
   - name: acc_stamp
     originalName: 
     pivot: {x: 0.5, y: 0.4074074}
@@ -387,8 +387,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 147
+      x: 37
+      y: 79
       width: 18
       height: 27
     spriteID: 44efee7a905c8ce4487f8db247b2f17e
@@ -399,7 +399,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 33, y: 142}
+    uvTransform: {x: 30, y: 74}
   - name: dagger_chain
     originalName: 
     pivot: {x: 0.5, y: 0.5714286}
@@ -408,8 +408,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 40
-      y: 40
+      x: 142
+      y: 41
       width: 26
       height: 28
     spriteID: 1376ec31feac6ea499db087da2982e20
@@ -420,7 +420,112 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 37, y: 40}
+    uvTransform: {x: 139, y: 41}
+  - name: sword_rune
+    originalName: 
+    pivot: {x: 0.4827586, y: 0.5}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 42
+      y: 4
+      width: 29
+      height: 28
+    spriteID: ca56803818dd44049b0ebe6eb1d53d01
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 40, y: 2}
+  - name: sword_iron
+    originalName: 
+    pivot: {x: 0.53333336, y: 0.55172414}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 4
+      width: 30
+      height: 29
+    spriteID: cf3b12854b1cf514bbd4be702a256bee
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 4}
+  - name: coat_mana
+    originalName: 
+    pivot: {x: 0.5, y: 0.4827586}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 187
+      y: 4
+      width: 26
+      height: 29
+    spriteID: 646cb4932dcd03c4ba501f10e8f61851
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 184, y: 2}
+  - name: acc_eye_ring
+    originalName: 
+    pivot: {x: 0.5263158, y: 0.56}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 63
+      y: 79
+      width: 19
+      height: 25
+    spriteID: d46534d34e67b64499323b153c21a860
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 57, y: 77}
+  - name: acc_ruby
+    originalName: 
+    pivot: {x: 0.5, y: 0.44444445}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 206
+      y: 41
+      width: 24
+      height: 27
+    spriteID: c718f9e8fc19d404cbd894e52d4dd1f3
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 202, y: 37}
   spriteSheetImportData: []
   tileSetImportData: []
   asepriteLayers:
@@ -774,6 +879,131 @@ ScriptedImporter:
     tileCells: []
     tileSetIndex: 0
     parentIndex: -1
+  - layerIndex: 14
+    uuid:
+      value0: 1670224332
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: sword_rune
+    layerFlags: 3
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: sword_rune
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 0
+        y: 0
+        width: 32
+        height: 32
+      spriteId: ca56803818dd44049b0ebe6eb1d53d01
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
+  - layerIndex: 15
+    uuid:
+      value0: 1522413738
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: sword_iron
+    layerFlags: 3
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: sword_iron
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 0
+        y: 0
+        width: 32
+        height: 32
+      spriteId: cf3b12854b1cf514bbd4be702a256bee
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
+  - layerIndex: 16
+    uuid:
+      value0: 1779941801
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: coat_mana
+    layerFlags: 3
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: coat_mana
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 0
+        y: 0
+        width: 32
+        height: 32
+      spriteId: 646cb4932dcd03c4ba501f10e8f61851
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
+  - layerIndex: 17
+    uuid:
+      value0: 2923044144
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: acc_eye_ring
+    layerFlags: 3
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: acc_eye_ring
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 0
+        y: 0
+        width: 32
+        height: 32
+      spriteId: d46534d34e67b64499323b153c21a860
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
+  - layerIndex: 18
+    uuid:
+      value0: 2567888544
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: acc_ruby
+    layerFlags: 3
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: acc_ruby
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 0
+        y: 0
+        width: 32
+        height: 32
+      spriteId: c718f9e8fc19d404cbd894e52d4dd1f3
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
   tileSets: []
   platformSettings:
   - name: DefaultTexturePlatform
@@ -792,4 +1022,4 @@ ScriptedImporter:
   secondarySpriteTextures: []
   spritePackingTag: 
   canvasSize: {x: 32, y: 32}
-  previousTextureSize: {x: 128, y: 256}
+  previousTextureSize: {x: 256, y: 128}

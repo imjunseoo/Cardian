@@ -475,6 +475,8 @@ def mornhill():
     m.obj('look', 32, 9, id='home_look_door', block=False)             # 문패: 문 옆 칸(벽 그림을 눌러도 됨)
     # 광장 노점 주인(가구 가게)
     m.obj('npc', 28, 16, id='stall', art='npc_stall', alt='npc_villager_a')
+    # 미렐의 각인대(카드 가게, 마을 3단계 11-30) — 3장 길드 앞 장면(ch3gate)에선 그쪽 미렐이 따로 서 있음
+    m.obj('npc', 21, 20, id='engraver', art='npc_mirel', alt='npc_villager_a', when='!ch3gate')
     m.road([(4, 11), (23, 11)], 'd', 1)                          # 북서 골목
     m.road([(7, 11), (7, 20)], 'd', 1)
     m.road([(26, 11), (38, 11)], 'd', 1); m.road([(32, 11), (32, 14)], 'd', 1)
@@ -885,7 +887,7 @@ def red_tree():
     m.obj('trace', 12, 14, id='ch3_root2', art='iso_root_rune', alt='iso_rock')    # 서쪽
     m.obj('trace', 21, 8, id='ch3_root3', art='iso_root_rune', alt='iso_rock')     # 북쪽
     # 가운데 뿌리 아래 돌문(문양 셋 뒤 덩굴을 걷어 냄) · 열린 뒤 입구
-    m.obj('trace', 20, 18, id='ch3_door', art='iso_stone_door', alt='iso_bush', when='ch3')
+    m.obj('trace', 20, 18, id='ch3_door', art='iso_bush', alt='iso_bush', when='ch3')   # 문양 셋 전엔 덩굴 — 뒤엔 ShowDoor가 iso_stone_door로
     m.obj('exit', 20, 19, to='ruin_stair', toX=3, toY=10, when='ch3door')
     # 도윈의 모닥불(남동)
     m.obj('prop', 27, 25, art='iso_campfire', alt='iso_rock')
@@ -959,7 +961,52 @@ def ruin_altar():
     return m
 
 
+# ───────────────────────── 탑(Docs/GDD_TOWER.md) — 층 지도 틀 ─────────────────────────
+# 한 층 = 아이소 지도 한 장. 아래(시작) → 갈래 칸들 → 위(계단). 칸 = 물건 kind 'node'(id, to = 다음 칸들 쉼표). 칸 종류는 판마다 게임이 섞는다.
+# 칸과 칸 사이 길은 가로(gx) 먼저, 그다음 세로(gy)로 꺾은선 — 게임이 리에트를 같은 모서리로 걷게 한다(IsoField.Tower).
+
+TOWER_LAYOUTS = {
+    'tower_a': ({'start': (24, 24), 'a1': (13, 25), 'a2': (19, 19), 'a3': (25, 13), 'b1': (10, 18), 'b2': (18, 10), 'stairs': (6, 6)},
+                {'start': 'a1,a2,a3', 'a1': 'b1', 'a2': 'b1,b2', 'a3': 'b2', 'b1': 'stairs', 'b2': 'stairs'}),
+    'tower_b': ({'start': (24, 24), 'a1': (15, 23), 'a2': (23, 15), 'b1': (9, 18), 'b2': (14, 14), 'b3': (18, 9), 'stairs': (6, 6)},
+                {'start': 'a1,a2', 'a1': 'b1,b2', 'a2': 'b2,b3', 'b1': 'stairs', 'b2': 'stairs', 'b3': 'stairs'}),
+    'tower_c': ({'start': (24, 24), 'a1': (16, 24), 'a2': (24, 16), 'b1': (11, 19), 'b2': (19, 11), 'c1': (6, 14), 'c2': (14, 6), 'stairs': (5, 5)},
+                {'start': 'a1,a2', 'a1': 'b1,b2', 'a2': 'b2', 'b1': 'c1', 'b2': 'c1,c2', 'c1': 'stairs', 'c2': 'stairs'}),
+    'tower_boss': ({'start': (22, 22), 'boss': (14, 14), 'stairs': (6, 6)},
+                   {'start': 'boss', 'boss': 'stairs'}),
+}
+
+
+def tower(name, seed):
+    nodes, nexts = TOWER_LAYOUTS[name]
+    m = Map(name, 30, 30, 'tower_area', seed=seed)
+    m.edge = 'fog'
+    for a, tos in nexts.items():
+        for b in tos.split(','):
+            m.road([nodes[a], nodes[b]], '=', 1)
+    for nid, (x, y) in nodes.items():
+        m.blob(x, y, 1.6, 1.6, ',', rough=0.3, salt=x * 7 + y)          # 칸 둘레 빈터(꽃 핀 풀)
+        m.put(x, y, '=')
+        m.obj('node', x, y, id=nid, to=nexts.get(nid, ''), block=False)
+    sx, sy = nodes['start']
+    m.put(sx, sy, 'S')
+    tx, ty = nodes['stairs']
+    m.obj('prop', tx - 1, ty - 1, art='iso_tower_stairs', alt='iso_ruin_arch')   # 위층 계단(그림이 오기 전엔 돌 아치)
+    m.pad(FOREST_PAD)
+    m.scatter(tree=0.26, margin=1, scale=5.0,
+              props=[('iso_fir', 'iso_tree', 0.06, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.04, False),
+                     ('iso_young_tree', 'iso_tree', 0.03, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_mushrooms', 'iso_bush', 0.02, False),
+                     ('iso_tree_red', 'iso_tree', 0.01, True), ('iso_deadtree', 'iso_tree', 0.02, True)])
+    return m
+
+
+def tower_a(): return tower('tower_a', 101)
+def tower_b(): return tower('tower_b', 103)
+def tower_c(): return tower('tower_c', 107)
+def tower_boss(): return tower('tower_boss', 109)
+
+
 for build in (mornhill, start_forest, riet_home, guild_hall, guild_office, forest_north, old_colonnade, woodcutter_hut, vine_hollow, goblin_village, inn_cellar,
-              root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar):
+              root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar, tower_a, tower_b, tower_c, tower_boss):
     build().write()
 out.flush()

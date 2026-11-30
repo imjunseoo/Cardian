@@ -267,9 +267,15 @@ namespace Cardian
         /// <summary>카드는 한 종류에 이만큼까지만 가질 수 있다(가게로 덱이 한 장으로 도배되지 않게).</summary>
         public const int CardCap = 4;
 
-        public static List<ShopItem> Of(string shop)
+        public static List<ShopItem> Of(string shop, GameState s = null)
         {
             var list = new List<ShopItem>();
+            if (shop == "mirel" && s != null) // 미렐의 각인대(사용자 11-30): 출근마다 바뀌는 카드 5장
+            {
+                CardShop.Ensure(s);
+                foreach (var id in s.CardStock) list.Add(new ShopItem("card", id, CardShop.PriceOf(id)));
+                return list;
+            }
             if (shop == "mina")
             {
                 list.Add(new ShopItem("card", "potion", 15));
@@ -278,7 +284,7 @@ namespace Cardian
             else if (shop == "stall")
             {
                 foreach (var f in Furniture.All) list.Add(new ShopItem("furn", f.Id, f.Price));
-                foreach (var s in Furniture.Styles) if (s.Price > 0) list.Add(new ShopItem("style", s.Id, s.Price));
+                foreach (var st in Furniture.Styles) if (st.Price > 0) list.Add(new ShopItem("style", st.Id, st.Price));
             }
             return list;
         }

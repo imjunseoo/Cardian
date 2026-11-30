@@ -1,6 +1,6 @@
 # Cardian — 사운드 로그 (사운드 세션)
 
-최종 갱신: 2026-11-28 · 스펙: `Docs/ASSET_SPEC.md` 6절 · 타이밍 기준: `Docs/FX_LOG.md` 1절
+최종 갱신: 2026-11-30 · 스펙: `Docs/ASSET_SPEC.md` 6절 · 타이밍 기준: `Docs/FX_LOG.md` 1절
 
 ## 상태 요약
 - **6절의 파일 36개가 모두 있다.** SFX 34개(`Assets/Audio/SFX/*.wav`, 44.1 kHz/16-bit/모노)와 루프 2개(`Assets/Audio/BGM/bgm_forest_battle.ogg`, `amb_forest.ogg`, OGG Vorbis 스테레오)다. 파일 이름은 스펙 그대로라서 코드 쪽은 바꿀 게 없다.
@@ -14,6 +14,7 @@
 - **측정 검사 통과**(`AudioSource/report/analyze_log.txt`): 형식, 트루피크, 클리핑, DC, 목표 라우드니스(±1 LU), 루프 이음새 모두 통과했다.
 - **경고(고음)**: 칼·금속·사슬 녹음은 원래 고음이 많다. 7 kHz 로우패스 뒤에도 25개 파일이 귀 피로 기준(5–10 kHz ≤ −18 dB)보다 밝다(아래 표의 "고음" 열). 사실적인 대신 오래 들으면 피곤할 수 있다. 사용자가 들어 보고 귀가 아프다고 하면 더 깎는다.
 - **사용자 청취 요청**: 아래 "사용자 청취 요청" 절을 봐 주세요.
+- **새 카드 효과음 18개 (2026-11-30, 메인 요청 → 사용자 "다 넣어")**: 일섬·내려찍기·마력 폭발·별 가르기·사슬 난무·표창·연막탄·마름쇠 + 치명타·빗나감. 받아 둔 CC0 + 합성 재료. **메인이 `Assets/Audio/SFX/`에 그대로 넣음**(후보와 바이트까지 같음 확인). 이제 SFX 109개. 새 다운로드·비용 없음(아래 "새 카드" 절).
 - **3장 「붉은 나무 아래」 후보 18개 (2026-11-28, 메인 요청 — 사용자 청취 검수 전)**: 배경음 4곡·앰비언스 2개(원곡·합성)와 효과음 12개(받아 둔 CC0 + 합성 재료)를 **`AudioSource/build/ch3/`에만** 만들었다. 새 다운로드·비용은 없다. 사용자가 미리듣기 ⑪ 칸·"3장 후보" 칸에서 고른 것만 `Assets/Audio`에 넣는다(아래 "3장" 절).
 - **2장 보스 2막·쳐내기·UI 효과음 9개 (2026-11-27, 메인 요청)**: `sfx_boss_wind`·`sfx_boss_down`·`sfx_deflect`·`sfx_slow_in`·`sfx_key_miss`·`sfx_stamp`·`sfx_ui_equip`·`sfx_ui_error`·`sfx_ui_tab`을 받아 둔 CC0로 만들었다. 새 다운로드·비용은 없다. 이제 SFX 91개, BGM·앰비언스 9개다(아래 "2장 보스 2막" 절).
 - **타이틀·메뉴 · 1장 끝 · 무리 전투 · 2장 준비 (2026-11-26, 메인 요청)**: 배경음 `bgm_title`·`bgm_ruin_field`·`bgm_boss`(원곡 합성)와 효과음 13개를 추가했다. 새 다운로드·비용은 없다. 이제 SFX 82개, BGM·앰비언스 9개다(아래 "타이틀·메뉴" 절).
@@ -60,6 +61,61 @@
 - `sfx_shuffle`: 덱이 비어 버린 더미를 섞을 때 한 번(1.26초). `sfx_discard`: 쓴 카드가 버린 더미로 갈 때 한 장마다(90ms 간격, pitch ±4%).
 - `sfx_draw`: 한 장마다 60–80ms 간격으로 그대로 쓰면 된다(0.17초로 짧아짐).
 - 볼륨 목표가 올라간 소리가 있다(큰 기술 +1.5~3 dB). 믹서 값(SFX 0 dB)은 그대로 두면 된다.
+
+## 새 카드 효과음 (2026-11-30, 메인 요청 — 사용자 "다 넣어" → 게임에 들어감)
+기획 `Docs/CARD_TREES.md`, 연출 시간은 `BattleDirector.cs`(FlashCut·Crush·ManaBurst·StarCleave·ChainFrenzy·SmokeBomb·Shuriken·HitEnemy·HeroHurt)에 맞췄다.
+**새로 받은 파일·비용은 없다.** 받아 둔 CC0 녹음에, 없는 결(마력 '웅', 연기 '쉬익', 불발 '피슉', 모이는 별빛, 사슬 회전 바람, 유리 반짝임, 일섬의 공기 가르기, 도는 표창 휘파람)을
+합성 재료로 만들어 겹쳤다(`AudioSource/cards_synth.py` → `build/synth/cards/`).
+- 게임 파일: `Assets/Audio/SFX/`(메인이 넣음, .meta는 Unity). `cc0_assets.py`의 `stage` 표시는 지웠다 → 다시 만들면 바로 Assets로 간다. 원래 후보는 `build/cards/SFX/`에 남아 있다. 측정 **ALL CHECKS PASSED**.
+- 듣는 곳: `AudioSource/preview.html` → "효과음" 목록, 장면은 **⑫ 칸**(카드별 버튼 + "전투곡 위에 차례로").
+- 음량: 기존 효과음과 같은 기준(LUFS-M). 큰 기술은 기존 큰 기술과 같은 급(일섬 베임 −14 · 내려찍기 −14 · 마력 폭발 −13.5 · 별 가르기 −13 ≈ 반격·경합 성공 −13.5), 준비·보조 소리는 −19~−24.
+- **메인에 부탁(코드)**: 지금 `AudioManager.SfxOr(name, fallback, volume, pitch)`는 **새 파일이 있어도 같은 volume·pitch로 재생**한다. 그 값은 대체 소리에 맞춘 것이라(예: `sfx_star_cleave` pitch 0.6, `sfx_flash_cut` 1.4, `sfx_mana_blast` 0.7) 새 파일이 늘어지거나 빨라진다. **새 파일은 volume 1 · pitch 1로 만들었으니**, 파일이 있을 때는 1·1로 내고 volume·pitch는 대체 소리에만 쓰게 해 주세요(사슬 난무의 `sfx_slash` 연타 pitch 상승은 그대로 좋음).
+
+| 파일 | 재료 | 길이(s) | 최고점(s) | 목표/측정 LUFS-M | TP | 고음 |
+|---|---|---:|---:|---|---:|---:|
+| `sfx_flash_charge` | 칼집 속 칼날 '스릉'(Vehicle `seax/knife-sheathe`, 낮춤) + 거꾸로 차오르는 바람 → **0.24초 엄지로 미는 '칙'**(Kenney `metalClick`) | 0.39 | 0.25 | −22 / −22.0 | −7.9 | −18.4 |
+| `sfx_flash_cut` | 합성 공기 가르기 + 높인 StarNinjas 휘두르기 2개, **0.15초로 짧게·잔향 없음**(뒤 0.28초 정적이 살도록) | 0.15 | 0.02 | −19 / −19.0 | −2.0 | −1.4 |
+| `sfx_flash_cut_hit` | X자로 칼 부딪힘 두 번(StarNinjas `sword_clash.3`·`.6`, 35 ms 간격) + 높은 종(×2) + 타격 + 저음 + 긴 강철 반짝임, 잔향 1.6초 | 1.47 | 0.04 | −14 / −14.0 | −4.3 | −3.7 |
+| `sfx_jump` | 부츠가 땅을 박참(Vehicle `boots-leather-jump`) + 짧은 바람 + 코트 '펄럭' 두 번(Kenney `cloth3/2`) | 0.46 | 0.05 | −22 / −22.0 | −3.0 | −28.4 |
+| `sfx_crush` | 저음 폭발 + `impactMining` + 무거운 주먹 + 먹먹한 칼 + 합성 금 '쩌적' + 돌 깨짐(`stones_04/02`) + 먼지 + 부스러기 3번 | 1.27 | 0.05 | −14 / −14.0 | −2.6 | −20.6 |
+| `sfx_mana_charge` | 합성 마력 '웅'(95 → 520 Hz로 올라가며 맥동이 빨라짐) + 거꾸로 JaggedStone + 거꾸로 금속 울림. **0.53초가 가장 큼, 0.6초에 끝** | 0.66 | 0.53 | −20 / −20.0 | −9.5 | −18.3 |
+| `sfx_mana_release` | 불꽃 마법 '슈욱'(rubberduck `spell_fire_06`) + 낮춘 휘두르기 + 마법음, 0.2초 비행 끝(= 폭발)으로 커짐 | 0.32 | 0.21 | −20 / −20.0 | −9.7 | −2.2 |
+| `sfx_mana_blast` | 저음 폭발 2겹 + 타격 + 불꽃 + 유리 깨짐(Kenney `impactGlass_heavy/medium`) + **합성 유리 반짝임 소나기** + JaggedStone + 강철 반짝임, 잔향 1.8초 | 1.83 | 0.02 | −13.5 / −13.5 | −5.0 | −10.2 |
+| `sfx_fizzle` | 합성 '피슉' 내려가며 꺼짐 + 지직 + 작은 불꽃 | 0.38 | 0.01 | −24 / −24.0 | −9.6 | −18.6 |
+| `sfx_star_charge` | 합성 별빛 방울이 점점 촘촘·높아짐 + 거꾸로 JaggedStone·종 + 올라가는 보석 반짝임 5번. **0.56초가 가장 큼** | 0.77 | 0.56 | −20 / −20.0 | −10.8 | −2.4 |
+| `sfx_star_cleave` | 깊게 낮춘 휘두르기 '슈와악' 2겹(최고점 0.08초) → **0.11초 검기가 떨어짐**: 저음 폭발 2겹 + JaggedStone + 강철 반짝임 + 종 → 보석 3번, 잔향 2초 | 2.19 | 0.13 | −13 / −13.0 | −5.9 | −7.0 |
+| `sfx_chain_whirl` | 사슬 '촤르릉'(rubberduck `chain_03/01`) + 합성 회전 바람(두 바퀴) + 짧은 휘두르기 2번 | 0.32 | 0.04 | −20 / −20.0 | −9.7 | −4.7 |
+| `sfx_shuriken` | 꺼내는 '칭'(아주 작게) + 합성 도는 휘파람 4개(0·0.05·0.1·0.15초, 멀어지며 낮아짐) | 0.35 | 0.18 | −21 / −21.0 | −11.9 | −26.7 |
+| `sfx_smoke_throw` | 높인 휘두르기 '휙' + 소매 스침 | 0.30 | 0.02 | −23 / −23.0 | −2.4 | −26.4 |
+| `sfx_smoke` | '퍽'(Kenney `impactSoft_heavy` + 저음) + 작은 껍질 깨짐 + 합성 '쉬이익'·먼지 | 1.09 | 0.01 | −20 / −20.0 | −6.7 | −13.0 |
+| `sfx_caltrops` | 주머니 + 쇠붙이 '짤랑'(rubberduck `item_coins`·`metal_03`) + 하나씩 '틱'(Kenney `impactMetal_light` 4번) | 0.71 | 0.22 | −21 / −21.0 | −6.1 | −7.2 |
+| `sfx_crit` | 높은 종 ×2.5 + 밝은 칼 울림(Vehicle, 3 kHz 위) + '틱' + 보석 + 마법 반짝. 짧게(8연타에도 안 뭉개지게) | 0.39 | 0.01 | −19 / −19.0 | −2.9 | −5.7 |
+| `sfx_whiff` | 먹먹하게 깎은 휘두르기 2겹(3 kHz 아래) + 아주 작은 연기 쉬익 | 0.29 | 0.05 | −22 / −22.0 | −4.5 | −28.0 |
+
+- 출처·라이선스: 모두 아래 "CC0 출처·라이선스" 표의 CC0(Kenney Impact/RPG, rubberduck, StarNinjas, artisticdude, JaggedStone, Vehicle) + Cardian 사운드 세션 합성(`cards_synth.py`, `ch3_synth.py`의 금·먼지). 소리별 출처는 `build/cc0_assets.json`·미리듣기 카드에 있다.
+- 고음 경고(밝음): 칼·마법 쪽(`flash_cut`·`flash_cut_hit`·`crit`·`chain_whirl`·`mana_release`·`star_charge`·`star_cleave`·`mana_blast`·`caltrops`)은 기존 전투음처럼 반짝임을 살렸다. 특히 `sfx_crit`은 자주 날 수 있으니 귀가 아프면 반짝임 층을 줄인다.
+
+### SfxOr 점검 (2026-11-30)
+- 메인이 `AudioManager.SfxFb(name, fallback, fbVolume, fbPitch)`를 만들어 새 카드 18곳을 바꿈 → **파일이 있으면 음량 1·높낮이 1**, 없을 때만 대체 소리에 값을 건다. 확인함.
+- 나머지 `SfxOr` 중 **이미 있는 파일에 pitch ≠ 1**이 걸리는 곳 6곳은 모두 **같은 소리를 다른 자리에 일부러 다시 쓴 것**으로 보인다(그대로 둬도 됨):
+  `sfx_slow_in` ×1.3(Windup, 음량 0.4) · ×1.4(사슬 팽팽, 0.35) / `sfx_arcane` ×1.15(쌍검기 둘째 검기) / `sfx_chain_dash` ×1.2(도착 휘두름) /
+  `sfx_arcane_charge` ×1.2(파일 안 최고점 0.30 → 0.25초로 당겨짐) / `sfx_arcane_wave` ×0.85(최고점 0.10 → 0.12초로 늦어짐). 앞의 둘은 FX_LOG 시각과 조금 어긋나니, 의도가 아니면 1로.
+- **음량만 크게 줄인 곳(0.35~0.5 = −6~−9 dB)**: `sfx_talk_blip` 0.35 · `sfx_ui_hover` 0.35/0.4 · `sfx_menu_move` 0.4 · `sfx_ui_error` 0.4(8곳) · `sfx_furn_bad` 0.4 ·
+  `sfx_buy_fail` 0.5 · `sfx_ui_click` 0.5 · `sfx_helda_step` 0.5 · `sfx_tip` 0.5. 파일은 이미 다른 소리와 크기를 맞춰 두었으므로, 대체 소리 때 맞춘 값이면 `SfxFb`로(특히 `sfx_ui_error`는 −32 LUFS-M까지 작아져 거절이 잘 안 들릴 수 있음). 게임에서 듣고 일부러 줄인 거면 그대로.
+- 제안: 덱 장수 부족 경고(`DeckInventory`, "N장 더 넣어야 출발")가 **전투 경합 실패 긁힘**(`sfx_clash_fail`, 0.8초)을 쓴다 → 이 자리를 위해 만든 `sfx_ui_error`가 맞다.
+- 코드가 부르지만 파일이 없는 이름(대체 소리로 남): `sfx_battle_start` · `sfx_ui_open` · `sfx_ui_close` · `sfx_ui_confirm` · `sfx_ui_select` · `sfx_ui_cancel` — 필요하면 만든다. 3장 이름(석상·돌문·각인·벽화)은 사용자 검수 대기 중(`build/ch3/`).
+
+### 재생 시점 (지금 코드 그대로 쓰면 되는 것)
+| 소리 | 코드 위치 | 파일 안 시각 |
+|---|---|---|
+| `sfx_flash_charge` → `sfx_flash_cut` → `sfx_flash_cut_hit` | FlashCut: 0 → +300 ms → 대시 60 ms + 정적 280 ms 뒤 | charge 0.24초 '칙' · cut 0.15초에 끝 · hit 파일 시작 = 터짐 |
+| `sfx_jump` → `sfx_crush` | Crush: +140 ms → 착지(+420 ms) | crush 파일 시작 = 착지 |
+| `sfx_mana_charge` → `sfx_mana_release` → `sfx_mana_blast` (또는 `sfx_fizzle`) | ManaBurst: 0 → +600 ms → +800 ms (불발은 +600 ms) | charge 0.53초 최고 · release 0.2초에 가장 큼 = 폭발 직전 |
+| `sfx_star_charge` → `sfx_star_cleave` | StarCleave: 0 → +630 ms(검기 맞음 +110 ms) | cleave 0.11초 = 떨어짐 |
+| `sfx_chain_whirl` | ChainFrenzy 시작(회전 210 ms) | 뒤이어 `sfx_slash` 8번은 지금 코드 그대로 |
+| `sfx_smoke_throw` → `sfx_smoke` / `sfx_shuriken` | ThrowPose 뒤 / 구슬 0.16초 뒤 / 표창 비행 0.22초 동안 | |
+| `sfx_caltrops` | 마름쇠 카드(지금 `caltrops` 분기) | |
+| `sfx_crit` · `sfx_whiff` | HitEnemy 치명타 / HeroHurt 빗나감 | crit 파일 시작 = 타격(`sfx_hit_enemy`와 같이) |
 
 ## 3장 「붉은 나무 아래」 후보 (2026-11-28, 메인 요청 — 검수 전, Assets에 아직 없음)
 대본 `Docs/STORY/07_ch3_script.md`, 석상 연출 `Docs/FX_LOG.md` 19절·`BattleDirector.StatueBurst`(금 번짐 → +500 ms 터짐) 기준으로 만들었다.
@@ -542,5 +598,10 @@
 - [x] 3장 후보 18개(BGM 4·앰비언스 2·SFX 12) 만들기(2026-11-28, `build/ch3/`)
 - [ ] **사용자: 3장 후보 청취 → 고르기**(미리듣기 "3장 후보" 칸·⑪ 칸)
 - [ ] 고른 것만 `Assets/Audio`에 넣기 → 메인에 이름 알리기
+- [x] 새 카드 효과음 후보 18개(2026-11-30, `build/cards/`)
+- [x] 새 카드 18개 → 사용자 "다 넣어" → 메인이 Assets에 넣음(2026-11-30)
+- [ ] 사용자: 게임에서 새 카드 소리 듣고 의견(메인이 전달)
+- [x] 메인: 새 카드 18곳 `SfxFb`로(파일 있으면 1·1) — 2026-11-30
+- [ ] 메인: 나머지 `SfxOr` 음량 0.35~0.5 곳·덱 경고 소리 확인("SfxOr 점검")
 - [ ] 게임 크레딧에 CC0 출처 적기(선택, 메인 세션)
 - 메모: `Assets/Audio/**/*.meta`는 Unity(메인 세션 쪽)가 만든 것이다. 사운드 세션은 `.meta`를 만들거나 고치지 않았다.

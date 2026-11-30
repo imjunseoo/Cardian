@@ -15,6 +15,11 @@ do local l = spr:newLayer(); l.name = "acc_wrist"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "acc_chain_ring"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "acc_stamp"; layers[#layers+1] = l end
 do local l = spr:newLayer(); l.name = "dagger_chain"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "sword_rune"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "sword_iron"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "coat_mana"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "acc_eye_ring"; layers[#layers+1] = l end
+do local l = spr:newLayer(); l.name = "acc_ruby"; layers[#layers+1] = l end
 spr.frames[1].duration = 0.100
 spr:newCel(layers[1], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L0_F0.png" }, Point(0,0))
 spr:newCel(layers[2], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L1_F0.png" }, Point(0,0))
@@ -30,5 +35,10 @@ spr:newCel(layers[11], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui
 spr:newCel(layers[12], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L11_F0.png" }, Point(0,0))
 spr:newCel(layers[13], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L12_F0.png" }, Point(0,0))
 spr:newCel(layers[14], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L13_F0.png" }, Point(0,0))
+spr:newCel(layers[15], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L14_F0.png" }, Point(0,0))
+spr:newCel(layers[16], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L15_F0.png" }, Point(0,0))
+spr:newCel(layers[17], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L16_F0.png" }, Point(0,0))
+spr:newCel(layers[18], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L17_F0.png" }, Point(0,0))
+spr:newCel(layers[19], 1, Image{ fromFile = "C:/Users/imjun/Cardian/ArtSource/ui/tmp/ui_equip/L18_F0.png" }, Point(0,0))
 spr:saveAs("C:/Users/imjun/Cardian/Assets/Art/UI/ui_equip.aseprite")
 spr:close()

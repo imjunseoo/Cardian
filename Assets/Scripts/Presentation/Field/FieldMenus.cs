@@ -111,6 +111,8 @@ namespace Cardian
         public Action<Action> ItemsRequested;
         /// <summary>일시정지의 "모른힐로 돌아가기"(숲에서만 보인다).</summary>
         public Action ReturnTown;
+        /// <summary>일시정지의 "카드 시험장"(사용자 11-30): 시험장 창을 연다.</summary>
+        public Action ArenaRequested;
         /// <summary>설정의 튜토리얼 [다시 보기]: 본 기록을 지운다. 지울 기록이 있는지는 CanResetTutorial.</summary>
         public Action TutorialReset;
         public Func<bool> CanResetTutorial;
@@ -123,7 +125,7 @@ namespace Cardian
         }
         Menu _titleMenu, _pauseMenu, _confirmMenu;
         TextMeshProUGUI _saveInfo, _pauseNote, _cfTitle, _cfBody;
-        Action _cfOk;
+        Action _cfOk, _cfNo;
         int _openFrame;
 
         public static FieldMenus Create(RectTransform root, FieldHud hud)
@@ -261,15 +263,16 @@ namespace Cardian
             _cfBody = T(_confirm, "", Ui.Small, 'm', 330, 248, 300, 12, TextAlignmentOptions.Midline);
             _confirmMenu = new Menu();
             _confirmMenu.Items.Add(Btn(_confirm, "확인", 344, 278, 132, 26, () => { var ok = _cfOk; CloseConfirm(); ok?.Invoke(); }));
-            _confirmMenu.Items.Add(Btn(_confirm, StoryDb.Text("menu_cancel", "취소"), 484, 278, 132, 26, CloseConfirm));
+            _confirmMenu.Items.Add(Btn(_confirm, StoryDb.Text("menu_cancel", "취소"), 484, 278, 132, 26, () => { var no = _cfNo; CloseConfirm(); no?.Invoke(); }));
             _confirm.gameObject.SetActive(false);
         }
 
         /// <summary>예/아니오 확인창(3장 마지막 방 앞 등). 기본 선택 = 아니오.</summary>
-        public void Ask(string title, string body, string okLabel, string noLabel, Action onOk)
+        public void Ask(string title, string body, string okLabel, string noLabel, Action onOk, Action onNo = null)
         {
             Confirm(title, body, '7', okLabel, onOk);
             if (noLabel != null) SetLabel(_confirmMenu.Items[1], noLabel, true);
+            _cfNo = onNo;
         }
 
         void Confirm(string title, string body, char bodyColor, string okLabel, Action onOk)
@@ -278,6 +281,7 @@ namespace Cardian
             _cfTitle.text = title; _cfBody.text = body; _cfBody.color = Palette.K(bodyColor);
             SetLabel(_confirmMenu.Items[0], okLabel, true);
             _cfOk = onOk;
+            _cfNo = null;
             _confirmMenu.Sel = 1; // 기본 선택 = 취소
             _confirm.gameObject.SetActive(true);
             _confirm.SetAsLastSibling();
@@ -409,7 +413,7 @@ namespace Cardian
         string _pauseNoteText;
         bool _pauseCanReturn;
 
-        /// <summary>줄: 계속 / 덱 보기 / 소지품 / 설정 / (숲에서만) 모른힐로 돌아가기 / 타이틀로. 창 높이는 줄 수에 맞춘다(5줄 = 258).</summary>
+        /// <summary>줄: 계속 / 가방·덱 / 설정 / 카드 시험장 / (숲에서만) 모른힐로 돌아가기 / 타이틀로. 창 높이는 줄 수에 맞춘다(5줄 = 258).</summary>
         void BuildPause(bool canReturn)
         {
             if (_pause != null) Destroy(_pause.gameObject);
@@ -419,6 +423,7 @@ namespace Cardian
                 (StoryDb.Text("menu_resume", "계속"), ClosePause),
                 (StoryDb.Text("menu_bag_deck", "가방·덱"), () => { HidePause(); DeckRequested?.Invoke(() => OpenPause(_pauseNoteText, _pauseCanReturn)); }), // 16-5: 덱 보기 + 소지품 → 한 줄(마지막 탭)
                 (StoryDb.Text("menu_settings", "설정"), OpenSettings),
+                (StoryDb.Text("menu_test_arena", "카드 시험장"), () => { HidePause(); _openFrame = Time.frameCount; ArenaRequested?.Invoke(); }), // 사용자 11-30: 게임 안 카드 시험
             };
             if (canReturn)
                 items.Add((StoryDb.Text("menu_return_town", "모른힐로 돌아가기"), () => Confirm(StoryDb.Text("menu_return_town_confirm_title", "모른힐로 돌아갈까요?"),

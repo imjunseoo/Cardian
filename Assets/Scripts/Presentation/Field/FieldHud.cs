@@ -379,9 +379,11 @@ namespace Cardian
             _trackMark.enabled = trackedRt != null && _trackMark.sprite != null && !_covered;
             if (_trackMark.enabled) Ui.PlaceSprite(_trackMark, Mathf.RoundToInt(trackedRt.anchoredPosition.x) - 16, Mathf.RoundToInt(-trackedRt.anchoredPosition.y) + (trackedRt == _questPanel ? 4 : 2), 16, 16);
             bool home = (ViewMap ?? s.Map) == "riet_home"; // 집 문구는 리에트의 집 안에서만(검수 #14 R2)
+            bool tower = Tower.IsTowerMap(ViewMap ?? s.Map); // 탑 층: 우클릭 이동 대신 갈래 칸 고르기
             _hint.text = home ? "우클릭: 이동 · Shift: 달리기 · R: 목표로 걷기 · 좌클릭: 조사(침대 = 쉬기) · F: 집 꾸미기 · Tab: 덱 · I: 가방 · C: 장비 · G: 길 안내 · Esc: 메뉴"
                               : "우클릭: 이동 · Shift: 달리기 · R: 목표로 걷기 · 좌클릭: 말 걸기·조사 · Tab: 덱 · I: 가방 · C: 장비 · G: 길 안내 · Esc: 메뉴";
-            _hintWanted = home || (q != null && q.Stage == QuestStage.Offered); // 집 안에서는 늘, 밖에서는 첫 의뢰 수락 전까지만
+            if (tower) _hint.text = "갈래: 클릭 고르기 · Space 확정 · B: 유실물 가방 · A: 아티팩트 · Tab: 덱 · Esc: 메뉴";
+            _hintWanted = home || tower || (q != null && q.Stage == QuestStage.Offered); // 집 안·탑 안에서는 늘, 밖에서는 첫 의뢰 수락 전까지만
             _hint.gameObject.SetActive(_hintWanted && !_modal);
         }
 

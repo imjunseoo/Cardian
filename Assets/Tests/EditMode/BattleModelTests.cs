@@ -85,7 +85,8 @@ namespace Cardian.Tests
             Assert.AreEqual(11, At("rune", "slash", null, 1).DamagePerHit);      // 6 + 룬 3 + 룬 전체 2
             Assert.AreEqual(8, At(null, null, "guard", 2).Block);
             Assert.AreEqual(5, At("guard", null, null, 0).Block);
-            Assert.AreEqual(9, At(null, "potion", null, 1).Heal);
+            Assert.AreEqual(10, At(null, "potion", null, 1).Heal);  // 최대 HP 40의 25%(사용자 11-30 % 회복)
+            Assert.AreEqual(6, At("potion", null, null, 0).Heal);   // 15% = 6
         }
 
         [Test]

@@ -286,11 +286,14 @@ def arcane_tags():
 
 
 ORDER = ["idle", "walk_in", "ready", "stance", "slash", "chain_thrust", "chain_pull", "arcane_charge", "arcane_slash", "buff", "guard",
-         "potion", "parry", "deflect", "deflect_2", "clash", "clash_push", "counter", "hurt", "death", "victory"]
+         "potion", "parry", "deflect", "deflect_2", "clash", "clash_push", "counter", "hurt", "death", "victory",
+         # card core motions (초기 제작 세션 → incoming, user-approved 2026-11-30; main's battle code uses these names/frames)
+         "flash_cut", "crush", "mana_burst", "star_cleave", "chain_frenzy", "throw"]
 
 # New tags drawn by the "도트 초기 제작" session (2026-11-26 split of work) come in as frames, never as edits of
 # the .aseprite (this script rebuilds the whole file): ArtSource/incoming/heroine/<tag>/f1.png, f2.png, ...
-# (64x48, Cardian palette, feet = bottom centre (32, 47), facing right) + ms.txt (one number: ms per frame).
+# (64x48, Cardian palette, feet = bottom centre (32, 47), facing right) + ms.txt (one number: ms per frame)
+# or ms_frames.txt (one ms per frame, wins).
 # First: `deflect` (FX session 2026-11-26: parrying a thrown stone, 5 x 60), `deflect_2` (two stones in a row,
 # 7 x 60, hit frames 3 and 5). A tag that is not in ORDER is ignored — add new names to ORDER.
 INCOMING = os.path.join(ROOT, "ArtSource", "incoming", "heroine")
@@ -311,6 +314,10 @@ def incoming_tags():
         assert all(f.shape == (48, 64) for f in frames), (d, [f.shape for f in frames])
         msf = os.path.join(INCOMING, d, "ms.txt")
         ms = int(open(msf).read().strip()) if os.path.exists(msf) else 60
+        mff = os.path.join(INCOMING, d, "ms_frames.txt")          # optional: one ms per frame (wins over ms.txt)
+        if os.path.exists(mff):
+            ms = [int(v) for v in open(mff).read().split()]
+            assert len(ms) == len(frames), (d, len(ms), len(frames))
         out.append((d, frames, ms))
     return out
 

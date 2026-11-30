@@ -65,6 +65,14 @@ namespace Cardian
         public string[] bagIds, pending, equipIds;
         public int[] bagCounts;
         public string weapon, coat, acc0, acc1;
+        public int towerBest, towerLast, towerRuns;
+        // 유실물(탑 2단계): 마을 보관함 · 판 수익 기록(지난 판 · 최고) · 상인에게 판 누계
+        public string[] stash;
+        public int towerLastValue, towerBestValue, lootSold;
+        // 마을 3단계(11-30): 대장간 무기 강화(무기 id · 단계) · 미렐의 각인대 진열(카드 id · 그 진열을 만든 출근 횟수)
+        public string[] forgeIds, cardStock;
+        public int[] forgeLevels;
+        public int cardStockAt = -1;
     }
 
     /// <summary>
@@ -79,7 +87,26 @@ namespace Cardian
         public const int DeckMin = 10, DeckMax = 20;
 
         /// <summary>최대 HP = 기본 + 장비(코트). 장비를 바꾸면 지금 HP도 같은 만큼 바뀐다(최소 1, 사용자 확정 11-26).</summary>
-        public int MaxHp => Stats.HeroMaxHp + Gear.MaxHp;
+        public int MaxHp => Stats.HeroMaxHp + Gear.MaxHp + RunMaxHp;
+        /// <summary>탑 밖(아티팩트·이벤트 빼고) 최대 HP.</summary>
+        public int EquipMaxHp { get { var g = new HeroGear(); g.Add(Items.Equip(Weapon)); g.Add(Items.Equip(Coat)); g.Add(Items.Equip(Acc[0])); g.Add(Items.Equip(Acc[1])); return Stats.HeroMaxHp + g.MaxHp; } }
+
+        // ───────────── 탑(Docs/GDD_TOWER.md) ─────────────
+        /// <summary>지금 오르는 한 판(없으면 마을). 저장하지 않는다.</summary>
+        public TowerRun Run;
+        /// <summary>그 판에서 이벤트로 늘린 최대 HP(판이 끝나면 0).</summary>
+        public int RunMaxHp;
+        /// <summary>기록: 가장 높이 오른 층 · 지난 판 도달 층 · 출근(판) 횟수.</summary>
+        public int TowerBest, TowerLast, TowerRuns;
+        /// <summary>마을 보관함: 탑에서 들고 나온 유실물(상인에게 판다). 다음 출근은 빈 가방.</summary>
+        public readonly List<string> Stash = new List<string>();
+        /// <summary>판 수익 기록: 지난 판 들고 나온 값 · 한 판 최고 · 상인에게 판 누계(은화).</summary>
+        public int TowerLastValue, TowerBestValue, LootSold;
+        /// <summary>대장간 무기 강화 단계(무기 id → 1~5).</summary>
+        public readonly Dictionary<string, int> Forged = new Dictionary<string, int>();
+        /// <summary>미렐의 각인대 진열(카드 id) · 그 진열을 채운 때의 출근 횟수(다르면 새로 채움).</summary>
+        public readonly List<string> CardStock = new List<string>();
+        public int CardStockAt = -1;
         public int Hp = Stats.HeroMaxHp;
         public int Silver;
         public int BlankCards;
@@ -316,9 +343,21 @@ namespace Cardian
         {
             get
             {
-                var g = new HeroGear();
+                var g = WornGear;
+                if (Run != null) g.Add(Tower.Gear(Run)); // 탑 안: 아티팩트도 더한다
+                return g;
+            }
+        }
+
+        /// <summary>리에트 기본 치명타 + 낀 장비만(아티팩트 빼고). 카드 시험장이 여기에 고른 아티팩트를 더한다.</summary>
+        public HeroGear WornGear
+        {
+            get
+            {
+                var g = new HeroGear { CritChance = Stats.HeroCritChance, CritDamage = Stats.HeroCritDamage }; // 리에트 기본 치명타
                 g.Add(Items.Equip(Weapon)); g.Add(Items.Equip(Coat));
                 g.Add(Items.Equip(Acc[0])); g.Add(Items.Equip(Acc[1]));
+                Forge.AddLevel(ref g, this, Weapon); // 대장간 강화
                 return g;
             }
         }
@@ -388,16 +427,25 @@ namespace Cardian
             styles.Sort(StringComparer.Ordinal);
             return new SaveData
             {
-                hp = Hp, maxHp = MaxHp, silver = Silver, blankCards = BlankCards,
+                // 판 중에 저장되면(끄면) 그 판은 끝난 것으로: 탑 입구에서 HP 가득으로 다시
+                hp = Run != null ? EquipMaxHp : Hp, maxHp = Run != null ? EquipMaxHp : MaxHp, silver = Silver, blankCards = BlankCards,
                 deck = Deck.ToArray(), ownedIds = ids.ToArray(), ownedCounts = counts, flags = flags.ToArray(),
                 questId = Quest?.Id, questStage = Quest != null ? (int)Quest.Stage : 0, questCount = Quest?.Count ?? 0,
-                map = Map, posX = PosX, posY = PosY,
+                map = Run != null ? Tower.Entrance : Map, posX = Run != null ? Tower.EntranceX : PosX, posY = Run != null ? Tower.EntranceY : PosY,
                 furnIds = furn.ToArray(), furnCounts = furnN, homeItems = Home.ItemsData(), styles = styles.ToArray(),
                 homeFloor = Home.Floor, homeWall = Home.Wall,
                 bagIds = BagOrder.ToArray(), bagCounts = BagOrder.ConvertAll(ItemCount).ToArray(), pending = new List<string>(Pending).ToArray(),
                 equipIds = EquipOwned.ToArray(), weapon = Weapon, coat = Coat, acc0 = Acc[0], acc1 = Acc[1],
+                towerBest = TowerBest, towerLast = TowerLast, towerRuns = TowerRuns,
+                // 판 중에 끄면 쓰러진 것과 같게: 안전 칸에 든 것만 보관함으로
+                stash = (Run != null ? StashWith(Run.Safe.Ids()) : Stash).ToArray(),
+                towerLastValue = TowerLastValue, towerBestValue = TowerBestValue, lootSold = LootSold,
+                forgeIds = new List<string>(Forged.Keys).ToArray(), forgeLevels = new List<int>(Forged.Values).ToArray(),
+                cardStock = CardStock.ToArray(), cardStockAt = CardStockAt,
             };
         }
+
+        List<string> StashWith(List<string> more) { var l = new List<string>(Stash); l.AddRange(more); return l; }
 
         /// <summary>저장 내용으로 되살린다. 모르는 카드 id는 버리고, 덱이 규칙에 안 맞으면 기본 덱으로.</summary>
         static bool Fits(GameState s, string id, EquipSlot k) { var e = Items.Equip(id); return e != null && e.Slot == k && s.OwnedEquip(id) > 0; }
@@ -459,6 +507,15 @@ namespace Cardian
             }
             if (!string.IsNullOrEmpty(d.map)) s.Map = d.map;
             s.PosX = d.posX; s.PosY = d.posY;
+            s.TowerBest = d.towerBest; s.TowerLast = d.towerLast; s.TowerRuns = d.towerRuns;
+            if (d.stash != null) foreach (var id in d.stash) if (Loot.Get(id) != null) s.Stash.Add(id);
+            s.TowerLastValue = Math.Max(0, d.towerLastValue); s.TowerBestValue = Math.Max(0, d.towerBestValue); s.LootSold = Math.Max(0, d.lootSold);
+            if (d.forgeIds != null && d.forgeLevels != null && d.forgeIds.Length == d.forgeLevels.Length)
+                for (int i = 0; i < d.forgeIds.Length; i++)
+                    if (Items.Equip(d.forgeIds[i]) != null && d.forgeLevels[i] > 0) s.Forged[d.forgeIds[i]] = Math.Min(Forge.MaxLevel, d.forgeLevels[i]);
+            if (d.cardStock != null) foreach (var id in d.cardStock) if (Cards.Get(id) != null) s.CardStock.Add(id);
+            s.CardStockAt = d.cardStockAt;
+            if (Tower.IsTowerMap(s.Map)) { s.Map = Tower.Entrance; s.PosX = Tower.EntranceX; s.PosY = Tower.EntranceY; }
             s.Home = Home.FromData(d.furnIds, d.furnCounts, d.homeItems, d.styles, d.homeFloor, d.homeWall); // 옛 저장 = 처음 집
             return s;
         }

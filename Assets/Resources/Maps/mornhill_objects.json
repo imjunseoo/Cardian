@@ -7810,6 +7810,25 @@
 "block": true,
 "far": false,
 "when": ""
+},
+{
+"kind": "npc",
+"x": 21,
+"y": 20,
+"id": "engraver",
+"art": "npc_mirel",
+"alt": "npc_villager_a",
+"to": "",
+"toX": 0,
+"toY": 0,
+"altX": -1,
+"altY": -1,
+"w": 1,
+"d": 1,
+"gate": false,
+"block": true,
+"far": false,
+"when": "!ch3gate"
 }
 ]
 }

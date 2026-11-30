@@ -1,0 +1,436 @@
+using System;
+using System.Collections.Generic;
+
+namespace Cardian
+{
+    /// <summary>
+    /// 탑 로그라이크(Docs/GDD_TOWER.md, 사용자 2026-11-29): 한 판 = 탑 한 번 오르기. 1~10층 시작의 숲, 5층 중간 보스, 10층 보스.
+    /// 층은 미리 만든 갈래 지도(tower_a/b/c, 보스 층 tower_boss)에 칸 종류만 판마다 섞는다.
+    /// 아티팩트·그 판에 받은 카드는 판이 끝나면 사라진다. 기록 = 도달 층(최고·지난 판).
+    /// </summary>
+    public enum NodeKind { Start, Enemy, Npc, Event, Boss, Stairs, Chest }
+
+    /// <summary>등급(사용자 11-30): 노말 · 희귀 · 영웅 · 전설 — 아티팩트·유실물 공통.</summary>
+    public static class Rarity
+    {
+        public const int Normal = 0, Rare = 1, Epic = 2, Legend = 3;
+        public static readonly string[] Names = { "노말", "희귀", "영웅", "전설" };
+        /// <summary>글자색(팔레트 키): 노말 흰 · 희귀 파랑 · 영웅 분홍보라 · 전설 금.</summary>
+        public static readonly char[] Cols = { '7', 'B', '8', 'h' };
+        public static string Name(int r) => Names[Math.Max(0, Math.Min(3, r))];
+        public static char Col(int r) => Cols[Math.Max(0, Math.Min(3, r))];
+        /// <summary>굴림 → 등급: 희귀 62+ · 영웅 95+ · 전설 125+(층 ×4, 우두머리 +30을 더한 값).</summary>
+        public static int Of(int roll) => roll >= 125 ? Legend : roll >= 95 ? Epic : roll >= 62 ? Rare : Normal;
+    }
+
+    public sealed class ArtifactDef
+    {
+        public string Id, Name, Desc;
+        /// <summary>Rarity: 0 노말 · 1 희귀 · 2 영웅 · 3 전설.</summary>
+        public int Rarity;
+        /// <summary>막기(방어도) 보정은 사용자 11-30 "아티팩트 막기 → HP" 로 없앰. TurnBlock·BattleBlock = 매 턴·싸움 첫 턴 방어도(높은 등급).</summary>
+        public int Atk, DmgReduce, MaxHp, ChainFlat, CritChance, CritDamage, TurnBlock, BattleBlock, Magic;
+        public float ClashTime;
+    }
+
+    public static class Artifacts
+    {
+        public static readonly ArtifactDef[] All =
+        {
+            // 노말
+            new ArtifactDef { Id = "art_whetstone", Name = "닳은 숫돌", Desc = "공격력 +1", Atk = 1 },
+            new ArtifactDef { Id = "art_moss_charm", Name = "이끼 부적", Desc = "최대 HP +6", MaxHp = 6 },
+            new ArtifactDef { Id = "art_bark_guard", Name = "나무껍질 덧대기", Desc = "최대 HP +8", MaxHp = 8 },
+            new ArtifactDef { Id = "art_old_buckle", Name = "낡은 버클", Desc = "받는 피해 -1", DmgReduce = 1 },
+            new ArtifactDef { Id = "art_chain_ring", Name = "사슬 고리 조각", Desc = "사슬 찌르기 피해 +2", ChainFlat = 2 },
+            new ArtifactDef { Id = "art_sand_glass", Name = "모래 한 줌", Desc = "경합 시간 +0.3초", ClashTime = 0.3f },
+            new ArtifactDef { Id = "art_arrowhead", Name = "부러진 화살촉", Desc = "치명타 확률 +6%", CritChance = 6 },
+            // 희귀
+            new ArtifactDef { Id = "art_red_leaf", Name = "붉은 잎", Desc = "공격력 +2", Rarity = 1, Atk = 2 },
+            new ArtifactDef { Id = "art_root_bead", Name = "뿌리 구슬", Desc = "최대 HP +12", Rarity = 1, MaxHp = 12 },
+            new ArtifactDef { Id = "art_stone_skin", Name = "돌가루 주머니", Desc = "최대 HP +10 · 받는 피해 -1", Rarity = 1, MaxHp = 10, DmgReduce = 1 },
+            new ArtifactDef { Id = "art_quiet_bell", Name = "소리 없는 방울", Desc = "경합 시간 +0.6초", Rarity = 1, ClashTime = 0.6f },
+            new ArtifactDef { Id = "art_obsidian", Name = "흑요석 날", Desc = "치명타 피해 +30%", Rarity = 1, CritDamage = 30 },
+            // 영웅
+            new ArtifactDef { Id = "art_blank_shard", Name = "흰 돌잎 조각", Desc = "공격력 +3 · 최대 HP +6", Rarity = 2, Atk = 3, MaxHp = 6 },
+            new ArtifactDef { Id = "art_ordin_thread", Name = "남색 실 한 올", Desc = "받는 피해 -2", Rarity = 2, DmgReduce = 2 },
+            new ArtifactDef { Id = "art_gold_edge", Name = "금빛 칼끝", Desc = "치명타 확률 +8% · 치명타 피해 +25%", Rarity = 2, CritChance = 8, CritDamage = 25 },
+            new ArtifactDef { Id = "art_root_ward", Name = "뿌리 결계", Desc = "싸움마다 첫 턴 방어도 +10", Rarity = 2, BattleBlock = 10 },
+            // 전설
+            new ArtifactDef { Id = "art_moss_shell", Name = "이끼 껍데기", Desc = "매 턴 시작에 방어도 +4", Rarity = 3, TurnBlock = 4 },
+            new ArtifactDef { Id = "art_ordin_seal", Name = "오르딘의 각인", Desc = "공격력 +2 · 치명타 확률 +10% · 치명타 피해 +30%", Rarity = 3, Atk = 2, CritChance = 10, CritDamage = 30 },
+        };
+
+        public static ArtifactDef Get(string id) { foreach (var a in All) if (a.Id == id) return a; return null; }
+
+        /// <summary>셋 중 하나 고르기 후보: 층이 오를수록(보스면 한 단 더) 높은 등급이 잘 나온다. 같은 것은 한 번만.</summary>
+        public static List<ArtifactDef> Offer(Rng rng, int floor, bool boss, int n = 3)
+        {
+            var pool = new List<ArtifactDef>(All);
+            var l = new List<ArtifactDef>();
+            for (int k = 0; k < n && pool.Count > 0; k++)
+            {
+                int want = Cardian.Rarity.Of(rng.Range(0, 100) + floor * 4 + (boss ? 30 : 0));
+                List<ArtifactDef> cands = null;
+                for (int r = want; r >= 0 && (cands == null || cands.Count == 0); r--) { int rr = r; cands = pool.FindAll(a => a.Rarity == rr); }
+                if (cands == null || cands.Count == 0) cands = pool;
+                var pick = cands[rng.Range(0, cands.Count)];
+                l.Add(pick);
+                pool.Remove(pick);
+            }
+            return l;
+        }
+    }
+
+    // ───────────── 글 이벤트 · NPC 만남(문구 = 스토리 세션 11-30 story_tower_text.json, 효과·값은 메인) ─────────────
+
+    public enum EventEffect { None, Heal, HealFull, Hurt, MaxHp, Card, Artifact, HurtForArtifact, HurtForCard, Loot, HurtForLoot }
+
+    public sealed class EventChoice
+    {
+        public string Label, Result;
+        public EventEffect Effect;
+        public int Value;
+        public string Card;
+    }
+
+    public sealed class TowerEvent
+    {
+        public string Id, Title, Npc;
+        public string[] Lines;
+        public EventChoice[] Choices;
+    }
+
+    public static class TowerEvents
+    {
+        static EventChoice C(string label, EventEffect e, int v = 0, string result = null, string card = null) => new EventChoice { Label = label, Effect = e, Value = v, Result = result, Card = card };
+
+        /// <summary>글 이벤트(NPC 없이 글로만, 카드 보상이 나오는 곳).</summary>
+        public static readonly TowerEvent[] Text =
+        {
+            new TowerEvent { Id = "ev_fallen_pack", Title = "버려진 패첩", Lines = new[] { "이끼 낀 바위 틈에 패첩 하나가 끼어 있다.", "가죽끈이 반쯤 삭았다. 주인은 없다." },
+                Choices = new[] { C("패를 한 장 꺼낸다", EventEffect.Card, 0, "손에 익은 형이 새겨진 패다."), C("겉주머니를 뒤진다", EventEffect.Loot, 1, "묵직한 것이 손에 걸렸다."), C("그대로 둔다", EventEffect.None, 0, "주인이 찾으러 올지도 모른다.") } },
+            new TowerEvent { Id = "ev_lost_satchel", Title = "주인 잃은 짐꾸러미", Lines = new[] { "계단참 구석, 가시덤불에 짐꾸러미가 걸려 있다.", "먼저 오른 누군가가 두고 간 것 같다." },
+                Choices = new[] { C("손 닿는 데만 뒤진다", EventEffect.Loot, 2, "쓸 만한 것이 몇 개 나왔다."), C("덤불째 끌어낸다(HP -6)", EventEffect.HurtForLoot, 3, "손등이 긁혔지만, 통째로 얻었다."), C("손대지 않는다", EventEffect.None, 0, "주인이 돌아올지도 모른다.") } },
+            new TowerEvent { Id = "ev_spring", Title = "맑은 샘", Lines = new[] { "돌계단 옆에 맑은 샘이 고여 있다.", "물소리가 층을 울린다." },
+                Choices = new[] { C("물을 마신다", EventEffect.Heal, 12, "목이 시원하다. 기운이 돈다."), C("바닥을 더듬는다", EventEffect.Loot, 1, "차가운 물속에서 무언가 집혔다."), C("그냥 지나간다", EventEffect.None, 0, "물소리가 등 뒤로 멀어진다.") } },
+            new TowerEvent { Id = "ev_carved_wall", Title = "새겨진 벽", Lines = new[] { "벽에 칼자국으로 새긴 형이 남아 있다.", "따라 그으면 손이 베일 듯 날카롭다." },
+                Choices = new[] { C("손끝으로 따라 긋는다(HP -6)", EventEffect.HurtForCard, 6, "피가 맺혔지만, 형이 손에 남았다."), C("눈으로만 본다", EventEffect.None, 0, "눈으로 익히기엔 너무 빠른 형이다.") } },
+            new TowerEvent { Id = "ev_red_root", Title = "붉은 뿌리", Lines = new[] { "바닥을 뚫고 붉은 뿌리가 솟아 있다.", "만지면 따뜻하다." },
+                Choices = new[] { C("뿌리에 손을 얹는다", EventEffect.MaxHp, 5, "몸이 조금 단단해진 것 같다."), C("칼끝으로 쪼갠다(HP -8)", EventEffect.HurtForArtifact, 8, "뿌리가 움찔했다. 안에서 무언가 굴러 나왔다.") } },
+            new TowerEvent { Id = "ev_echo", Title = "울리는 계단참", Lines = new[] { "위층에서 누군가의 발소리가 울린다.", "그러나 아무도 내려오지 않는다." },
+                Choices = new[] { C("귀를 기울인다", EventEffect.Card, 0, "발소리의 박자가 칼의 결처럼 들렸다."), C("서둘러 지나간다", EventEffect.Heal, 4, "숨을 고르며 걸었다.") } },
+        };
+
+        /// <summary>NPC 만남(랜덤 인카운터): 탑 안에서 만나는 사람들.</summary>
+        public static readonly TowerEvent[] Npc =
+        {
+            new TowerEvent { Id = "npc_dowin", Npc = "dowin", Title = "도윈", Lines = new[] { "선배님! 짐꾼 도윈, 여기까지 따라왔습니다!", "불 피워 놨어요. 좀 쉬었다 가세요." },
+                Choices = new[] { C("불가에서 쉰다", EventEffect.HealFull, 0, "몸이 다 풀렸다."), C("주운 걸 받는다", EventEffect.Loot, 1, "도윈이 짐 속에서 하나 꺼내 줬다."), C("먼저 간다", EventEffect.None, 0, "“넵! 조심하세요, 선배님!”") } },
+            new TowerEvent { Id = "npc_mirel", Npc = "mirel", Title = "미렐", Lines = new[] { "아, 리에트 씨! 이 층 각인을 적던 참이에요.", "패 한 장 새겨 드릴까요? 시험작이지만……." },
+                Choices = new[] { C("새겨 달라고 한다", EventEffect.Card, 0, "선이 곧은 패를 받았다."), C("괜찮다고 한다", EventEffect.None, 0, "“그럼 다음에요!”") } },
+            new TowerEvent { Id = "npc_guruk", Npc = "guruk", Title = "구룩", Lines = new[] { "탑 안에서도 장사는 하지. 하나 사 갈래?", "돈은 됐고, 내 등짐 좀 위층까지 들어 줘." },
+                Choices = new[] { C("물건을 고른다(HP -8)", EventEffect.HurtForArtifact, 8, "등짐을 날라 주고, 이상한 물건을 받았다."), C("잡동사니를 받는다(HP -6)", EventEffect.HurtForLoot, 2, "등짐을 날라 주고, 보따리째 받았다."), C("사양한다", EventEffect.None, 0, "“흥, 다음엔 사.”") } },
+            new TowerEvent { Id = "npc_mina", Npc = "mina", Title = "미나", Lines = new[] { "출근길 도시락 배달이야! 탑 안까진 처음이네.", "식기 전에 먹어. 진짜로." },
+                Choices = new[] { C("지금 먹는다", EventEffect.Heal, 18, "따뜻하다. 힘이 난다."), C("아껴 둔다", EventEffect.MaxHp, 3, "주머니가 든든하다."), C("주운 걸 받는다", EventEffect.Loot, 1, "미나가 주머니에서 반짝이는 걸 꺼냈다.") } },
+        };
+
+        public static TowerEvent Get(string id)
+        {
+            foreach (var e in Text) if (e.Id == id) return e;
+            foreach (var e in Npc) if (e.Id == id) return e;
+            return null;
+        }
+
+        /// <summary>(예전) 무작위 카드 하나 — 지금은 Tower.OfferCards 셋 중 하나를 쓴다. GiveCard(r, null)만 이걸 쓴다.</summary>
+        public static readonly string[] CardPool = { "slash", "chain_thrust", "arcane_slash", "hone", "rune", "guard", "potion", "parry", "chain_hook", "deft_parry" };
+    }
+
+    // ───────────── 한 판 ─────────────
+
+    /// <summary>지금 오르고 있는 한 판(저장하지 않음 — 판 중에 끄면 그 판은 끝난 것으로).</summary>
+    public sealed class TowerRun
+    {
+        public int Floor = 1;
+        public string At = "start";                                   // 지금 선 칸(지도 물건 id)
+        public readonly List<string> Visited = new List<string>();    // 이 층에서 지나온 칸
+        public readonly Dictionary<string, NodeKind> Kinds = new Dictionary<string, NodeKind>();
+        public readonly Dictionary<string, string> Content = new Dictionary<string, string>(); // 칸 → 싸움 id · 이벤트 id
+        public readonly Dictionary<string, EncounterDef> Fights = new Dictionary<string, EncounterDef>(); // 적·보스 칸의 싸움(층을 정할 때 미리)
+        public readonly HashSet<string> Done = new HashSet<string>(); // 끝낸 칸(이긴 싸움 · 본 이벤트)
+        public readonly List<string> Artifacts = new List<string>();
+        public readonly List<string> Cards = new List<string>();      // 이 판에서 받은 카드(덱에 더해 씀)
+        public int Seed;
+        public Rng Rng;
+        public int Kills, Events;
+        public string Layout;
+        /// <summary>유실물 가방(6×4) · 안전 칸(2×1, 쓰러져도 남음) · 주웠지만 아직 가방에 안 넣은 것(창을 닫으면 버림).</summary>
+        public readonly LootGrid Bag = new LootGrid(Tower.BagW, Tower.BagH);
+        public readonly LootGrid Safe = new LootGrid(Tower.SafeW, Tower.SafeH);
+        public readonly List<string> Pending = new List<string>();
+        /// <summary>남은 카드 고르기(이벤트·5층 우두머리 → 셋 중 하나, 사용자 11-30).</summary>
+        public int CardPicks;
+    }
+
+    public static class Tower
+    {
+        public const int TopFloor = 10;
+        public const float StairHeal = 0.2f;
+        public const string Entrance = "mornhill";
+        public const float EntranceX = 24f, EntranceY = 3f; // 숲 어귀(탑 입구) 안쪽 — 귀환석이 떨어뜨리는 곳
+        public static readonly string[] Layouts = { "tower_a", "tower_b", "tower_c" };
+        public const int BagW = 6, BagH = 4, SafeW = 2, SafeH = 1;
+
+        public static bool IsBossFloor(int f) => f == 5 || f == 10;
+        public static bool IsTowerMap(string map) => map != null && map.StartsWith("tower_", StringComparison.Ordinal);
+
+        public static TowerRun Begin(GameState s, int seed)
+        {
+            var r = new TowerRun { Seed = seed, Rng = new Rng(seed) };
+            s.Run = r;
+            s.Hp = s.MaxHp;
+            s.TowerRuns++;
+            PlanFloor(s, 1);
+            return r;
+        }
+
+        /// <summary>층을 정한다: 지도 틀 고르기 + 칸마다 종류·내용. nodes = (칸 id, 다음 칸들) — 지도 JSON에서 읽어 넘긴다.</summary>
+        public static void PlanFloor(GameState s, int floor)
+        {
+            var r = s.Run;
+            r.Floor = floor;
+            r.At = "start";
+            r.Visited.Clear();
+            r.Kinds.Clear();
+            r.Content.Clear();
+            r.Fights.Clear();
+            r.Done.Clear();
+            r.Layout = IsBossFloor(floor) ? "tower_boss" : Layouts[r.Rng.Range(0, Layouts.Length)];
+        }
+
+        /// <summary>
+        /// 칸 종류 섞기(지도를 읽은 뒤 한 번): 적 ≈ 45% · NPC ≈ 20% · 글 이벤트 ≈ 20% · 보물상자 ≈ 15%. 갈래마다 적이 하나는 있게,
+        /// 보스 층은 가운데 칸이 보스. 시작·계단 칸은 그대로.
+        /// </summary>
+        public static void AssignKinds(TowerRun r, IList<string> nodeIds)
+        {
+            if (r.Kinds.Count > 0) return;
+            int i = 0;
+            foreach (var id in nodeIds)
+            {
+                if (id == "start") { r.Kinds[id] = NodeKind.Start; continue; }
+                if (id == "stairs") { r.Kinds[id] = NodeKind.Stairs; continue; }
+                NodeKind k;
+                if (IsBossFloor(r.Floor)) k = NodeKind.Boss;
+                else
+                {
+                    int roll = r.Rng.Range(0, 100);
+                    k = roll < 45 ? NodeKind.Enemy : roll < 65 ? NodeKind.Npc : roll < 85 ? NodeKind.Event : NodeKind.Chest; // 보물상자 15%(사용자 11-30)
+                    if (i == 0 && k != NodeKind.Enemy) k = NodeKind.Enemy; // 층의 첫 칸 하나는 적(빈 층 방지)
+                }
+                r.Kinds[id] = k;
+                r.Content[id] = ContentFor(r, k);
+                if (k == NodeKind.Enemy || k == NodeKind.Boss) r.Fights[id] = Fight(r, k);
+                i++;
+            }
+        }
+
+        static string ContentFor(TowerRun r, NodeKind k)
+        {
+            switch (k)
+            {
+                case NodeKind.Enemy: return "tower_fight";
+                case NodeKind.Boss: return r.Floor >= 10 ? "tower_boss_10" : "tower_boss_5";
+                case NodeKind.Npc: return TowerEvents.Npc[r.Rng.Range(0, TowerEvents.Npc.Length)].Id;
+                case NodeKind.Event: return TowerEvents.Text[r.Rng.Range(0, TowerEvents.Text.Length)].Id;
+                case NodeKind.Chest: return "tower_chest";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 층의 싸움: 층이 오를수록 무리(1→2→3마리)·체력·공격이 오른다. 5층 = 이끼 덩치 무리 우두머리, 10층 = 녹슨 이빨(고블린 우두머리).
+        /// </summary>
+        public static EncounterDef Fight(TowerRun r, NodeKind k)
+        {
+            int f = r.Floor;
+            float hp = 1f + 0.12f * (f - 1);
+            int atk = (f - 1) / 3;
+            if (k == NodeKind.Boss)
+            {
+                var boss = f >= 10
+                    ? new EncounterDef("tower_boss_10", 0, Scale(Enemies.RustTooth, hp, atk), Scale(Enemies.MossGoblin, hp, atk)) { Bg = "forest_bg" }
+                    : new EncounterDef("tower_boss_5", 0, Scale(Enemies.MossGoblinBig, 1.6f * hp, atk + 1), Scale(Enemies.SlingGoblin, hp, atk)) { Bg = "forest_bg" };
+                return boss;
+            }
+            // 시작의 숲(1~10층) 몬스터: 고블린 무리 + 이끼 슬라임·가시 슬라임·이끼 늑대(사용자 11-30 "숲 테마 몬스터 더")
+            var pool = f <= 2 ? new[] { Enemies.MossGoblin, Enemies.MossGoblinSmall, Enemies.MossSlime }
+                     : f <= 4 ? new[] { Enemies.MossGoblin, Enemies.MossGoblinSmall, Enemies.SlingGoblin, Enemies.MossSlime, Enemies.MossWolf }
+                     : f <= 7 ? new[] { Enemies.MossGoblin, Enemies.SlingGoblin, Enemies.MossGoblinBig, Enemies.MossWolf, Enemies.ThornSlime, Enemies.GearRat }
+                     : new[] { Enemies.MossGoblinBig, Enemies.SlingGoblin, Enemies.MossWolf, Enemies.ThornSlime, Enemies.Stander };
+            int n = f <= 2 ? 1 : f <= 4 ? 1 + r.Rng.Range(0, 2) : 2 + r.Rng.Range(0, 2);
+            n = Math.Min(3, Math.Max(1, n));
+            var foes = new EnemyDef[n];
+            for (int i = 0; i < n; i++) foes[i] = Scale(pool[r.Rng.Range(0, pool.Length)], hp, atk);
+            return new EncounterDef("tower_fight", 0, foes) { Bg = "forest_bg" }; // 10층까지는 숲(유적 배경은 10층 뒤)
+        }
+
+        /// <summary>적 능력치를 층에 맞게(같은 이름·그림·버릇, 체력 ×hp, 공격 +atk). 은화는 없다(탑의 돈 = 유실물, 2단계).</summary>
+        public static EnemyDef Scale(EnemyDef d, float hp, int atk)
+        {
+            var e = new EnemyDef(d.Id, d.Name, Math.Max(1, (int)Math.Round(d.MaxHp * hp)), d.AtkMin + atk, d.AtkMax + atk, 0, 0)
+            {
+                Habit = d.Habit, Art = d.Art, ArtAlt = d.ArtAlt, TintR = d.TintR, TintG = d.TintG, TintB = d.TintB,
+                Ranged = d.Ranged, ClashKeys = d.ClashKeys, Statue = d.Statue,
+            };
+            return e;
+        }
+
+        /// <summary>아티팩트를 모두 더한 보정(장비 보정에 더해 전투로).</summary>
+        public static HeroGear Gear(TowerRun r) => r == null ? new HeroGear() : GearOf(r.Artifacts);
+
+        /// <summary>아티팩트 id 목록의 보정 합(탑 · 카드 시험장).</summary>
+        public static HeroGear GearOf(IEnumerable<string> ids)
+        {
+            var g = new HeroGear();
+            if (ids == null) return g;
+            foreach (var id in ids)
+            {
+                var a = Artifacts.Get(id);
+                if (a == null) continue;
+                g.Atk += a.Atk; g.DmgReduce += a.DmgReduce; g.MaxHp += a.MaxHp; g.ChainFlat += a.ChainFlat; g.ClashTime += a.ClashTime;
+                g.CritChance += a.CritChance; g.CritDamage += a.CritDamage; g.TurnBlock += a.TurnBlock; g.BattleBlock += a.BattleBlock;
+                g.Magic += a.Magic;
+            }
+            return g;
+        }
+
+        /// <summary>이 판의 덱 = 마을 덱 + 이 판에 받은 카드.</summary>
+        public static List<string> Deck(GameState s)
+        {
+            var d = new List<string>(s.Deck);
+            if (s.Run != null) d.AddRange(s.Run.Cards);
+            return d;
+        }
+
+        public static void Visit(TowerRun r, string node) { r.At = node; if (!r.Visited.Contains(node)) r.Visited.Add(node); }
+
+        /// <summary>글 이벤트·NPC 선택의 결과를 적용. 받은 카드·아티팩트 id(없으면 null)를 돌려준다.</summary>
+        public static string Apply(GameState s, EventChoice c)
+        {
+            var r = s.Run;
+            switch (c.Effect)
+            {
+                case EventEffect.Heal: s.Hp = Math.Min(s.MaxHp, s.Hp + c.Value); break;
+                case EventEffect.HealFull: s.Hp = s.MaxHp; break;
+                case EventEffect.Hurt: s.Hp = Math.Max(1, s.Hp - c.Value); break;
+                case EventEffect.MaxHp: s.RunMaxHp += c.Value; s.Hp += c.Value; break;
+                case EventEffect.Card: if (c.Card != null) return GiveCard(r, c.Card); r.CardPicks++; return "cardpick";
+                case EventEffect.HurtForCard: s.Hp = Math.Max(1, s.Hp - c.Value); if (c.Card != null) return GiveCard(r, c.Card); r.CardPicks++; return "cardpick";
+                case EventEffect.Artifact: return GiveArtifact(r, null);
+                case EventEffect.HurtForArtifact: s.Hp = Math.Max(1, s.Hp - c.Value); return GiveArtifact(r, null);
+                case EventEffect.Loot: return GiveLoot(r, Math.Max(1, c.Value));
+                case EventEffect.HurtForLoot: s.Hp = Math.Max(1, s.Hp - 6); return GiveLoot(r, Math.Max(1, c.Value));
+            }
+            return null;
+        }
+
+        public static string GiveCard(TowerRun r, string id)
+        {
+            if (r == null) return null;
+            id = id ?? TowerEvents.CardPool[r.Rng.Range(0, TowerEvents.CardPool.Length)];
+            r.Cards.Add(id);
+            return id;
+        }
+
+        /// <summary>
+        /// 카드 셋 중 하나(사용자 11-30, Docs/CARD_TREES.md 5절): 지금 덱(+이 판 카드)에 가장 많은 갈래 1장 + 다른 두 갈래 1장씩.
+        /// 등급은 층이 오를수록(우두머리면 bonus만큼 더) 높게 — 그 등급이 그 갈래에 없으면 아래 등급.
+        /// </summary>
+        public static List<CardDef> OfferCards(GameState s, Rng rng, int floor, int bonus = 0)
+        {
+            var count = new int[4];
+            foreach (var id in Deck(s)) { var c = Cards.Get(id); if (c != null) count[(int)c.Tree]++; }
+            var trees = new List<CardTree> { CardTree.Warrior, CardTree.Arcane, CardTree.Chain };
+            for (int i = trees.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); (trees[i], trees[j]) = (trees[j], trees[i]); } // 같으면 무작위
+            trees.Sort((a, b) => count[(int)b].CompareTo(count[(int)a]));
+            var l = new List<CardDef>();
+            foreach (var t in trees)
+            {
+                int want = Cardian.Rarity.Of(rng.Range(0, 100) + floor * 4 + bonus);
+                CardDef pick = null;
+                for (int r = want; r >= 0 && pick == null; r--)
+                {
+                    var c = new List<CardDef>();
+                    foreach (var d in Cards.All) if (d.Tree == t && d.Rarity == r && !l.Contains(d)) c.Add(d);
+                    if (c.Count > 0) pick = c[rng.Range(0, c.Count)];
+                }
+                if (pick != null) l.Add(pick);
+            }
+            return l;
+        }
+
+        /// <summary>유실물 n개를 주운 것(Pending)으로. 돌려주는 값 = "loot:id,id"(결과 글용).</summary>
+        public static string GiveLoot(TowerRun r, int n)
+        {
+            if (r == null) return null;
+            var got = new List<string>();
+            for (int i = 0; i < n; i++) got.Add(Loot.One(r.Rng, r.Floor, 0).Id);
+            r.Pending.AddRange(got);
+            return "loot:" + string.Join(",", got);
+        }
+
+        public static string GiveArtifact(TowerRun r, string id)
+        {
+            if (r == null) return null;
+            id = id ?? Artifacts.Offer(r.Rng, r.Floor, false, 1)[0].Id;
+            r.Artifacts.Add(id);
+            return id;
+        }
+
+        /// <summary>계단: 다음 층으로(체력 20% 회복). 10층을 넘으면 false(1부 정복).</summary>
+        public static bool Climb(GameState s)
+        {
+            var r = s.Run;
+            if (r == null) return false;
+            if (r.Floor >= TopFloor) return false;
+            s.Hp = Math.Min(s.MaxHp, s.Hp + (int)Math.Ceiling(s.MaxHp * StairHeal));
+            PlanFloor(s, r.Floor + 1);
+            s.TowerBest = Math.Max(s.TowerBest, r.Floor);
+            return true;
+        }
+
+        /// <summary>판이 끝남(스스로 귀환 · 10층 보스). 돌려주는 값 = 이번 판 도달 층. 쓰러짐은 Finish(s, false, died: true).</summary>
+        public static int End(GameState s, bool cleared) => Finish(s, cleared, false).Floor;
+
+        /// <summary>
+        /// 판 끝: 아티팩트·그 판 카드는 사라지고 기록만 남는다. 유실물 — 쓰러지면 안전 칸만, 아니면 가방+안전 칸
+        /// (10층 정복이면 아직 못 넣은 것까지) 마을 보관함으로. 들고 나온 값 = 그 판 수익 기록.
+        /// </summary>
+        public static RunEnd Finish(GameState s, bool cleared, bool died)
+        {
+            var r = s.Run;
+            int floor = r != null ? r.Floor : 0;
+            var res = new RunEnd { Floor = floor };
+            if (r != null)
+            {
+                res.Kept.AddRange(r.Safe.Ids());
+                if (!died) res.Kept.AddRange(r.Bag.Ids());
+                if (cleared) res.Kept.AddRange(r.Pending);
+                res.KeptValue = Loot.ValueOf(res.Kept);
+                res.LostValue = died ? r.Bag.Value : 0;
+                s.Stash.AddRange(res.Kept);
+                s.TowerLastValue = res.KeptValue;
+                s.TowerBestValue = Math.Max(s.TowerBestValue, res.KeptValue);
+            }
+            if (cleared) s.Flags.Add("tower_cleared_10");
+            s.TowerBest = Math.Max(s.TowerBest, floor);
+            s.TowerLast = floor;
+            s.Run = null;
+            s.RunMaxHp = 0;
+            s.Hp = s.MaxHp;
+            s.Map = Entrance; s.PosX = EntranceX; s.PosY = EntranceY;
+            return res;
+        }
+    }
+}

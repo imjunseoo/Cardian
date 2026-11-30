@@ -91,7 +91,8 @@ namespace Cardian
                 t.rectTransform.Place(5, 65 + 9 * line, 62, 9);
                 line++;
             }
-            Line(tx.Line1, Palette.TextInk, out _);
+            // 공격 카드의 피해 줄: 물리 = 빨강, 마법 = 파랑(사용자 11-30)
+            Line(tx.Line1, Card.Kind == CardKind.Attack ? Palette.K(Card.Magic ? 'A' : 'l') : Palette.TextInk, out _);
             if (!string.IsNullOrEmpty(tx.Line2)) Line(tx.Line2, Palette.TextInk, out _);
             if (!string.IsNullOrEmpty(tx.Bonus))
             {
@@ -107,7 +108,15 @@ namespace Cardian
             _dim = Ui.Image(_rt, "Lock", Placeholder.White(), (Color)Palette.A('0', 0.70f));
             _dim.rectTransform.Place(0, 0, W, H);
             _dim.enabled = false;
+
+            // 들림 틈 메우기(사용자 11-30 "경계에 마우스를 올리면 카드가 엄청 빨리 떨림"): 카드가 4~6px 들리면 아래로 빈 틈이 생겨
+            // 마우스가 카드 밖 → 내려감 → 다시 안 → 들림을 되풀이했다. 들린 만큼 아래에 투명한 받침을 깔아 마우스가 계속 카드 안에 있게.
+            _pad = Ui.Image(_rt, "HoverPad", Placeholder.White(), new Color(1f, 1f, 1f, 0f), raycast: true);
+            _pad.rectTransform.Place(0, H, W, 1);
+            _pad.enabled = false;
         }
+
+        Image _pad;
 
         /// <summary>장착칸에 놓였고 그 칸이 자리 보너스 칸이면 보너스 줄을 활성색으로.</summary>
         public void SetBonusActive(bool on) { if (_bonus != null) _bonus.color = on ? Palette.AccentDark : Palette.K('4'); }
@@ -131,6 +140,7 @@ namespace Cardian
             SetHighlight(_selected ? "select" : _hover ? "hover" : null);
             int lift = SlotIndex >= 0 ? 0 : _selected ? 6 : _hover ? 4 : 0;
             _rt.anchoredPosition = _home + new Vector2(0, lift);
+            if (_pad != null) { _pad.enabled = lift > 0; if (lift > 0) _pad.rectTransform.Place(0, H, W, lift); }
         }
 
         public void OnPointerClick(PointerEventData e)
