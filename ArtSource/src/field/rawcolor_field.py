@@ -85,6 +85,13 @@ def M(*tables):
 
 BANK = M(EARTH, FOLIAGE)                           # cliffs: earth in layers under a grass lip
 
+# building roofs / walls (2026-11-30): teal roof ramp o p q r w -> slate blue / moss green / red, lavender stone 3-7 -> grey
+ROOF_SLATE = {"o": BLUE[0], "p": BLUE[1], "q": BLUE[2], "r": BLUE[3], "w": BLUE[4]}
+ROOF_MOSS = {"o": GREEN[0], "p": GREEN[1], "q": GREEN[2], "r": GREEN[3], "w": GREEN[4]}
+ROOF_RED = {"o": RED[1], "p": RED[2], "q": RED[3], "r": RED[4], "w": RED[5]}
+WALL_STONE = {"3": GREY[4], "4": GREY[5], "5": GREY[6], "6": GREY[7], "7": GREY[8]}
+CHIMNEY = {"4": GREY[5], "5": GREY[6], "6": GREY[7]}
+
 NATURE, MADE = "nature", "made"
 JOBS = {
     # trees
@@ -121,6 +128,13 @@ JOBS = {
                                     "iso_crate", "iso_fence", "iso_fence_b", "iso_gate", "iso_gate_b", "iso_lamp",
                                     "iso_questboard", "iso_signpost", "iso_stall", "iso_well_dry")},
     "iso_well": (MADE, M(FOLIAGE, {"a": BLUE[0], "b": BLUE[1], "c": BLUE[2], "B": BLUE[4]})),
+    # buildings (user 2026-11-30 "맞춰야지"): the last teal roofs and lavender stone walls in the field take the
+    # field's colours; timber, plaster, doors, windows, brass keep the Cardian 40 like the other buildings
+    "iso_house_b": (MADE, M(ROOF_RED, WALL_STONE)),
+    "iso_house_c": (MADE, WALL_STONE), "iso_house_c_b": (MADE, WALL_STONE),
+    "iso_mill": (MADE, M(WALL_STONE, NAVY)), "iso_mill_b": (MADE, M(WALL_STONE, NAVY)),
+    "iso_woodcutter_hut": (MADE, M(ROOF_MOSS, CHIMNEY)), "iso_woodcutter_hut_b": (MADE, M(ROOF_MOSS, CHIMNEY)),
+    "iso_guild": (MADE, M(ROOF_SLATE, {"a": BLUE[0]})),
 }
 
 

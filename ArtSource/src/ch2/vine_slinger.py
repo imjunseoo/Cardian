@@ -260,13 +260,14 @@ def field_tags():
 
 
 def main(build=True):
+    from enemy_value import apply as value_pass          # value pass (2026-11-30): head / body lighter, legs darker
     a = Asset("Assets/Art/Enemies/vine_slinger.aseprite", 64, 48, ["body"], preview_bg=BG)
-    for name, frames, ms in build_tags():
+    for name, frames, ms in value_pass("vine_slinger", build_tags()):
         a.tag(name, frames, ms)
     export(a, "ch2", build=build)
     print(a.name, [t[0] for t in a.tags], len(a.frames), "frames")
     b = Asset("Assets/Art/Enemies/vine_slinger_field.aseprite", 32, 32, ["body"], preview_bg=BG)
-    for name, frames, ms in field_tags():
+    for name, frames, ms in value_pass("vine_slinger_field", field_tags()):
         b.tag(name, frames, ms)
     export(b, "ch2", build=build)
     print(b.name, [t[0] for t in b.tags], len(b.frames), "frames")

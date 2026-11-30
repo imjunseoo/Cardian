@@ -514,6 +514,34 @@ def clean_grass(img, at):
     return out
 
 
+# borderless dirt and paving (user 2026-11-30, "네 추천대로 고치자"): like the grass, the raw tops drew their own
+# edge (dirt: dark clods along the front edges, paving: lit / dark lines along them) -> a cell grid on a wide road
+# or square. The top is now the flat base colour only, with a few clods / pebbles / hairline cracks set inside
+# (never on the edge), different per variant; the sides stay as they were.
+TOP_MARKS = {  # art chars: d dark, m mid, l light (per material below)
+    "iso_dirt": [(8, 6, ["l.", "dd"]), (19, 9, ["l", "m"]), (15, 3, ["l"]), (22, 5, [".l", "dm"])],
+    "iso_dirt_b": [(6, 7, ["l.", "dm", ".d"]), (12, 10, ["ld"]), (18, 4, ["l.", "dd"]), (23, 8, ["l", "m"]),
+                   (16, 7, ["m"])],
+    "iso_plaza": [(9, 6, ["..d", ".d.", "l.."]), (20, 9, ["dd", ".l"]), (17, 3, ["l"])],
+    "iso_plaza_b": [(12, 9, ["d..", ".dd", "..l"]), (20, 5, ["d", "l"]), (7, 7, ["l"]), (24, 8, ["d"])],
+}
+TOP_COLS = {"dirt": {"base": "#ad7757", "d": "#7a4841", "m": "#4d2b32", "l": "#c09473"},
+            "plaza": {"base": "#819796", "d": "#577277", "m": "#394a50", "l": "#a8b5b2"}}
+
+
+def clean_top(img, name):
+    tm, _ = masks()
+    cols = TOP_COLS["dirt" if "dirt" in name else "plaza"]
+    out = img.copy()
+    out[tm] = ci(cols["base"])
+    for x, y, art in TOP_MARKS[name]:
+        for dy, row in enumerate(art):
+            for dx, c in enumerate(row):
+                if c != "." and tm[y + dy, x + dx]:
+                    out[y + dy, x + dx] = ci(cols[c])
+    return out
+
+
 def raw_tiles(clean=True):
     """clean = the canonical set (borderless grass on the bank side + iso_cliff_top/_b, see banks());
     clean=False = the untouched raw test of 11-27 (raw_test/)."""
@@ -536,6 +564,8 @@ def raw_tiles(clean=True):
         t[n] = block(top, 12, base, None, up_dy=12)   # its 4 px side, the rest carried down (geometry only)
     if clean:
         t.update(banks())
+        for n in TOP_MARKS:
+            t[n] = clean_top(t[n], n)
     return t
 
 

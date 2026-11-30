@@ -131,6 +131,36 @@
 
 - 타격 지점(발 기준, 왼쪽이 −): `attack` 5번째 칼끝 (−28, +5) — 주인공 쪽으로 낮게 휘두름. `clash` 1번째 칼끝 (−21, +24).
 
+## 적 명암 보강 — 14개 파일 적용 (2026-11-30, 메인 요청 — 시안 승인 "B안으로 전부 적용")
+
+메인 검사(pixel-artist 기준): 적 그림 안쪽 명암 폭(L* 10~90%)이 리에트·NPC(59~88)보다 좁아, 회색조에서 고블린 피부·옷·다리가 한 덩어리로 보였음. 기준은 맞닿은 재질끼리 L* 12 이상, 폭 약 60, 파스텔 배경보다 어두운 형체 유지, 빛은 왼쪽 위, 40색 그대로.
+- **방식**: 각 빌드 스크립트가 만든 프레임(옛 파일과 픽셀까지 같음 — 14개 모두 대조 확인) 위에 `ArtSource/src/enemies/enemy_value.py`의 명암 단계를 내보내기 직전에 한 번 더 거침. 빌드 스크립트 `main()`에 연결해 둠(`moss_goblin.py` · `goblin_variants.py` · `ch2/vine_slinger.py` · `ch2/gear_rat.py` · `field/field_chars.py`(고블린만) · `field/top_field.py`(고블린만)) → 스크립트를 다시 돌려도 명암이 유지됨. `rust_fang`은 파이썬 꼭두각시라 `rust_fang.py`의 부위별 색 단계(`SKIN_HEAD` `SKIN_UP` `LEG` `LEG_FAR`)로 바꿈.
+  - **전투 고블린**(`moss_goblin` `_small` `_big` `stander` `vine_slinger`): 프레임마다 그 프레임을 만든 **포즈 뼈대**(`goblin_poses.py`, `_small`·`_big`은 발 기준으로 같은 비율로 줄이고 늘림)에서 가장 가까운 뼈로 청록 피부를 머리·몸통·팔·다리로 나눔(머리 뼈는 목 위에서 시작). 머리·몸통·팔은 한 단계 밝게, 그 왼쪽 위 절반은 한 단계 더(입·눈구멍 같은 `o`는 그대로), 다리는 한 단계 어둡게. 허리 천은 윗변 밝게·아래로 그늘(이끼 `z y p o` · `_big` 녹 `j i 2` · `vine_slinger` 담쟁이 `l k 2`). `stander`는 이끼가 온몸 윗변을 덮은 그림이라 천 처리는 뺌. 고글·눈·놋쇠·무기·외곽선은 그대로.
+  - **필드·탑다운 고블린**(32×32, 늘 서 있음): 같은 처리를 띠로 — 머리 = 피부 맨 윗줄부터 키의 36%, 다리 = 발에서 키의 30%.
+  - **기어쥐**(`gear_rat`, `gear_rat_field`, **B안**): 털을 세로줄마다 등(밝음 `5`) → `4` → `3` → `2` → 배(`1`)로, 주둥이 `u`/`v`, 발가락 분홍 `8`. 앞·뒤 모습(`idle_s` `idle_n`)은 주둥이 처리 없이.
+  - **숨쉬기·떨림 태그**(전투 `idle` `stance` `clash`, 필드 `idle*`): 1번째 프레임만 칠하고, 나머지는 원래와 같은 "윗몸 1px 이동"을 칠한 그림에 그대로 적용(외곽선을 다시 그린 몇 픽셀만 그 프레임에서 칠함) → **한 장 + 1px 숨쉬기** 규칙 그대로, 프레임 사이 경계가 튀지 않음.
+- **지킨 것(전부 대조 확인)**: 14개 모두 태그·프레임 수·프레임 시간·실루엣(불투명 범위) 그대로 = 발 기준점·타격 프레임 그대로, 팔레트 밖 색 0. `.meta` 그대로. 되돌리기: `Backups/enemy_value_before_20261130/<이름>.aseprite`를 덮어쓰기(+ 위 스크립트들의 명암 연결 줄을 빼기).
+
+| 파일 | 명암 폭 전 → 후 | 평균 L* 전 → 후 |
+|---|---|---|
+| `moss_goblin` | 54 → 70 | 38 → 47 |
+| `moss_goblin_small` | 60 → 76 | 39 → 46 |
+| `moss_goblin_big` | 45 → 76 | 34 → 43 |
+| `stander` | 61 → 61 | 38 → 46 |
+| `vine_slinger` | 45 → 76 | 33 → 42 |
+| `rust_fang` | 45 → 60 | 35 → 35 |
+| `gear_rat` | 44 → 51 | 30 → 34 |
+| `moss_goblin_field` | 59 → 76 | 38 → 45 |
+| `moss_goblin_small_field` | 60 → 76 | 39 → 44 |
+| `moss_goblin_big_field` | 45 → 71 | 32 → 38 |
+| `stander_field` | 68 → 68 | 35 → 41 |
+| `vine_slinger_field` | 45 → 76 | 32 → 40 |
+| `moss_goblin_top` | 60 → 76 | 38 → 46 |
+| `gear_rat_field` | 26 → 51 | 30 → 34 |
+
+- 잰 법: 메인 `pa_value.py`와 같음(`idle*`·`stance*` 프레임, 외곽에서 2px 안쪽 픽셀, L* 90% − 10%). `stander`는 원래 61로 기준을 넘었고(이끼 옷 `z`가 밝은 쪽 끝) 폭은 그대로지만 얼굴·몸이 밝아져 이끼·다리와 갈림. 쥐는 사용자가 고른 B안(바닥보다 어둡게)이라 51.
+- 확인 그림 `ArtSource/previews/enemy_value/`: `value_after_idle.png`(14개 1번째 대기, 색·회색조 전/후) · `value_after_moves.png`(전투 움직이는 태그: 고블린 attack·walk_in·death, big attack, small stagger, stander hurt, vine attack, 쥐 attack, rust_fang attack_big) · `value_after_moves_field.png`(필드 walk_in·idle) · GIF `value_after_<파일>__<태그>.gif`(왼쪽 전, 오른쪽 후) · 수치 `value_after_numbers.txt`. 시안 때 그림(`value_mock_*`)과 스크립트(`enemy_value_mock.py`)는 그대로 둠.
+
 ## 숲 배경 `Assets/Art/Environment/forest_bg.aseprite`
 - 240×140, 1프레임, 레이어(아래→위) `sky` `far` `mid` `ground` `front`. 원본: PixelLab Pro 장면 1장(`ArtSource/pixellab/bg/scene_v1.png`) → `ArtSource/src/environment/forest_bg.py`.
 - **바닥선 y=24(아래에서) = 돌다리 길 위**: 원본을 11px 위로 올리고 아래 11줄은 다리 벽돌을 이어 그림(맨 아래 3줄은 다리 밑 그림자). 장면 목업에서 발이 길 위에 섬을 확인.
@@ -457,6 +487,20 @@
   - `iso_house_b` `iso_house_c` `iso_mill`의 라벤더 돌벽은 회녹색이 된 길·바위·폐허 돌과 색이 달라요.
 - 확인 그림은 `ArtSource/previews/field/scrabling/rawcolor_village_forest.png`예요. 마을이 위, 숲이 아래이고, 왼쪽이 전(40색), 오른쪽이 후예요. 게임 데이터가 아니에요.
 - verify: Field 148/148 통과.
+
+## 필드 흙길·광장 칸 경계 지움 · 건물 색 맞춤 · 남은 결정 (2026-11-30, 사용자 직접)
+
+사용자가 남은 결정을 정해 줌: ① 흙길·광장 칸 경계 "네 추천대로 고치자" ② 따로 노는 건물 색 "맞춰야지" ③ 문지기 석상 크기 한도 넘음 "보스전 해봤는데 괜찮은 듯" → **그대로 둠** ④ PixLeroy 크레딧 "나중에 엔딩 크레딧에 넣어야지" → `Docs/CREDITS.md`에 줄 추가 ⑤ 3장 추가 변형(돌문 열린 모습·빈 홈, 잠든 각인석)은 사용자가 확인 뒤 알려 줌.
+- **흙길·광장**(`iso_dirt` `_b` `iso_plaza` `_b`, `scrabling_swap.py --raw`의 `clean_top()`): 원본 윗면은 앞 가장자리를 따라 흙덩이(흙)·밝고 어두운 줄(판석)이 있어 넓게 깔면 칸마다 격자가 보였음 → 풀처럼 **윗면은 바탕색 하나**(흙 `#ad7757`, 판석 `#819796`)에 흙덩이·자갈·잔금 몇 개만 가장자리에서 떨어진 안쪽에(`TOP_MARKS`, 변형마다 자리 다름). `_b`는 흙이 더 거칠게(덩이 5), 판석 `_b`는 이제 `iso_plaza`와 다른 그림. 옆면은 그대로.
+- **건물**(`rawcolor_field.py` `JOBS`에 추가, 사람이 만든 것이라 40색 팔레트 그대로 두고 그 색만 바꿈): 필드에 남은 청록 지붕·라벤더 돌벽을 필드 색으로.
+  - `iso_house_b`: 청록 지붕 → 붉은 지붕(`ROOF_RED` = Apollo red1~5), 라벤더 돌벽 → 회녹 돌(`WALL_STONE`, 바위·폐허와 같은 grey4~8)
+  - `iso_house_c` `_b`: 라벤더 돌벽 → 회녹 돌(초가지붕 그대로)
+  - `iso_mill` `_b`: 아래 돌 → 회녹 돌, 남색 벽돌 → Apollo blue0~2(지붕 그대로)
+  - `iso_woodcutter_hut` `_b`: 청록 지붕 → 이끼 초록 지붕(`ROOF_MOSS` = green0~4), 굴뚝 → 회녹 돌
+  - `iso_guild`: 짙은 청록 지붕·창유리 → 짙은 청회색(`ROOF_SLATE` = blue0~4)
+  - 나무·회반죽·문·창틀·놋쇠·간판은 그대로(다른 건물과 같은 40색).
+- 확인 그림 `ArtSource/previews/field/scrabling/rawcolor_village_forest.png`(마을: 흙길·광장·house_b). 되돌리기: `Backups/field_before_buildings_20261130/`(바꾼 12개). `.meta` 그대로.
+- 다시 만들 때 순서는 전과 같음: `rawcolor_field.py` → `scrabling_swap.py --raw`.
 
 ## 3장 보스 「문지기 석상」 `enemy_gate_statue` — 검수용 초안 (2026-11-28, 메인 요청 — 사용자: "석상 다듬게 해서 나한테 보고")
 - **게임에 안 넣음.** 파일은 `ArtSource/ch3/gate_statue.aseprite`이고, 스크립트는 `ArtSource/src/ch3/gate_statue.py`예요(`--no-build`면 미리보기만 만들어요).

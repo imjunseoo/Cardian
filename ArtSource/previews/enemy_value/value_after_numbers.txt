@@ -1,0 +1,15 @@
+sprite                     spread before -> after   mean L* before -> after
+moss_goblin                    54 -> 70               38 -> 47
+moss_goblin_field              59 -> 76               38 -> 45
+stander                        61 -> 61               38 -> 46
+stander_field                  68 -> 68               35 -> 41
+vine_slinger                   45 -> 76               33 -> 42
+vine_slinger_field             45 -> 76               32 -> 40
+gear_rat                       44 -> 51               30 -> 34
+gear_rat_field                 26 -> 51               30 -> 34
+moss_goblin_top                60 -> 76               38 -> 46
+moss_goblin_small              60 -> 76               39 -> 46
+moss_goblin_small_field        60 -> 76               39 -> 44
+moss_goblin_big                45 -> 76               34 -> 43
+moss_goblin_big_field          45 -> 71               32 -> 38
+rust_fang                      45 -> 60               35 -> 35

@@ -49,7 +49,8 @@ def build_tags():
 
 def main(build=True):
     a = Asset("Assets/Art/Enemies/moss_goblin.aseprite", 64, 48, ["body"], preview_bg=(214, 204, 228))
-    for name, frames, ms in build_tags():
+    from enemy_value import apply as value_pass          # value pass (2026-11-30): head / body lighter, legs darker
+    for name, frames, ms in value_pass("moss_goblin", build_tags()):
         a.tag(name, frames, ms)
     export(a, "enemies", build=build)
     print("tags:", [t[0] for t in a.tags], "frames:", len(a.frames))

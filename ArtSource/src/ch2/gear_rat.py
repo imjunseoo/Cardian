@@ -203,14 +203,15 @@ def field_tags():
 
 
 def main(build=True):
-    tags = build_tags()
+    from enemy_value import apply as value_pass          # value pass (2026-11-30): lit back, dark belly (option B)
+    tags = value_pass("gear_rat", build_tags())
     a = Asset("Assets/Art/Enemies/gear_rat.aseprite", 64, 48, ["body"], preview_bg=BG)
     for name, frames, ms in tags:
         a.tag(name, frames, ms)
     export(a, "ch2", build=build)
     st = tags[3][1][0]
     print(a.name, len(a.frames), "frames; stance height", 47 - np.where((st >= 0).any(1))[0].min() + 1)
-    ft = field_tags()
+    ft = value_pass("gear_rat_field", field_tags())
     b = Asset("Assets/Art/Enemies/gear_rat_field.aseprite", 32, 32, ["body"], preview_bg=BG)
     for name, frames, ms in ft:
         b.tag(name, frames, ms)

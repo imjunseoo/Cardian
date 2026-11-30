@@ -215,9 +215,16 @@ def fill_slits(frames, pts):
     return out
 
 
+def _valued(name, tags):
+    """the enemy value pass (2026-11-30, ArtSource/src/enemies/enemy_value.py) on the finished frames"""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "enemies"))
+    from enemy_value import apply
+    return apply(name, tags)
+
+
 def main(build=True):
     for out, tags in (("Assets/Art/Characters/heroine_field.aseprite", heroine()),
-                      ("Assets/Art/Enemies/moss_goblin_field.aseprite", goblin())):
+                      ("Assets/Art/Enemies/moss_goblin_field.aseprite", _valued("moss_goblin_field", goblin()))):
         a = Asset(out, 32, 32, ["body"], preview_bg=(214, 204, 228))
         for name, frames, ms in tags:
             a.tag(name, frames, ms)

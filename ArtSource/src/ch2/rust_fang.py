@@ -10,6 +10,9 @@ from outline_fix import unify_outline
 
 W = H = 64
 SKIN = "opqr"; SKIN_FAR = "0opq"
+# value pass (main 2026-11-30, enemy_value.py: touching materials >= 12 L* apart, lit from the top left): head and chest one
+# step lighter, legs one step darker (were all SKIN / SKIN_FAR)
+SKIN_HEAD = SKIN_UP = "oqrw"; LEG = "0opq"; LEG_FAR = "00op"
 RUST = "2ijg"; RUST_FAR = "02ij"
 IRON = "0123"; BRASS = "igh" + "n"; MOSS = "oyzz"; BONE = "3567"; HIDE = "0v2v"
 UP, FORE, THIGH, SHIN = 11.0, 11.0, 9.5, 9.5
@@ -69,8 +72,8 @@ def draw(p):
 
     # --- far leg, far arm
     kb = ik(hip_b, p["fb"], THIGH, SHIN, -p["bbend"])
-    limb(img, hip_b, kb, p["fb"], 5.0, 4.0, 3.2, SKIN_FAR)
-    foot(img, p["fb"], SKIN_FAR)
+    limb(img, hip_b, kb, p["fb"], 5.0, 4.0, 3.2, LEG_FAR)
+    foot(img, p["fb"], LEG_FAR)
     eb = ik(sh_b, hb, UP, FORE, 1)
     limb(img, sh_b, eb, hb, 4.2, 3.6, 3.2, SKIN_FAR)
     paint(img, capsule(W, H, ((eb[0] + hb[0]) / 2, (eb[1] + hb[1]) / 2), hb, 3.9, 3.6), IRON, lit=0, dark=1)   # far bracer
@@ -86,7 +89,7 @@ def draw(p):
     belly = (pel[0] + ux * 5.0 - nx * 1.0, pel[1] + uy * 5.0 - ny * 1.0)
     paint(img, ellipse(W, H, belly, 10.5, 9.0), SKIN, lit=1, dark=2)
     chm = (chest[0] + ux * -2.0, chest[1] + uy * -2.0)
-    paint(img, ellipse(W, H, chm, 12.0, 9.5, rot=math.degrees(math.atan2(uy, ux)) + 90), SKIN, lit=2, dark=2)
+    paint(img, ellipse(W, H, chm, 12.0, 9.5, rot=math.degrees(math.atan2(uy, ux)) + 90), SKIN_UP, lit=2, dark=2)
     paint(img, capsule(W, H, (sh_b[0] - nx * 2, sh_b[1] - ny * 2), (pel[0] - nx * 9 + ux * 3, pel[1] - ny * 9 + uy * 3), 1.3),
           "0122", lit=0, dark=0)                                                 # strap across the chest
     for k in range(3):                                                           # belly scar
@@ -101,9 +104,9 @@ def draw(p):
 
     # --- near leg
     kf = ik(hip_f, p["ff"], THIGH, SHIN, -p["fbend"])
-    limb(img, hip_f, kf, p["ff"], 5.4, 4.4, 3.4, SKIN)
+    limb(img, hip_f, kf, p["ff"], 5.4, 4.4, 3.4, LEG)
     paint(img, capsule(W, H, kf, kf, 3.4), IRON, lit=1, dark=1)                 # knee cap
-    foot(img, p["ff"], SKIN)
+    foot(img, p["ff"], LEG)
 
     # --- head
     head_group(img, head, p["jaw"], p["open"], p["jx"])
@@ -142,13 +145,13 @@ def head_group(img, c, jaw, opened, jx=0.0):
     paint(img, ellipse(W, H, gc, 2.4, 2.4), BRASS)
     put(img, int(gc[0]), int(gc[1]), "0")
     skull = ellipse(W, H, (cx, cy - 0.5), 9.5, 8.0, rot=-6) | ellipse(W, H, (cx - 7.5, cy + 2.0), 4.2, 3.6)
-    paint(img, skull, SKIN, lit=2, dark=2)
+    paint(img, skull, SKIN_HEAD, lit=2, dark=2)
     # iron bracket bolting the gear to the cheek
     paint(img, capsule(W, H, (cx + 4.5, cy + 3.0), (gc[0] + 2.0, gc[1] - 0.5), 2.0, 1.6), IRON, lit=1, dark=0)
     put(img, int(cx + 4), int(cy + 3), "h")
     # near ear: long, pointing back-up, notched
     ear = poly(W, H, [(cx + 4, cy - 4), (cx + 16, cy - 14), (cx + 13, cy - 6), (cx + 14.5, cy - 4.5), (cx + 9, cy + 3)])
-    paint(img, ear, SKIN, lit=1, dark=1)
+    paint(img, ear, SKIN_HEAD, lit=1, dark=1)
     paint(img, poly(W, H, [(cx + 7, cy - 2), (cx + 13, cy - 9), (cx + 10, cy - 1)]), "oopp", lit=0, dark=0, edge=False)
     # rusted helmet plate over the crown + iron spike + moss
     paint(img, poly(W, H, [(cx - 8, cy - 5.5), (cx - 2, cy - 10), (cx + 5, cy - 9), (cx + 7, cy - 4.5), (cx + 1, cy - 5.5),

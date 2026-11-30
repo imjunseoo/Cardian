@@ -26,6 +26,13 @@ def goblin():
     return [("idle", place(clip("top/g_idle")), 150), ("walk_in", place(clip("top/g_walk")), 100)]
 
 
+def _valued(name, tags):
+    """the enemy value pass (2026-11-30, ArtSource/src/enemies/enemy_value.py) on the finished frames"""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "enemies"))
+    from enemy_value import apply
+    return apply(name, tags)
+
+
 def main(build=True):
     for n, img in props().items():
         h, w = img.shape
@@ -33,7 +40,7 @@ def main(build=True):
         a.add(img, 100)
         export(a, "field", build=build, previews=False)
     for out, tags in (("Assets/Art/Characters/heroine_top.aseprite", heroine()),
-                      ("Assets/Art/Enemies/moss_goblin_top.aseprite", goblin())):
+                      ("Assets/Art/Enemies/moss_goblin_top.aseprite", _valued("moss_goblin_top", goblin()))):
         a = Asset(out, 32, 32, ["body"], preview_bg=(214, 204, 228))
         for name, frames, ms in tags:
             a.tag(name, frames, ms)

@@ -191,26 +191,27 @@ def stander_field(name, frames):
 
 
 def main(build=True):
+    from enemy_value import apply as value_pass          # value pass (2026-11-30): head / body lighter, legs darker
     a = Asset("Assets/Art/Enemies/stander.aseprite", 64, 48, ["body"], preview_bg=(214, 204, 228))
-    for name, frames, ms in battle_tags():
-        a.tag(name, stander_battle(name, frames), ms)
+    for name, frames, ms in value_pass("stander", [(n, stander_battle(n, f), ms) for n, f, ms in battle_tags()]):
+        a.tag(name, frames, ms)
     export(a, "enemies", build=build)
     print(a.name, [t[0] for t in a.tags], len(a.frames), "frames")
     a = Asset("Assets/Art/Enemies/stander_field.aseprite", 32, 32, ["body"], preview_bg=(214, 204, 228))
-    for name, frames, ms in field_tags():
-        a.tag(name, stander_field(name, frames), ms)
+    for name, frames, ms in value_pass("stander_field", [(n, stander_field(n, f), ms) for n, f, ms in field_tags()]):
+        a.tag(name, frames, ms)
     export(a, "field", build=build)
     print(a.name, [t[0] for t in a.tags], len(a.frames), "frames")
     for suffix, v in (("small", SMALL), ("big", BIG)):
         a = Asset(f"Assets/Art/Enemies/moss_goblin_{suffix}.aseprite", 64, 48, ["body"], preview_bg=(214, 204, 228))
-        for name, frames, ms in battle_tags():
-            a.tag(name, battle_variant(name, frames, v), ms)
+        for name, frames, ms in value_pass(f"moss_goblin_{suffix}", [(n, battle_variant(n, f, v), ms) for n, f, ms in battle_tags()]):
+            a.tag(name, frames, ms)
         export(a, "enemies", build=build)
         print(a.name, [t[0] for t in a.tags], len(a.frames), "frames")
         a = Asset(f"Assets/Art/Enemies/moss_goblin_{suffix}_field.aseprite", 32, 32, ["body"],
                   preview_bg=(214, 204, 228))
-        for name, frames, ms in field_tags():
-            a.tag(name, field_variant(name, frames, v), ms)
+        for name, frames, ms in value_pass(f"moss_goblin_{suffix}_field", [(n, field_variant(n, f, v), ms) for n, f, ms in field_tags()]):
+            a.tag(name, frames, ms)
         export(a, "field", build=build)
         print(a.name, [t[0] for t in a.tags], len(a.frames), "frames")
 
