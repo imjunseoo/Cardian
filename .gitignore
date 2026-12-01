@@ -65,3 +65,14 @@ Thumbs.db
 # Downloaded asset packs: keep the extracted files, not the original archives
 ArtSource/third_party/**/_archives/
 ArtSource/third_party/**/*.zip
+
+# 외부 에셋 원본·파생 그림(재배포 금지 · AI 학습 금지 라이선스) — 공개 저장소에 올리지 않고 PC에만 둔다(2026-12-01)
+/ArtSource/third_party/
+/ArtSource/drafts/admurin/
+/ArtSource/previews/enemies/admurin/
+/ArtSource/ch3/gate_statue.aseprite
+/ArtSource/fx/tmp/_third_party/
+/ArtSource/fx/previews/third_party/
+/ArtSource/previews/ch3/gate_statue*
+/Assets/Art/Enemies/adm_*
+/Assets/Art/Enemies/gate_statue.aseprite*
