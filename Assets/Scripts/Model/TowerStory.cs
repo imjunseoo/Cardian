@@ -60,7 +60,7 @@ namespace Cardian
         {
             if (!Active(s) || s.Quest == null || s.Quest.Stage != QuestStage.Active) return 0;
             if (floor == 5 && s.Quest.Count == 1) { s.Quest.Progress(); return 3; }
-            if (floor >= 10 && s.Quest.Count == 2)
+            if (floor == Tower.TopFloor && s.Quest.Count == 2)
             {
                 s.Quest.Progress();
                 s.BlankCards = BlankCards;
@@ -88,6 +88,8 @@ namespace Cardian
         /// <summary>HUD 목표 줄 id(대본 3절).</summary>
         public static string GoalId(GameState s)
         {
+            var g2 = TowerStory2.GoalId(s); // 2부(09 4절)
+            if (g2 != null) return g2;
             var q = s.Quest;
             if (q == null) return null;
             switch (q.Stage)
@@ -103,6 +105,7 @@ namespace Cardian
 
         public static string GoalFallback(string id)
         {
+            if (TowerStory2.GoalFallback(id) is string g2) return g2;
             switch (id)
             {
                 case "ch1_goal_guild": return "길드로 출근하기";
@@ -175,7 +178,8 @@ namespace Cardian
             Put(s, r, EvDewcap, MinaOpen(s) && r.Floor >= 1 && r.Floor <= 4);
         }
 
-        static void Put(GameState s, TowerRun r, string ev, bool want)
+        /// <summary>그 층의 아직 안 간 글 이벤트(없으면 만남) 칸 하나를 곁가지 이벤트 ev로 바꾼다(한 판에 한 번). TowerStory2도 쓴다.</summary>
+        internal static void Put(GameState s, TowerRun r, string ev, bool want)
         {
             if (!want || r.Content.ContainsValue(ev) || r.Flags.Contains(ev)) return;
             string pick = null;
@@ -183,7 +187,7 @@ namespace Cardian
             {
                 foreach (var kv in r.Kinds)
                     if (kv.Value == kind && !r.Done.Contains(kv.Key) && !r.Visited.Contains(kv.Key)
-                        && r.Content.TryGetValue(kv.Key, out var c) && c != EvToolbox && c != EvDewcap) { pick = kv.Key; break; }
+                        && r.Content.TryGetValue(kv.Key, out var c) && !TowerEvents.IsStory(c)) { pick = kv.Key; break; }
                 if (pick != null) break;
             }
             if (pick == null) return;
@@ -201,7 +205,7 @@ namespace Cardian
                 for (int i = Ch1.MinaCount(s); i < Ch1.MinaGoal; i++) s.Flags.Add(Ch1.PickFlag(Ch1.MinaPick, "tower", i, 0));
                 return "story:" + key;
             }
-            return null;
+            return TowerStory2.Pick(s, key); // 2부 곁가지 · 벽화 귀퉁이(09 11-3)
         }
 
         // ───────────── 전투 안내(04 tut_*)를 탑 싸움에 묶기 ─────────────

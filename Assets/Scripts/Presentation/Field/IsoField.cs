@@ -153,6 +153,7 @@ namespace Cardian
         bool VillageShop(Thing th)
         {
             if (_tower || _smith == null) return false;
+            if (th.Id == "engraver" && TowerStory2.Stage(State) == 4 && State.Flags.Add("tw2_after_mirel")) { PlayThen(new List<string> { "ch3_tw_after_mirel" }, OpenCardShop); return true; } // 2장 끝 뒤 미렐 한마디(갑을 고침) → 각인대
             if (th.Id == "engraver") { TipOnce("tw_shop", OpenCardShop, new[] { "ch1_tw_mirel_1", "ch1_tw_mirel_2", "ch1_tw_mirel_3", "ch1_tw_mirel_4" }, "tut_tw_shop_1", "tut_tw_shop_2"); return true; } // 흐름표 31
             if (th.Id != "torben") return false;
             if (DebugAutomation.Flag("-cdTowerAuto")) { OpenSmith(); return true; }
@@ -252,6 +253,8 @@ namespace Cardian
                 _ when w.StartsWith("side:") => Ch2.SideActive(s, w.Substring(5)),
                 // 3장(07): 길드 앞 장면 · 뿌리 길 · 도윈의 모닥불 · 문양 셋 · 돌문 · 안쪽 길 · 석상 뒤 · 곁가지
                 "ch3" => Ch3.Active(s),
+                "ch3tw1" => Ch3.Active(s) || TowerStory2.Stage(s) >= 1,   // 나무꾼: 3장 또는 탑 2부 t1~
+                "ch3tw2" => Ch3.Active(s) || TowerStory2.Stage(s) >= 2,   // 양치기 할멈: 3장 또는 탑 2부 t2~
                 "ch3gate" => Ch3.Active(s) && Ch3.StepOf(s) == Ch3.Step.Gate,
                 "ch3path" => s.Has(Ch3.Joined),
                 "ch3camp" => s.Has(Ch3.Joined),
@@ -362,6 +365,8 @@ namespace Cardian
             }
             if (MapName == "guild_hall" && TwOn && State.Quest != null && State.Quest.Stage == QuestStage.Offered && !State.Has(TowerStory.MoaIntro))
                 StartCoroutine(MoaIntroScene()); // 탑 출근판: 길드 홀 첫 입장 = 모아의 의뢰(흐름표 2)
+            if (MapName == "mornhill" && TowerStory2.Ready(State) && !State.Has(TowerStory2.Open)) StartCoroutine(Tw2OpenScene());             // 2부: 길드 문 앞 미렐(09 5-1)
+            if (MapName == "guild_hall" && State.Has(TowerStory2.Open) && !State.Has(TowerStory2.Accepted)) StartCoroutine(Tw2MoaScene());     // 2부: 모아의 도장(09 5-2)
             BuildHero();
             BuildUi();
             if (Ch3.Active(State)) StartCoroutine(Ch3Enter()); // 3장: 지도에 들어올 때의 장면 · 미렐 · 이펙트
@@ -1917,6 +1922,7 @@ namespace Cardian
         {
             if (Ch3.Active(State)) { TalkNpc3(th); return; }
             if (Ch2.Active(State)) { TalkNpc2(th); return; }
+            if (TalkNpcTower2(th)) return; // 탑 출근판 2부(대본 09 10·11절)
             if (TalkNpcTower(th)) return; // 탑 출근판 1장(대본 08 4·7절)
             var talk = Ch1.TalkTo(th.Id, State);
             if (talk.Lines.Count == 0) return;

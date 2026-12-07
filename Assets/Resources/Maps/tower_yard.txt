@@ -1,0 +1,12 @@
+; tower_yard — Tools/build_maps.py가 만든 파일(직접 고치지 말고 스크립트를 고칠 것). 줄 = gy, 글자 = gx.
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+ffffffffff 
+fffffSffff 
+     f     

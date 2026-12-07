@@ -115,7 +115,8 @@ namespace Cardian
         /// <summary>예전 이름(이긴 칸마다 1~2개) — 지금은 FromFight를 쓴다.</summary>
         public static List<string> Roll(Rng rng, int floor, bool boss) => FromFight(rng, floor, 2, boss);
 
-        static bool In(LootDef d, int floor) => floor >= d.MinFloor && floor <= d.MaxFloor;
+        // 11층~ 유적 전용 유실물이 생기기 전까지는 10층 표를 그대로 씀(빈 후보로 멈추지 않게)
+        static bool In(LootDef d, int floor) { floor = Math.Min(floor, Tower.TopFloor); return floor >= d.MinFloor && floor <= d.MaxFloor; }
 
         /// <summary>하나 뽑기: 등급 굴림(층×3 + bonus) → 그 등급(없으면 아래 등급)에서 층대가 맞는 것.</summary>
         public static LootDef One(Rng rng, int floor, int bonus)

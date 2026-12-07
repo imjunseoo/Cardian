@@ -80,7 +80,8 @@ namespace Cardian
             if (int.TryParse(DebugAutomation.Arg("-cdTower"), out int tf)) // 캡처용: 탑 그 층에서 새 판을 시작한 상태로
             {
                 Tower.Begin(State, DebugAutomation.Seed ?? 7);
-                if (tf > 1) Tower.PlanFloor(State, Mathf.Clamp(tf, 1, Tower.TopFloor));
+                if (tf > Tower.TopFloor) State.Flags.Add(Tower.Part2Flag); // 11층~은 안개가 열린 상태로
+                if (tf > 1) Tower.PlanFloor(State, Mathf.Clamp(tf, 1, Tower.Part2Top));
                 State.Map = State.Run.Layout; State.PosX = State.PosY = -1f;
             }
             if (DebugAutomation.Flag("-cdGiveItems")) // 캡처용: 소모품·장비를 하나씩(16절 화면 확인)
@@ -90,7 +91,7 @@ namespace Cardian
                 State.Hp = 28;
             }
             if (int.TryParse(DebugAutomation.Arg("-cdSilver"), out int silver)) State.Silver = silver; // 캡처용: 은화
-            if (int.TryParse(DebugAutomation.Arg("-cdTwStage"), out int tws)) TowerStory.DebugStage(State, tws); // 캡처용: 탑 출근판 단계
+            if (int.TryParse(DebugAutomation.Arg("-cdTwStage"), out int tws)) { if (tws >= 6) TowerStory2.DebugStage(State, tws); else TowerStory.DebugStage(State, tws); } // 캡처용: 탑 출근판 단계(6~10 = 2부)
             if (DebugAutomation.Arg("-cdMapAt") is string ma && ma.Split(':') is var mp && mp.Length == 3 && float.TryParse(mp[1], out float mx) && float.TryParse(mp[2], out float my))
             { State.Map = mp[0]; State.PosX = mx; State.PosY = my; } // 캡처용: 지도:x:y에서 시작
             if (DebugAutomation.Arg("-cdForge") is string fg) foreach (var kv in fg.Split(',')) { var p = kv.Split(':'); if (p.Length == 2 && int.TryParse(p[1], out int lv)) State.Forged[p[0]] = lv; } // 캡처용: 무기:단계
@@ -135,6 +136,12 @@ namespace Cardian
                 {
                     var l = StoryDb.Get(id);
                     if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch3.TipTarget(id) });
+                }
+                // 탑 2부: 문지기 석상(체력제) · 사슬 걸기 · 흘려받기(TowerStory2.BattleTips, 글은 ch3·tower2.json)
+                foreach (var id in TowerStory2.BattleTips(moment, m.Turn, alive, m.Hand, State))
+                {
+                    var l = StoryDb.Get(id);
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = id.StartsWith("tut_tw_statue_") ? "enemy" : Ch3.TipTarget(id) });
                 }
                 return pages;
             };

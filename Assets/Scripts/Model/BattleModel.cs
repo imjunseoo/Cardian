@@ -48,7 +48,7 @@ namespace Cardian
         /// <summary>사슬 걸기에 맞음: 이번 턴 공격 피해 −n(턴마다 0으로).</summary>
         public int Weak;
         /// <summary>문지기 석상이 넘겨 준 시험 수(체력 = 남은 시험).</summary>
-        public int Passed => Def.Statue ? Def.MaxHp - Hp : 0;
+        public int Passed => Def.Trial ? Def.MaxHp - Hp : 0;
         public bool Alive => Hp > 0;
         public BattleFoe(EnemyDef def) { Def = def; Hp = def.MaxHp; }
     }
@@ -413,7 +413,7 @@ namespace Cardian
             for (int i = 0; i < Foes.Count; i++)
             {
                 var f = Foes[i];
-                if (!f.Alive || f.Def.Statue) continue;
+                if (!f.Alive || f.Def.Trial) continue;
                 got[i] = Math.Min(Math.Max(0, dmg), f.Hp);
                 f.Hp -= got[i];
             }
@@ -434,7 +434,7 @@ namespace Cardian
         }
 
         /// <summary>지목한 적이 문지기 석상(돌)인가 — 공격 카드는 튕긴다(07 6절).</summary>
-        public bool FocusIsStone => Foes[Focus].Def.Statue;
+        public bool FocusIsStone => Foes[Focus].Def.Trial;
 
         /// <summary>돌에 튕김: 공격 카드의 피해를 0으로(예상 값에도 같게).</summary>
         public static void Bounce(List<SlotAction> plan)
@@ -609,7 +609,7 @@ namespace Cardian
             dmg = Math.Max(0, dmg);
             var f = Cur;
             if (!f.Alive) return 0;
-            if (f.Def.Statue) dmg = 0; // 돌: 공격으로는 깎이지 않는다(시험은 경합으로만)
+            if (f.Def.Trial) dmg = 0; // 돌: 공격으로는 깎이지 않는다(시험은 경합으로만)
             f.Hp = Math.Max(0, f.Hp - dmg);
             if (dmg > 0 && HitSlot >= 0 && Acting < 0) f.LastHitSlot = HitSlot;
             if (dmg > 0 && Acting < 0 && ValidSlot(HitSlot))
@@ -727,8 +727,8 @@ namespace Cardian
                 }
                 else
                 {
-                    int keys = foe.Def.Statue ? Stats.TrialKeys(foe.Passed) : foe.Def.ClashKeys;
-                    float time = foe.Def.Statue ? Stats.TrialTime(keys) : Stats.ClashTime;
+                    int keys = foe.Def.Trial ? Stats.TrialKeys(foe.Passed) : foe.Def.ClashKeys;
+                    float time = foe.Def.Trial ? Stats.TrialTime(keys) : Stats.ClashTime;
                     if (Slots[slot] == "deft_parry") // 흘려받기: 키 −1(최소 3)
                     {
                         if (keys == 0) keys = Rng.Range(Stats.ClashMinKeys, Stats.ClashMaxKeys + 1);
@@ -789,7 +789,7 @@ namespace Cardian
             if (Clash.State == ClashState.Success)
             {
                 var tf = Foes[last.Foe];
-                if (tf.Def.Statue)
+                if (tf.Def.Trial)
                 {
                     // 시험 한 칸 넘김(07 15절): 체력 = 남은 시험. 셋을 넘으면 승리. 돌려주는 값 = 넘은 시험 수
                     tf.Hp = Math.Max(0, tf.Hp - 1);

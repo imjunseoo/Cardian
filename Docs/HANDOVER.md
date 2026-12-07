@@ -3,6 +3,11 @@
 > 사용자: "그만, 여기까지 하고 남은작업 정리해둬, 세션초기화돼면 다시시작할거야"
 > 새로 시작한 메인 세션은 이 문서부터 읽고, 자세한 것은 `Docs/DEV_LOG.md` 끝(v0.6.0~v0.6.3)과 `Docs/CH1_PLAN.md` 5절을 본다.
 
+## 0-7. 탑 2부 · 공개 저장소 (2026-12-01) — v0.16.0
+- **지금 게임 구조**: 탑 로그라이크(Docs/GDD_TOWER.md). 1부 1~10층 + 1장(대본 08), **2부 11~20층 + 2장 「붉은 나무 아래」(대본 09 v0.2)**. 규칙 `Model/Tower.cs`·`TowerStory.cs`(1장)·`TowerStory2.cs`(2부), 연출 `IsoField.Tower/Story/Story2.cs`. 2부 결정은 09 ⚑ 표(1A 2A 3B 4A 5A 6A 7A).
+- **GitHub 공개 저장소** https://github.com/imjunseoo/Cardian (origin, main). 재배포·AI 학습 금지 에셋은 이력에서 지우고 `.gitignore` 끝에 넣음 — 새 외부 에셋은 라이선스 먼저 보기. 커밋·push는 사용자가 시킬 때만.
+- **방향(12-02 사용자)**: 한 판 최대 20층이 게임의 전부. 이야기는 2장 끝에서 열린 결말로 멈춤(3장·21층 이후 없음, 새 에셋 못 만듦). 다음은 핵심 루프 다듬기(수치 · 조작감 · UI · 연출) + 사용자 플레이 의견.
+
 ## 나중에 할 일 (사용자 지시로 미뤄 둔 것)
 - **2장 그림을 PixelLab으로 다시 다듬기** — 사용자(2026-11-26): "지금은 픽셀랩 토큰이 모자라서, 디테일작업을 안하고 너가 준 시안대로 쓸건데, 나중에 Pixellab 토큰들어오면 pixellab으로 전부 다시 다 다듬을 거니까". 크레딧 충전(12월 20일) 뒤, **사용 횟수는 그때 사용자 허락을 다시 받고**, 도트 초기 제작 세션(`local_022d37cd-edd3-4f48-841c-fc5f71618652`)이 한다. 그때까지 시안 그대로 쓰고 디테일 손질은 하지 않음.
   - 대상(목록·자리는 공유 노트 `dot_first_ch2.md`, 스크립트 `ArtSource/src/ch2/`): 적 `vine_slinger`(+field)·`rust_fang`(태그 14)·`gear_rat`(+field) / 인물 `npc_mirel`·`npc_guruk`·`npc_woodcutter`·`npc_shepherd`·`npc_sheep`, 초상 `portrait_mirel`(모아 초상 바탕이라 닮음 → 따로 생긴 얼굴로)·`portrait_guruk` / 지형·소품 `iso_colonnade_floor` 3종·`iso_col_pillar`(+broken)·`iso_col_arch`(+_b)·`iso_rubble`·`iso_woodcutter_hut`(+_b)·`iso_woodpile`·`iso_stump_axe`·`iso_stepping_stone`·`iso_trace_hat`·`iso_goblin_hut` / 가구 `home_wool_rug`·`home_mill_model`·`home_gear_chime`·`home_mushroom_pot`·`home_plate_frame`(+_b) / 전투 배경 `colonnade_bg`·`cellar_bg` / FX `fx_deflect`·`fx_boss_wind`·`fx_boss_chomp`·`fx_boss_jam`, 리에트 `deflect`·`deflect_2`.

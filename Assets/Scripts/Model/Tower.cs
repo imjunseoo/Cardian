@@ -148,13 +148,62 @@ namespace Cardian
             new TowerEvent { Id = TowerStory.EvDewcap, Title = "샘가 이슬갓", Lines = new[] { "그늘진 샘가에 이슬갓이 돋았다.", "갓마다 이슬이 맺혔다." },
                 Choices = new[] { C("세 송이 딴다", EventEffect.Story, 0, "이슬갓. 수프 한 그릇 몫.", TowerStory.EvDewcap),
                                   C("지나간다", EventEffect.None, 0, "이슬갓은 다음에 따기로 했다.") } },
+            // 2부(09 11-1 · 11-2 · 11-3): 나무꾼의 도끼 · 솜털이, 또 · 벽화 귀퉁이(한 번)
+            new TowerEvent { Id = TowerStory2.EvAxe, Title = "베다 만 그루터기", Lines = new[] { "붉은 잎 깔린 비탈에 베다 만 그루터기.", "도끼 하나가 박힌 채 이끼가 앉았다." },
+                Choices = new[] { C("도끼와 가지를 챙긴다", EventEffect.Story, 0, "자루의 이름은 지워져 읽을 수 없다.", TowerStory2.EvAxe),
+                                  C("그대로 둔다", EventEffect.None, 0, "그루터기는 그대로 두었다. 어디 안 간다.") } },
+            new TowerEvent { Id = TowerStory2.EvSheep, Title = "위를 보는 양", Lines = new[] { "고블린 둘이 양 한 마리를 에워쌌다.", "양은 아랑곳없이 위쪽만 보고 서 있다." },
+                Choices = new[] { C("쫓아낸다(HP -8)", EventEffect.Story, 0, "솜털이를 안고 내려가기로 했다.", TowerStory2.EvSheep),
+                                  C("지나간다", EventEffect.None, 0, "솜털이는 다음에 데려가기로 했다.") } },
+            new TowerEvent { Id = TowerStory2.EvCarriers, Title = "벽화 귀퉁이", Lines = new[] { "벽화 아래 귀퉁이에 작은 그림.", "등짐 진 이들이 돌잎을 나른다." },
+                Choices = new[] { C("들여다본다", EventEffect.Story, 0, "귀가 뾰족한 이들이다.", TowerStory2.EvCarriers),
+                                  C("지나간다", EventEffect.None, 0, "벽화는 위로 계속 이어진다.") } },
         };
+
+        // ── 2부(09 11-3 · 11-4): 11층부터 만남 = 구룩·미나(2부판), 글 이벤트 = 공통 + 층대 것 ──
+        public static readonly TowerEvent[] Npc2 =
+        {
+            new TowerEvent { Id = "npc_guruk_2", Npc = "guruk", Title = "구룩", Lines = new[] { "여기까지 장사하러 왔지. 하나 사 갈래?", "붉은 잎 밑에선 물건이 잘 안 썩더라고." },
+                Choices = new[] { C("물건을 고른다(HP -8)", EventEffect.HurtForArtifact, 8, "등짐을 날라 주고, 이상한 물건을 받았다."), C("잡동사니를 받는다(HP -6)", EventEffect.HurtForLoot, 2, "등짐을 날라 주고, 보따리째 받았다."), C("사양한다", EventEffect.None, 0, "“흥, 다음엔 사.”") } },
+            new TowerEvent { Id = "npc_mina_2", Npc = "mina", Title = "미나", Lines = new[] { "도시락 배달, 오늘은 좀 멀리 왔어.", "아가씨 것도 있으니까 둘이 나눠 먹어." },
+                Choices = new[] { C("지금 먹는다", EventEffect.Heal, 18, "따뜻하다. 힘이 난다."), C("아껴 둔다", EventEffect.MaxHp, 3, "주머니가 든든하다."), C("주운 걸 받는다", EventEffect.Loot, 1, "미나가 주머니에서 반짝이는 걸 꺼냈다.") } },
+        };
+
+        /// <summary>11~15층(뿌리 길 · 붉은 나무) 글 이벤트.</summary>
+        public static readonly TowerEvent[] TextRoot =
+        {
+            new TowerEvent { Id = "ev_leaf_fall", Title = "바람 없는 잎", Lines = new[] { "바람이 없는데 붉은 잎이 떨어진다.", "잎마다 결이 또렷하다." },
+                Choices = new[] { C("잎을 줍는다", EventEffect.Card, 0, "잎맥이 칼의 결처럼 보였다."), C("그냥 지나간다", EventEffect.Heal, 4, "잎 밟는 소리만 따라왔다.") } },
+            new TowerEvent { Id = "ev_old_camp", Title = "식은 모닥불 자리", Lines = new[] { "돌 셋을 둘러 놓은 모닥불 자리.", "재는 오래전에 식었다." },
+                Choices = new[] { C("불을 다시 지핀다", EventEffect.Heal, 10, "잠깐 몸을 녹였다."), C("재를 헤집는다", EventEffect.Loot, 1, "재 밑에서 쓸 만한 것이 나왔다.") } },
+        };
+
+        /// <summary>16~19층(벽화 계단) 글 이벤트.</summary>
+        public static readonly TowerEvent[] TextRuin =
+        {
+            new TowerEvent { Id = "ev_glyph_stone", Title = "깨어나는 각인석", Lines = new[] { "벽에 박힌 각인석이 깜박인다.", "손을 대면 푸른빛이 번진다." },
+                Choices = new[] { C("손을 댄다", EventEffect.MaxHp, 5, "푸른빛이 손끝에서 몸으로 번졌다."), C("빼낸다(HP -8)", EventEffect.HurtForArtifact, 8, "돌이 빠지며 손등을 긁었다."), C("그대로 둔다", EventEffect.None, 0, "빛이 천천히 잦아든다.") } },
+        };
+
+        /// <summary>그 층에서 고를 글 이벤트: 1부 = 공통, 11~15 = 공통 + 뿌리 길, 16~ = 공통 + 벽화 계단.</summary>
+        public static List<TowerEvent> TextFor(int floor)
+        {
+            var l = new List<TowerEvent>(Text);
+            if (floor > Tower.TopFloor) l.AddRange(floor <= 15 ? TextRoot : TextRuin);
+            return l;
+        }
+
+        /// <summary>한 번뿐인 곁가지 이벤트인가(TowerStory.Put이 다른 곁가지 칸을 덮지 않게).</summary>
+        public static bool IsStory(string id) { foreach (var e in Story) if (e.Id == id) return true; return false; }
 
         public static TowerEvent Get(string id)
         {
             foreach (var e in Story) if (e.Id == id) return e;
             foreach (var e in Text) if (e.Id == id) return e;
+            foreach (var e in TextRoot) if (e.Id == id) return e;
+            foreach (var e in TextRuin) if (e.Id == id) return e;
             foreach (var e in Npc) if (e.Id == id) return e;
+            foreach (var e in Npc2) if (e.Id == id) return e;
             return null;
         }
 
@@ -192,14 +241,35 @@ namespace Cardian
 
     public static class Tower
     {
-        public const int TopFloor = 10;
+        public const int TopFloor = 10;      // 1부(시작의 숲) 꼭대기
+        public const int Part2Top = 20;      // 2부(붉은 나무 · 유적) 꼭대기(09 ⚑1 A)
+        public const string Part2Flag = "tower_open_2"; // 10층 위 안개가 열림(2부 이야기가 켬)
         public const float StairHeal = 0.2f;
+        /// <summary>보물상자에 아티팩트(셋 중 하나)가 들 확률 %(12-02 사용자: 일반 적 = 카드, 아티팩트는 우두머리·보물상자·일부 이벤트에서만).</summary>
+        public const int ChestArtifactPct = 40;
+
+        /// <summary>
+        /// 층별 적 세기(사용자 12-02 난이도 곡선: 1~3 아주 쉽게 · 4~10 적당히 어렵게 · 10~15 어렵게 · 15~20 아주 어렵게).
+        /// [층] = 체력 배수 · 공격 더함. 수치는 Editor/BalanceSim으로 맞춘다(Docs/balance/).
+        /// </summary>
+        /// 시뮬레이션(마을 성장 · 보통 손, Docs/balance/sim_after.md): 3층까지 거의 안 쓰러짐 · 10층 넘김 약 76% · 15층 넘김 약 42% · 20층 정복 약 9%.
+        /// 16층(돌문 안)부터 한 단 크게 뛴다.
+        public static readonly float[] FoeHpCurve = { 1f, 1f, 1f, 1.05f, 1.15f, 1.25f, 1.3f, 1.35f, 1.42f, 1.5f, 1.6f, 1.9f, 2f, 2.1f, 2.2f, 2.3f, 3.6f, 4f, 4.4f, 4.8f, 4.4f };
+        public static readonly int[] FoeAtkCurve = { 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 9, 10, 11, 12, 10 };
+        public static float FoeHp(int f) => FoeHpCurve[Math.Max(1, Math.Min(FoeHpCurve.Length - 1, f))];
+        public static int FoeAtk(int f) => FoeAtkCurve[Math.Max(1, Math.Min(FoeAtkCurve.Length - 1, f))];
         public const string Entrance = "mornhill";
         public const float EntranceX = 24f, EntranceY = 3f; // 숲 어귀(탑 입구) 안쪽 — 귀환석이 떨어뜨리는 곳
         public static readonly string[] Layouts = { "tower_a", "tower_b", "tower_c" };
+        public static readonly string[] RedLayouts = { "tower_red_a", "tower_red_b", "tower_red_c" };    // 11~14층 뿌리 길(09 ⚑5 A: 숲 틀 + 붉은 잎)
+        public static readonly string[] RuinLayouts = { "tower_ruin_a", "tower_ruin_b", "tower_ruin_c" }; // 16~19층 벽화 계단(옛 회랑 타일)
+        public const string RedTreeLayout = "tower_redtree", YardLayout = "tower_yard";                     // 15층 붉은 나무 · 20층 지킴의 마당(보스 틀)
         public const int BagW = 6, BagH = 4, SafeW = 2, SafeH = 1;
 
-        public static bool IsBossFloor(int f) => f == 5 || f == 10;
+        /// <summary>이번 판에 오를 수 있는 꼭대기: 안개가 열리기 전엔 10층, 열린 뒤엔 2부 꼭대기.</summary>
+        public static int Top(GameState s) => s != null && s.Flags.Contains(Part2Flag) ? Part2Top : TopFloor;
+        public static bool IsRuin(int f) => f > TopFloor;
+        public static bool IsBossFloor(int f) => f == 5 || f == 10 || f == 15 || f == 20; // 15 = 나무를 보고 선 것들 · 20 = 문지기 석상(09 ⚑1 A)
         public static bool IsTowerMap(string map) => map != null && map.StartsWith("tower_", StringComparison.Ordinal);
 
         public static TowerRun Begin(GameState s, int seed)
@@ -223,7 +293,8 @@ namespace Cardian
             r.Content.Clear();
             r.Fights.Clear();
             r.Done.Clear();
-            r.Layout = IsBossFloor(floor) ? "tower_boss" : Layouts[r.Rng.Range(0, Layouts.Length)];
+            var pool = floor > 15 ? RuinLayouts : floor > TopFloor ? RedLayouts : Layouts;
+            r.Layout = floor == 15 ? RedTreeLayout : floor >= Part2Top ? YardLayout : IsBossFloor(floor) ? "tower_boss" : pool[r.Rng.Range(0, pool.Length)];
         }
 
         /// <summary>
@@ -258,9 +329,9 @@ namespace Cardian
             switch (k)
             {
                 case NodeKind.Enemy: return "tower_fight";
-                case NodeKind.Boss: return r.Floor >= 10 ? "tower_boss_10" : "tower_boss_5";
-                case NodeKind.Npc: return TowerEvents.Npc[r.Rng.Range(0, TowerEvents.Npc.Length)].Id;
-                case NodeKind.Event: return TowerEvents.Text[r.Rng.Range(0, TowerEvents.Text.Length)].Id;
+                case NodeKind.Boss: return "tower_boss_" + r.Floor;
+                case NodeKind.Npc: { var p = IsRuin(r.Floor) ? TowerEvents.Npc2 : TowerEvents.Npc; return p[r.Rng.Range(0, p.Length)].Id; }
+                case NodeKind.Event: { var p = TowerEvents.TextFor(r.Floor); return p[r.Rng.Range(0, p.Count)].Id; }
                 case NodeKind.Chest: return "tower_chest";
             }
             return null;
@@ -272,8 +343,9 @@ namespace Cardian
         public static EncounterDef Fight(TowerRun r, NodeKind k)
         {
             int f = r.Floor;
-            float hp = 1f + 0.12f * (f - 1);
-            int atk = (f - 1) / 3;
+            float hp = FoeHp(f);
+            int atk = FoeAtk(f);
+            if (IsRuin(f)) return RuinFight(r, k, hp, atk);
             if (k == NodeKind.Boss)
             {
                 var boss = f >= 10
@@ -293,13 +365,34 @@ namespace Cardian
             return new EncounterDef("tower_fight", 0, foes) { Bg = "forest_bg" }; // 10층까지는 숲(유적 배경은 10층 뒤)
         }
 
+        /// <summary>
+        /// 11층~(09 2절 · ⚑5 A): 11~14 뿌리 길 = 큰 이끼 고블린·투석·이끼 늑대·가시 슬라임·서 있는 놈(숲 배경),
+        /// 15 = 나무를 보고 선 것들(이끼 덩치 + 이끼 고블린 + 투석), 16~19 벽화 계단 = 톱니쥐·서 있는 놈·가시 슬라임·큰 이끼 고블린
+        /// (16·17 지하 · 18·19 회랑 배경), 20 = 문지기 석상(체력제, ⚑3 B).
+        /// </summary>
+        static EncounterDef RuinFight(TowerRun r, NodeKind k, float hp, int atk)
+        {
+            int f = r.Floor;
+            if (k == NodeKind.Boss)
+                return f >= Part2Top
+                    ? new EncounterDef("tower_boss_" + f, 0, Scale(Enemies.GateStatueTw, hp, atk)) { Bg = "yard_bg" }
+                    : new EncounterDef("tower_boss_" + f, 0, Scale(Enemies.MossGoblinBig, 1.6f * hp, atk + 1), Scale(Enemies.MossGoblin, hp, atk), Scale(Enemies.SlingGoblin, hp, atk)) { Bg = "forest_bg" };
+            bool ruin = f > 15;
+            var pool = !ruin ? new[] { Enemies.MossGoblinBig, Enemies.SlingGoblin, Enemies.MossWolf, Enemies.ThornSlime, Enemies.Stander }
+                             : new[] { Enemies.GearRat, Enemies.Stander, Enemies.ThornSlime, Enemies.MossGoblinBig };
+            int n = 2 + r.Rng.Range(0, 2);
+            var foes = new EnemyDef[n];
+            for (int i = 0; i < n; i++) foes[i] = Scale(pool[r.Rng.Range(0, pool.Length)], hp, atk);
+            return new EncounterDef("tower_fight", 0, foes) { Bg = !ruin ? "forest_bg" : f <= 17 ? "cellar_bg" : "colonnade_bg" };
+        }
+
         /// <summary>적 능력치를 층에 맞게(같은 이름·그림·버릇, 체력 ×hp, 공격 +atk). 은화는 없다(탑의 돈 = 유실물, 2단계).</summary>
         public static EnemyDef Scale(EnemyDef d, float hp, int atk)
         {
             var e = new EnemyDef(d.Id, d.Name, Math.Max(1, (int)Math.Round(d.MaxHp * hp)), d.AtkMin + atk, d.AtkMax + atk, 0, 0)
             {
                 Habit = d.Habit, Art = d.Art, ArtAlt = d.ArtAlt, TintR = d.TintR, TintG = d.TintG, TintB = d.TintB,
-                Ranged = d.Ranged, ClashKeys = d.ClashKeys, Statue = d.Statue,
+                Ranged = d.Ranged, ClashKeys = d.ClashKeys, Statue = d.Statue, Trial = d.Trial,
             };
             return e;
         }
@@ -412,7 +505,7 @@ namespace Cardian
         {
             var r = s.Run;
             if (r == null) return false;
-            if (r.Floor >= TopFloor) return false;
+            if (r.Floor >= Top(s)) return false;
             s.Hp = Math.Min(s.MaxHp, s.Hp + (int)Math.Ceiling(s.MaxHp * StairHeal));
             PlanFloor(s, r.Floor + 1);
             s.TowerBest = Math.Max(s.TowerBest, r.Floor);
@@ -442,7 +535,7 @@ namespace Cardian
                 s.TowerLastValue = res.KeptValue;
                 s.TowerBestValue = Math.Max(s.TowerBestValue, res.KeptValue);
             }
-            if (cleared) s.Flags.Add("tower_cleared_10");
+            if (cleared) s.Flags.Add(floor >= Part2Top ? "tower_cleared_20" : "tower_cleared_10");
             s.TowerBest = Math.Max(s.TowerBest, floor);
             s.TowerLast = floor;
             s.Run = null;

@@ -428,8 +428,8 @@ def mornhill():
     # 3장 [B] 길드 앞(07 8-3): 길드 문 옆에 미렐, 짐 보따리 멘 도윈 — 장면이 끝나면 미렐은 따라오고 도윈은 숲으로
     m.obj('npc', 24, 11, id='mirel', art='npc_mirel', alt='npc_villager_a', when='ch3gate')
     m.obj('npc', 25, 10, id='dowin', art='npc_dowin', when='ch3gate')
-    m.obj('npc', 26, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='ch3')       # 3장: 솜털이, 또
-    m.obj('npc', 20, 24, id='woodcutter', art='npc_woodcutter', alt='npc_villager_a', when='ch3')  # 3장: 길을 잊은 나무꾼(광장)
+    m.obj('npc', 26, 4, id='shepherd', art='npc_shepherd', alt='npc_villager_a', when='ch3tw2')       # 3장: 솜털이, 또
+    m.obj('npc', 20, 24, id='woodcutter', art='npc_woodcutter', alt='npc_villager_a', when='ch3tw1')  # 3장: 길을 잊은 나무꾼(광장)
     m.obj('look', 22, 9, id='ch1_look_crest', block=False)            # 문 위 길드 문장: 문 옆 칸(벽 그림을 눌러도 됨) — 표지판 안 세움(11-27)
     # 숲 어귀(문 그림 없음, 사용자 11-28 "문을 없애도 괜찮을 듯") — 절벽 사이 세 칸 고갯길 끝이 출구 · 표지판 · 도윈이 망보는 자리
     m.obj('exit', 24, 0, to='start_forest', toX=10 + FOREST_PAD, toY=59 + FOREST_PAD, gate=True)   # gate = 의뢰 받기 전엔 막힘(그림과 무관)
@@ -977,26 +977,43 @@ TOWER_LAYOUTS = {
 }
 
 
-def tower(name, seed):
-    nodes, nexts = TOWER_LAYOUTS[name]
+def tower(name, seed, layout=None, ruin=False, red=False):
+    """ruin=True: 16~19층 벽화 계단(09 ⚑5 A) — 같은 갈래 틀, 판석 길·빈터 + 무너진 기둥·잔해.
+    red=True: 11~14층 뿌리 길(09 ⚑5 A) — 숲 갈래 틀 그대로 + 붉은 잎(붉은 나무·뿌리)."""
+    nodes, nexts = TOWER_LAYOUTS[layout or name]
     m = Map(name, 30, 30, 'tower_area', seed=seed)
     m.edge = 'fog'
+    path = 'o' if ruin else '='
     for a, tos in nexts.items():
         for b in tos.split(','):
-            m.road([nodes[a], nodes[b]], '=', 1)
+            m.road([nodes[a], nodes[b]], path, 1)
     for nid, (x, y) in nodes.items():
-        m.blob(x, y, 1.6, 1.6, ',', rough=0.3, salt=x * 7 + y)          # 칸 둘레 빈터(꽃 핀 풀)
-        m.put(x, y, '=')
+        m.blob(x, y, 1.6, 1.6, 'o' if ruin else ',', rough=0.3, salt=x * 7 + y)   # 칸 둘레 빈터(숲 = 꽃 핀 풀 · 유적 = 판석)
+        m.put(x, y, path)
         m.obj('node', x, y, id=nid, to=nexts.get(nid, ''), block=False)
     sx, sy = nodes['start']
     m.put(sx, sy, 'S')
     tx, ty = nodes['stairs']
     m.obj('prop', tx - 1, ty - 1, art='iso_tower_stairs', alt='iso_ruin_arch')   # 위층 계단(그림이 오기 전엔 돌 아치)
+    if ruin:
+        m.obj('prop', tx + 1, ty - 1, art='iso_col_pillar', alt='iso_pillar')       # 계단 양옆 기둥
+        m.obj('prop', tx - 1, ty + 1, art='iso_col_pillar_broken', alt='iso_pillar')
     m.pad(FOREST_PAD)
-    m.scatter(tree=0.26, margin=1, scale=5.0,
-              props=[('iso_fir', 'iso_tree', 0.06, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.04, False),
-                     ('iso_young_tree', 'iso_tree', 0.03, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_mushrooms', 'iso_bush', 0.02, False),
-                     ('iso_tree_red', 'iso_tree', 0.01, True), ('iso_deadtree', 'iso_tree', 0.02, True)])
+    if ruin:
+        m.scatter(tree=0.16, margin=1, scale=5.0,
+                  props=[('iso_ruin_blocks', 'iso_rock', 0.04, True), ('iso_ruin_pillar', 'iso_pillar', 0.03, True), ('iso_col_pillar_broken', 'iso_pillar', 0.02, True),
+                         ('iso_rubble', 'iso_ruin_blocks', 0.03, False), ('iso_root', 'iso_log', 0.03, False), ('iso_tree_red', 'iso_tree', 0.03, True),
+                         ('iso_fir', 'iso_tree', 0.03, True), ('iso_fern', 'iso_bush', 0.04, False), ('iso_deadtree', 'iso_tree', 0.02, True)])
+    elif red:
+        m.scatter(tree=0.22, margin=1, scale=5.0,
+                  props=[('iso_tree_red', 'iso_tree', 0.08, True), ('iso_fir', 'iso_tree', 0.02, True), ('iso_root', 'iso_log', 0.03, False),
+                         ('iso_fern', 'iso_bush', 0.04, False), ('iso_bush', 'iso_bush', 0.03, False), ('iso_mushrooms', 'iso_bush', 0.02, False),
+                         ('iso_rock', 'iso_rock', 0.02, True), ('iso_deadtree', 'iso_tree', 0.01, True)])
+    else:
+        m.scatter(tree=0.26, margin=1, scale=5.0,
+                  props=[('iso_fir', 'iso_tree', 0.06, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.04, False),
+                         ('iso_young_tree', 'iso_tree', 0.03, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_mushrooms', 'iso_bush', 0.02, False),
+                         ('iso_tree_red', 'iso_tree', 0.01, True), ('iso_deadtree', 'iso_tree', 0.02, True)])
     return m
 
 
@@ -1004,9 +1021,64 @@ def tower_a(): return tower('tower_a', 101)
 def tower_b(): return tower('tower_b', 103)
 def tower_c(): return tower('tower_c', 107)
 def tower_boss(): return tower('tower_boss', 109)
+def tower_ruin_a(): return tower('tower_ruin_a', 201, 'tower_a', ruin=True)
+def tower_ruin_b(): return tower('tower_ruin_b', 203, 'tower_b', ruin=True)
+def tower_ruin_c(): return tower('tower_ruin_c', 207, 'tower_c', ruin=True)
+def tower_red_a(): return tower('tower_red_a', 301, 'tower_a', red=True)
+def tower_red_b(): return tower('tower_red_b', 303, 'tower_b', red=True)
+def tower_red_c(): return tower('tower_red_c', 307, 'tower_c', red=True)
+
+
+def tower_redtree():
+    """15층 붉은 나무(09 ⚑5 A): red_tree 지도를 보스 틀로 — 시작(남) → 우두머리(나무를 보고 선 것들) → 계단 = 가운데 뿌리 아래 돌문."""
+    m = Map('tower_redtree', 40, 36, 'tower_area', seed=73)
+    m.edge = 'fog'
+    nodes = {'start': (20, 33), 'boss': (16, 24), 'stairs': (20, 19)}
+    nexts = {'start': 'boss', 'boss': 'stairs'}
+    m.blob(20, 15, 9.5, 8.5, ',', rough=0.25, salt=3)                       # 나무 둘레 붉은 잎이 깔린 빈터
+    m.blob(20, 14, 2.6, 2.2, 'R', rough=0.1, salt=1)                        # 붉은 나무 줄기(못 감)
+    m.road([nodes['start'], nodes['boss']], '=', 1)
+    m.road([nodes['boss'], nodes['stairs']], '=', 1)
+    for nid, (x, y) in nodes.items():
+        m.put(x, y, '=')
+        m.obj('node', x, y, id=nid, to=nexts.get(nid, ''), block=False)
+    m.put(20, 33, 'S')
+    for x, y in ((25, 14), (26, 15), (14, 14), (13, 15), (20, 9), (19, 8)):
+        m.obj('prop', x, y, art='iso_root', alt='iso_log')
+    for x, y in ((27, 14), (12, 14), (21, 8)):                                # 뿌리 문양 셋(12·13·14층에서 본 것)
+        m.obj('prop', x, y, art='iso_root_rune', alt='iso_rock')
+    m.obj('prop', 20, 18, art='iso_stone_door', alt='iso_ruin_arch')         # 뿌리 아래 돌문 = 16층 계단
+    m.pad(FOREST_PAD)
+    m.scatter(tree=0.20, margin=1, scale=6.0,
+              props=[('iso_fir', 'iso_tree', 0.05, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.03, False),
+                     ('iso_tree_red', 'iso_tree', 0.03, True), ('iso_rock', 'iso_rock', 0.02, True), ('iso_mushrooms', 'iso_bush', 0.02, False)])
+    return m
+
+
+def tower_yard():
+    """20층 마당(09 ⚑5 A): ruin_yard 방을 보스 틀로 — 들어온 문(남) → 가운데 문지기 석상 → 안쪽 작은 문(빈 제단). 나가는 문은 없음."""
+    w = h = 10
+    m = Map('tower_yard', w + 1, h + 1, 'tower_area', 89)
+    m.edge = 'indoor'
+    m.room = {'floor': 'floor_stone', 'wall': 'wall_stone', 'roomW': w, 'roomH': h}
+    m.g = [[' '] * (w + 1) for _ in range(h + 1)]
+    for y in range(h):
+        for x in range(w):
+            m.put(x, y, 'f', keep=False)
+    m.put(5, 10, 'f')
+    nodes = {'start': (5, 9), 'boss': (5, 5), 'stairs': (5, 1)}
+    nexts = {'start': 'boss', 'boss': 'stairs'}
+    for nid, (x, y) in nodes.items():
+        m.obj('node', x, y, id=nid, to=nexts.get(nid, ''), block=False)
+    m.put(5, 9, 'S')
+    for x, y in ((0, 1), (1, 0), (9, 1), (0, 5), (9, 6)):
+        m.obj('prop', x, y, art='iso_root', alt='iso_log')
+    m.obj('prop', 5, 0, art='iso_ruin_arch', alt='iso_ruin_blocks')          # 안쪽 작은 문(빈 제단)
+    return m
 
 
 for build in (mornhill, start_forest, riet_home, guild_hall, guild_office, forest_north, old_colonnade, woodcutter_hut, vine_hollow, goblin_village, inn_cellar,
-              root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar, tower_a, tower_b, tower_c, tower_boss):
+              root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar, tower_a, tower_b, tower_c, tower_boss,
+              tower_ruin_a, tower_ruin_b, tower_ruin_c, tower_red_a, tower_red_b, tower_red_c, tower_redtree, tower_yard):
     build().write()
 out.flush()

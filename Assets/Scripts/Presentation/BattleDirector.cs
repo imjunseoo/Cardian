@@ -898,7 +898,7 @@ namespace Cardian
             var view = Enemy;
             bool weakBefore = foe.Weak > 0;
             bool crit = false;
-            if (!foe.Def.Statue) dmg = _m.RollCrit(dmg, out crit); // 치명타(사용자 11-30): 기본 5% · ×1.5, 장비·아티팩트가 더함
+            if (!foe.Def.Trial) dmg = _m.RollCrit(dmg, out crit); // 치명타(사용자 11-30): 기본 5% · ×1.5, 장비·아티팩트가 더함
             if (crit) { stopMs += 40; shakeA += 2; }
             _m.HitEnemy(dmg);
             _hitFoeAlive = foe.Alive;
@@ -915,7 +915,7 @@ namespace Cardian
             if (IsStatue(view) && foe.Alive) _w.Fx("fx_rock_shatter", view.Feet + new Vector2(-14, 20), 62, "play", false, Palette.Stone, 24);
             _ui.Shake(shakeA, shakeMs, +1);
             yield return StopWait(stopMs);
-            if (foe.Def.Statue)
+            if (foe.Def.Trial)
             {
                 _ui.Float(view.Feet, Tx("ch3_statue_bounce_short", "튕김"), FloatKind.Info);
                 if (!_saidBounce) { _saidBounce = true; _ui.Banner(Tx("ch3_statue_bounce", "돌에 튕겼다!") + "  “" + Tx("ch3_statue_bounce_r", "돌이야. 안 베여.") + "”", '7', 1.0f); }
@@ -932,7 +932,17 @@ namespace Cardian
         bool _hitFoeAlive = true;
         // 문지기 석상 자리: 석상은 156에 박혀 있고 리에트는 50px 앞(긴 칼 반폭 55 안), 맞댈 때는 38px(내민 칼끝 반폭 41)
         const float StatueHomeX = 156f, StatueStand = 50f, StatueClashDist = 38f;
-        bool _saidBounce, _saidTrialFail;
+        bool _saidBounce, _saidTrialFail, _saidStatueLow;
+
+        /// <summary>탑 20층 석상(체력제)과 싸우다 리에트 체력이 처음 절반 아래로: 리에트 한마디 → 스승의 목소리(09 v0.2, 07 셋째 시험 줄을 옮김). 싸움마다 한 번.</summary>
+        IEnumerator StatueLowLines()
+        {
+            yield return Ms(650);
+            _ui.Banner("“" + Tx("ch3_tw_statue_low_r", "……결이 안 보여.") + "”", '7', 1.0f);
+            yield return Ms(1300);
+            var echo = StoryDb.Get("ch3_tw_statue_echo");
+            if (echo != null && echo.t != null && echo.t.Length > 0) _ui.Banner(string.Join(" ", echo.t), 'B', 1.4f);
+        }
 
         /// <summary>
         /// 석상 시험 한 칸 넘김(07 11-4): 반격 대신 리에트의 칼끝이 석상 가슴에 닿고, 금이 하나 늘며(trial·trial_2·trial_3) 금빛 돌 조각이 튄다.
@@ -1124,7 +1134,7 @@ namespace Cardian
                     _ui.Shake(1, 200);
                     yield return Ms(900);
                 }
-                else if (f.Move == FoeMove.Idle && f.Def.Habit == EnemyHabit.Trial)
+                else if (f.Move == FoeMove.Idle && (f.Def.Habit == EnemyHabit.Trial || f.Def.Statue))
                 {
                     _ui.Banner(Tx("ch3_statue_wait", "석상은 검을 맞댄 채 기다린다."), '7', 0.9f);
                     yield return Ms(700);
@@ -1349,7 +1359,7 @@ namespace Cardian
         IEnumerator EnemyTurnOne()
         {
             var actor = _m.Foes[_m.NextAttacker];
-            bool boss = actor.Def.Habit == EnemyHabit.Boss, bite = actor.Move == FoeMove.Bite, statue = actor.Def.Statue;
+            bool boss = actor.Def.Habit == EnemyHabit.Boss, bite = actor.Move == FoeMove.Bite, statue = actor.Def.Statue, trial = actor.Def.Trial;
             _ui.Banner(bite ? Tx("ch2_boss_bite", "톱니 턱이 1칸을 문다!") : _m.Foes.Count > 1 ? $"{BattleUi.EnemyName(actor.Def)}의 공격" : "적의 공격", 'm', bite ? 0.8f : 0.5f);
             if (bite && _windFx != null) { Destroy(_windFx); _windFx = null; } // 예고 끔
             if (!statue) // 석상은 제자리에서 긴 칼로 친다
@@ -1463,7 +1473,7 @@ namespace Cardian
                     _ui.Shake(5, 240);
                     yield return Ms(500);
                 }
-                if (statue) { yield return TrialPass(); if (!_m.IsOver) _ui.Portrait("neutral"); yield break; }
+                if (trial) { yield return TrialPass(); if (!_m.IsOver) _ui.Portrait("neutral"); yield break; }
                 // 1-11 Counter
                 int dmg = _m.FinishClash();
                 Signal(Phase.Counter);
@@ -1517,7 +1527,7 @@ namespace Cardian
                 {
                     yield return Ms(Mathf.Max(0f, Enemy.TimeToFrame("attack", 6) * 1000f));
                     _w.Fx("fx_statue_slam", H(6, 24), 63, "play", false, Palette.Stone, 32); _ui.Shake(4, 220, -1); AudioManager.SfxOr("sfx_statue_slam", "sfx_hit_player", 0.9f);
-                    if (!_saidTrialFail) { _saidTrialFail = true; _ui.Banner("“" + Tx("ch3_trial_fail_r", "무거워.") + "”", '7', 0.8f); }
+                    if (trial && !_saidTrialFail) { _saidTrialFail = true; _ui.Banner("“" + Tx("ch3_trial_fail_r", "무거워.") + "”", '7', 0.8f); }
                 }
                 if (boss) { _w.Fx(r.Bite ? "fx_boss_chomp" : "fx_boss_bite", r.Bite ? H(10, 21) : H(16, 14), 63, "play", false, Palette.Red, 32); _ui.Shake(r.Bite ? 5 : 4, r.Bite ? 260 : 200, -1); AudioManager.SfxOr("sfx_boss_bite", "sfx_hit_player", 0.9f); }
                 yield return HeroHurt(_m.LastEnemyAttack);
@@ -1525,7 +1535,7 @@ namespace Cardian
                 {
                     Hero.Loop("stance");
                     StartCoroutine(Hero.MoveTo(Hero.HomeX, 0.16f));
-                    if (statue) yield return Tips("trial_fail"); // 넘은 시험은 줄지 않는다(07 tut_statue_4)
+                    if (trial) yield return Tips("trial_fail"); // 넘은 시험은 줄지 않는다(07 tut_statue_4)
                 }
                 yield return EnemyReturn();
                 _ui.RevealTarget(r.Slot, false);
@@ -1569,6 +1579,8 @@ namespace Cardian
         IEnumerator HeroHurt(EnemyAttackResult r)
         {
             Signal(Phase.Hurt);
+            if (!_saidStatueLow && _m.HeroHp > 0 && _m.HeroHp * 2 < _m.HeroMaxHp && _m.Foes.Exists(f => f.Alive && f.Def.Statue && !f.Def.Trial))
+            { _saidStatueLow = true; StartCoroutine(StatueLowLines()); }
             if (r.Missed) // 연막탄 ①: 첫 공격이 빗나감
             {
                 Dust(H(8, 4), false);

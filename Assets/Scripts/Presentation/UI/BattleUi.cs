@@ -733,7 +733,7 @@ namespace Cardian
             // 서 있는 놈(IdleFirst): 첫 턴엔 치지 않는다 → 이름 옆에 "가만히"(사용자 11-27 "가만히 서 있는 적 표시"). 이름 상자는 한 마리 싸움에도 보인다.
             if ((_m.Enemy.Habit == EnemyHabit.IdleFirst || _m.Enemy.Habit == EnemyHabit.Trial) && _m.Turn <= 1 && _m.Phase == Phase.Plan)
                 _enemyName.text += Ui.Colorize(" · " + StoryDb.Text("tut_slot_idle", "가만히"), Palette.K('h'));
-            _enemyHp.text = _m.Enemy.Statue ? $"{StoryDb.Text("ch3_trial_label", "시험")} {_m.Cur.Passed}/{_m.Enemy.MaxHp}" : $"{_m.EnemyHp}/{_m.Enemy.MaxHp}"; // 석상: 체력 대신 넘은 시험
+            _enemyHp.text = _m.Enemy.Trial ? $"{StoryDb.Text("ch3_trial_label", "시험")} {_m.Cur.Passed}/{_m.Enemy.MaxHp}" : $"{_m.EnemyHp}/{_m.Enemy.MaxHp}"; // 석상: 체력 대신 넘은 시험
             _heroBar.Set(_m.HeroHp, _m.HeroMaxHp);
             _enemyBar.Set(_m.EnemyHp, _m.Enemy.MaxHp);
             BuildPile();
@@ -937,7 +937,7 @@ namespace Cardian
         }
 
         /// <summary>적의 버릇 설명 글 id(대본 04 9절 표: 제목 / 본문1 / 본문2).</summary>
-        static string HabitTextId(EnemyDef d) => d.Habit switch
+        static string HabitTextId(EnemyDef d) => d.Id == "gate_statue_tw" ? "tut_habit_statue_tw" : d.Habit switch // 탑 20층 석상(체력제)은 IdleFirst지만 제 이름의 버릇 글(09 v0.2)
         {
             EnemyHabit.RepeatHit => "tut_habit_moss",
             EnemyHabit.FirstSlot => "tut_habit_sling",

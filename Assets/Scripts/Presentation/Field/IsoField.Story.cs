@@ -111,6 +111,9 @@ namespace Cardian
         void AfterReturnStory(string why)
         {
             if (!TwOn || why == null) return;
+            if (why == "force2") { StartCoroutine(Tw2EndScene()); return; } // 2장 끝(09 8-4)
+            if (TowerStory2.Escort(State) && why == "down") { TipOnce("tw2_down", null, new[] { "ch3_tw_down_1", "ch3_tw_down_2" }); return; }
+            if (TowerStory2.Escort(State) && why == "back") { TipOnce("tw2_back", null, new[] { "ch3_tw_back_1", "ch3_tw_back_2" }); return; }
             if (why == "force") { PlayThen(new List<string> { "ch1_tw_force_dowin_1", "ch1_tw_force_dowin_2" }, () => { RefreshHud(); GameRoot.Instance.Save(); }); return; }
             if (why == "down") { TipOnce("tw_down", null, new[] { "ch1_tw_down_1", "ch1_tw_down_2" }); return; }
             if (why == "back") TipOnce("tw_back", null, new[] { "ch1_tw_back_1", "ch1_tw_back_2" }, "tut_tw_sell_hint");
@@ -133,8 +136,10 @@ namespace Cardian
             }
             bool stage2 = TowerStory.OnFloor(State, f);
             if (stage2) ids.Add("ch1_tw_f3_1");
+            var after2 = Arrive2(f, ids); // 2부 층 도착(09 흐름표 8~18)
             PlayThen(ids, () =>
             {
+                after2?.Invoke();
                 if (stage2)
                 {
                     AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.6f);
@@ -158,12 +163,13 @@ namespace Cardian
         void BossIntro(Action then)
         {
             if (!TwOn || Run == null) { then?.Invoke(); return; }
+            if (Tower.IsRuin(Run.Floor)) { BossIntro2(then); return; } // 2부(09 흐름표 12 · 19)
             bool top = Run.Floor >= Tower.TopFloor;
             if (top) TipOnce("tw_boss10", then, new[] { "ch1_tw_f10_1", "ch1_tw_f10_2" });
             else TipOnce("tw_boss5", then, new[] { "ch1_tw_f5_1" }, "tut_tw_boss_1");
         }
 
-        string BossBanner() => !TwOn || Run == null ? null
+        string BossBanner() => !TwOn || Run == null ? null : Tower.IsRuin(Run.Floor) ? BossBanner2()
             : Run.Floor >= Tower.TopFloor ? StoryDb.Text("ch1_tw_boss10_banner", "녹슨 이빨이 톱니를 간다!")
             : StoryDb.Text("ch1_tw_boss5_banner", "이끼 덩치가 통나무를 든다!");
 

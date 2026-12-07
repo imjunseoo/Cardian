@@ -12,7 +12,7 @@ import io, json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (대본, 게임 데이터) 쌍. 게임은 Resources/Story 의 모든 json을 읽어 id로 찾는다(뒤 파일이 같은 id를 덮어씀).
 BOOKS = [('04_ch1_script.md', 'ch1.json'), ('06_ch2_script.md', 'ch2.json'), ('07_ch3_script.md', 'ch3.json'),
-         ('08_tower_ch1_script.md', 'tower1.json')]  # 탑 출근판 1장(11-30): 04의 같은 id를 덮어씀(Resources는 이름순이라 tower1이 맨 뒤)
+         ('08_tower_ch1_script.md', 'tower1.json'), ('09_tower_ch2_script.md', 'tower2.json')]  # 탑 출근판 1장(11-30): 04의 같은 id를 덮어씀(Resources는 이름순이라 tower1이 맨 뒤)
 MAX_COLS = 28
 
 

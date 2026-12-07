@@ -99,6 +99,8 @@ namespace Cardian
         public int ClashKeys;
         /// <summary>3장 문지기 석상: 긴 칼(멀리서 침)·돌에 튕김·경합 쇳불꽃·마지막에 터져 가루(11-28). 시험 세 칸 규칙은 3장 구현 때(07 15절).</summary>
         public bool Statue;
+        /// <summary>07 시험 규칙(체력 = 남은 시험 칸, 공격은 튕김, 경합으로만 깎임). 탑 2부 석상(09 ⚑3 B)은 Statue지만 Trial이 아니다(체력제).</summary>
+        public bool Trial;
 
         public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax, int silverMin = 0, int silverMax = 0)
         {
@@ -137,7 +139,11 @@ namespace Cardian
         /// <summary>문지기 석상(07 15절 안 A): 체력 = 남은 시험 3칸. 공격 카드는 튕김(피해 0), 2칸 경합에 이기면 시험 한 칸. 첫 턴은 기다림, 그 뒤 늘 2칸.
         /// 한 방이 큼(이끼 덩치 8~10보다 아프게, 07 14-1).</summary>
         public static readonly EnemyDef GateStatue = new EnemyDef("gate_statue", "문지기 석상", 3, 11, 13, 0, 0)
-            { Habit = EnemyHabit.Trial, ClashKeys = 4, Statue = true, Art = "gate_statue", ArtAlt = "moss_goblin_big" };
+            { Habit = EnemyHabit.Trial, ClashKeys = 4, Statue = true, Trial = true, Art = "gate_statue", ArtAlt = "moss_goblin_big" };
+        /// <summary>탑 20층 문지기 석상(09 ⚑3 B = 체력제): 공격이 박히고, 경합은 키 6개. 첫 턴은 검을 맞댄 채 기다리고, 그 뒤 맞은 칸을 다시 친다.
+        /// 한 방이 아주 크다(12-02 수치 균형: 20층 층 보정 뒤 체력 약 616 · 공격 28~30, 마을 성장 · 보통 손 승률 약 67%).</summary>
+        public static readonly EnemyDef GateStatueTw = new EnemyDef("gate_statue_tw", "문지기 석상", 140, 18, 20, 0, 0)
+            { Habit = EnemyHabit.IdleFirst, ClashKeys = 6, Statue = true, Art = "gate_statue", ArtAlt = "moss_goblin_big" };
     }
 
     /// <summary>필드에서 닿으면 벌어지는 싸움 한 판: 적 1~3마리(앞에서부터).</summary>
