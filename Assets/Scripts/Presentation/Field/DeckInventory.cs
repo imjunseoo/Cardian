@@ -275,10 +275,11 @@ namespace Cardian
                 if (Tab != TabLoot) SetTab(TabLoot);
                 if (_loot.ConfirmLeave(TryClose)) return;
             }
-            if (_s.Deck.Count < GameState.DeckMin)
+            int play = _s.PlayDeckCount; // 탑 안이면 이 판 패까지 센다(사용자 12-08)
+            if (play < GameState.DeckMin)
             {
-                _warnBody1.text = $"지금 {_s.Deck.Count}장이에요.";
-                _warnBody2.text = $"{GameState.DeckMin - _s.Deck.Count}장 더 넣어야 출발할 수 있어요.";
+                _warnBody1.text = _s.Run != null ? $"이 판 패까지 지금 {play}장이에요." : $"지금 {play}장이에요.";
+                _warnBody2.text = $"{GameState.DeckMin - play}장 더 넣어야 출발할 수 있어요.";
                 _warn.gameObject.SetActive(true);
                 _warn.SetAsLastSibling();
                 AudioManager.SfxOr("sfx_clash_fail", "sfx_card_return", 0.5f);
@@ -290,7 +291,7 @@ namespace Cardian
         /// <summary>덱 검사 없이 닫음(부싯깃 쉬기). 덱이 모자라면 연 순간의 덱으로 되돌린다.</summary>
         void ForceClose()
         {
-            if (_s.Deck.Count < GameState.DeckMin) { _s.Deck.Clear(); _s.Deck.AddRange(_snapshot); }
+            if (_s.PlayDeckCount < GameState.DeckMin) { _s.Deck.Clear(); _s.Deck.AddRange(_snapshot); }
             Close();
         }
 
@@ -417,9 +418,10 @@ namespace Cardian
             Clear(_rows);
             int n = _s.Deck.Count;
             int runN = _s.Run != null ? _s.Run.Cards.Count : 0;
-            _deckCount.text = runN > 0 ? $"{n} / {GameState.DeckMax}장 + 이 판 {runN}" : $"{n} / {GameState.DeckMax}장";
+            int play = _s.PlayDeckCount;
+            _deckCount.text = runN > 0 ? $"{n} / {GameState.DeckMax}장 + 이 판 {runN} = {play}장" : $"{n} / {GameState.DeckMax}장";
             RefreshHeader();
-            _deckCount.color = Palette.K(n < GameState.DeckMin || n > GameState.DeckMax ? 'm' : '7');
+            _deckCount.color = Palette.K(play < GameState.DeckMin || n > GameState.DeckMax ? 'm' : '7');
             var kindTotals = new int[4];
             int j = 0;
             foreach (var id in owned)

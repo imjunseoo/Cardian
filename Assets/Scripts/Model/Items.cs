@@ -40,6 +40,8 @@ namespace Cardian
         public int CritChance, CritDamage, TurnBlock, BattleBlock;
         public int Magic;
         public float ClashTime;
+        /// <summary>행동 아티팩트(12-08 "재미"): 경합 이기면 HP 회복 · ③ 공격 두 번 발동 · 강화가 양옆 칸 모두에 · 적을 쓰러뜨리면 HP 회복.</summary>
+        public int ParryHeal, FinisherTwice, WideBuff, KillHeal;
 
         public const float ClashMin = 2.4f;
 
@@ -53,6 +55,7 @@ namespace Cardian
             Atk += t.Atk; Block += t.Block; DmgReduce += t.DmgReduce; MaxHp += t.MaxHp; ChainFlat += t.ChainFlat; SilverPct += t.SilverPct;
             CritChance += t.CritChance; CritDamage += t.CritDamage; TurnBlock += t.TurnBlock; BattleBlock += t.BattleBlock; ClashTime += t.ClashTime;
             Magic += t.Magic;
+            ParryHeal += t.ParryHeal; FinisherTwice += t.FinisherTwice; WideBuff += t.WideBuff; KillHeal += t.KillHeal;
         }
 
         public void Add(EquipDef e)

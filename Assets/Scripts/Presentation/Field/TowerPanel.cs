@@ -10,7 +10,7 @@ namespace Cardian
     /// 탑 화면(Docs/GDD_TOWER.md): 글 이벤트·NPC 만남(선택지) · 아티팩트 셋 중 하나 · 계단(다음 층 / 귀환석) · 귀환 기록.
     /// 임시 UI — 그림·배치는 UI 세션이 UI_SPEC으로 다듬는다.
     /// </summary>
-    public sealed class TowerPanel : MonoBehaviour
+    public sealed partial class TowerPanel : MonoBehaviour
     {
         RectTransform _root, _box;
         public bool IsOpen => _box != null;
@@ -56,36 +56,44 @@ namespace Cardian
 
         // ───────────── 글 이벤트 · NPC ─────────────
 
+        // 12-09: 왼쪽 장면 그림(TowerPanelEvent) + 오른쪽 글·선택지. 결과 창도 같은 그림을 이어서 보여 준다.
+        const int EvW = 640, EvArtW = 220, EvTextX = 252, EvTextW = 368;
+
         /// <summary>제목 · 글 · 선택지(최대 3). 고르면 결과 글 + [계속] → done.</summary>
         public void Event(TowerEvent ev, Func<EventChoice, string> choose, Action done)
         {
             int n = ev.Choices.Length;
-            int h = 96 + 18 * ev.Lines.Length + 32 * n;
-            var box = Open(440, h);
-            T(box, ev.Title, Ui.Big, 'h', 20, 14, 400, 16);
-            int y = 42;
-            foreach (var line in ev.Lines) { T(box, line, Ui.Small, '7', 20, y, 400, 14); y += 18; }
-            y += 10;
+            int h = Mathf.Max(200, 96 + 18 * ev.Lines.Length + 32 * n);
+            var box = Open(EvW, h);
+            EventArt(box, ev, 14, 14, EvArtW, h - 28);
+            T(box, ev.Title, Ui.Big, 'h', EvTextX, 16, EvTextW, 16);
+            Fill(box, 'h', 0.35f, EvTextX, 36, EvTextW, 1);
+            int y = 46;
+            foreach (var line in ev.Lines) { T(box, line, Ui.Small, '7', EvTextX, y, EvTextW, 14); y += 18; }
+            y = Mathf.Max(y + 10, h - 14 - 32 * n);
             foreach (var c in ev.Choices)
             {
                 var ch = c;
-                B(box, ch.Label, 20, y, 400, 26, () =>
+                B(box, ch.Label, EvTextX, y, EvTextW, 26, () =>
                 {
                     string got = choose(ch);
-                    Result(ev.Title, ch.Result, got, done);
+                    Result(ev, ch.Result, got, done);
                 });
                 y += 32;
             }
-            if (DebugAutomation.Flag("-cdTowerAuto")) StartCoroutine(AutoClick(() => { string got = choose(ev.Choices[0]); Result(ev.Title, ev.Choices[0].Result, got, done); }));
+            if (DebugAutomation.Flag("-cdTowerAuto")) StartCoroutine(AutoClick(() => { string got = choose(ev.Choices[0]); Result(ev, ev.Choices[0].Result, got, done); }));
         }
 
-        void Result(string title, string result, string got, Action done)
+        void Result(TowerEvent ev, string result, string got, Action done)
         {
-            var box = Open(440, 120);
-            T(box, title, Ui.Big, 'h', 20, 14, 400, 16);
-            T(box, string.IsNullOrEmpty(result) ? "……" : result, Ui.Small, '7', 20, 42, 400, 14);
-            if (got != null) T(box, got, Ui.Small, 'B', 20, 60, 400, 14);
-            B(box, "계속", 160, 84, 120, 26, () => { Close(); done?.Invoke(); });
+            const int h = 200;
+            var box = Open(EvW, h);
+            EventArt(box, ev, 14, 14, EvArtW, h - 28);
+            T(box, ev.Title, Ui.Big, 'h', EvTextX, 16, EvTextW, 16);
+            Fill(box, 'h', 0.35f, EvTextX, 36, EvTextW, 1);
+            T(box, string.IsNullOrEmpty(result) ? "……" : result, Ui.Small, '7', EvTextX, 48, EvTextW, 40, TextAlignmentOptions.TopLeft, wrap: true);
+            if (got != null) T(box, got, Ui.Small, 'B', EvTextX, 96, EvTextW, 30, TextAlignmentOptions.TopLeft, wrap: true);
+            B(box, "계속", EvTextX + (EvTextW - 120) / 2, h - 44, 120, 26, () => { Close(); done?.Invoke(); });
             if (DebugAutomation.Flag("-cdTowerAuto")) StartCoroutine(AutoClick(() => { Close(); done?.Invoke(); }));
         }
 
@@ -134,6 +142,8 @@ namespace Cardian
             }
             if (DebugAutomation.Flag("-cdTowerAuto")) StartCoroutine(AutoClick(() => { Close(); picked?.Invoke(offer[0]); }));
         }
+
+        // 쉼터 패 고르기 · 출근 조건 · 노점 = TowerPanelDeco.cs(12-08 디자인 다듬기)
 
         // ───────────── 갈래 고르기(사용자 11-30 "보여 주고 → 고르고 → 확정") ─────────────
 
@@ -258,6 +268,7 @@ namespace Cardian
             if (kb.digit1Key.wasPressedThisFrame) Select(0);
             else if (kb.digit2Key.wasPressedThisFrame && _cards.Count > 1) Select(1);
             else if (kb.digit3Key.wasPressedThisFrame && _cards.Count > 2) Select(2);
+            else if (kb.digit4Key.wasPressedThisFrame && _cards.Count > 3) Select(3); // 4갈래 틀(tower_e, 12-09)
             else if (kb.leftArrowKey.wasPressedThisFrame) Select(_sel <= 0 ? _cards.Count - 1 : _sel - 1);
             else if (kb.rightArrowKey.wasPressedThisFrame) Select((_sel + 1) % _cards.Count);
             else if ((kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) && _sel >= 0) Confirm();

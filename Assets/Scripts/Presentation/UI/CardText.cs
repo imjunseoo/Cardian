@@ -36,11 +36,11 @@ namespace Cardian
             // ── 마력 베기
             ["imbue"] = new Entry { Kind = "강화", Line1 = "오른쪽 마법", Line2 = "피해 +4", Long = "오른쪽 칸 마법 피해 +4. 2번 칸이면 양옆에(연계).", Flavor = "칼날에 푸른 숨을 불어 넣는다." },
             ["arcane_pierce"] = new Entry { Kind = "공격", Line1 = "마법 피해 8", Line2 = "[공명]", Bonus = "① 절반", Long = "마법 피해 8. 1번 칸이면 절반. [공명]: ①과 ③에 [공명] 두 장을 띄워 놓으면 둘 다 +4.", BonusLong = "① 자리: 피해 절반", Flavor = "가늘게, 깊게." },
-            ["overcharge"] = new Entry { Kind = "강화", Line1 = "오른쪽 마법", Line2 = "×1.5 무방비3", Long = "오른쪽 칸 마법 피해 ×1.5(2번 칸이면 양옆). 대가: 이번 턴 받는 피해 +3.", Flavor = "넘치는 마력은 몸을 먼저 긁는다." },
+            ["overcharge"] = new Entry { Kind = "강화", Line1 = "오른쪽 마법", Line2 = "×1.5", Long = "오른쪽 칸 마법 피해 ×1.5(2번 칸이면 양옆).", Flavor = "넘치는 마력은 몸을 먼저 긁는다." },
             ["mana_veil"] = new Entry { Kind = "방어", Line1 = "방어도 4", Bonus = "② 마법당 +3", Long = "방어도 4. 2번 칸이면 이번 턴 놓은 마법 공격 1장마다 방어도 +3.", BonusLong = "② 자리: 마법 공격 1장마다 방어도 +3", Flavor = "얇지만, 한 번은 막는다." },
             ["twin_wave"] = new Entry { Kind = "공격", Line1 = "마법 피해 6", Bonus = "② 2회", Long = "마법 피해 6. 2번 칸이면 2번.", BonusLong = "② 자리: 2회 타격", Flavor = "검기 하나, 그림자 하나." },
-            ["mana_burst"] = new Entry { Kind = "공격", Line1 = "마법 피해 18", Line2 = "[공명] 무방비2", Bonus = "③에서만", Long = "마법 피해 18. 3번 칸이 아니면 피해 0. [공명]. 대가: 이번 턴 받는 피해 +2.", BonusLong = "③ 자리에서만 발동", Flavor = "모은 것을 한 번에 놓는다." },
-            ["star_cleave"] = new Entry { Kind = "공격", Line1 = "마력 베기당", Line2 = "마법 피해 3", Bonus = "[공명] 최대 8장", Long = "덱 속 마력 베기 1장마다 마법 피해 3(최대 8장 = 24). [공명].", Flavor = "별빛 한 줄로 어둠을 가른다." },
+            ["mana_burst"] = new Entry { Kind = "공격", Line1 = "마법 피해 18", Line2 = "[공명]", Bonus = "③에서만", Long = "마법 피해 18. 3번 칸이 아니면 피해 0. [공명].", BonusLong = "③ 자리에서만 발동", Flavor = "모은 것을 한 번에 놓는다." },
+            ["star_cleave"] = new Entry { Kind = "공격", Line1 = "마력 베기당", Line2 = "마법 피해 3", Bonus = "[공명] 최대 8장", Long = "뽑을 더미·손패·버린 더미·칸의 마력 베기 1장마다 마법 피해 3(최대 8장 = 24). [공명].", Flavor = "별빛 한 줄로 어둠을 가른다." },
             // ── 사슬·도구
             ["shuriken"] = new Entry { Kind = "공격", Line1 = "모든 적", Line2 = "피해 3", Bonus = "[도구]", Long = "모든 적에게 물리 피해 3. [도구]: 공격력·칸 효과를 받지 않는다.", Flavor = "작고, 많고, 빠르다." },
             ["smoke_bomb"] = new Entry { Kind = "방어", Line1 = "적 공격 -3", Line2 = "[도구]", Bonus = "① 첫 타 빗나감", Long = "이번 턴 적 공격 피해 -3. 1번 칸이면 적의 첫 공격이 빗나간다.", BonusLong = "① 자리: 첫 공격 빗나감", Flavor = "보이지 않으면 맞지 않는다." },

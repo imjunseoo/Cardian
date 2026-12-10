@@ -33,10 +33,14 @@ namespace Cardian.Tests
             Assert.AreEqual("ch1_tw_goal_gate", TowerStory.GoalId(s));
             s.Flags.Add(Ch1.DowinSent);
             Assert.AreEqual("ch1_goal_1", TowerStory.GoalId(s));
-            Assert.IsFalse(TowerStory.OnFloor(s, 2));
+            Assert.AreEqual(TowerStory.FirstLegTop, Tower.Top(s));      // 첫 의뢰 = 3층까지(12-07)
             Assert.AreEqual(0, TowerStory.OnBoss(s, 5));                 // 3층 전엔 5층 우두머리로 안 넘어감
-            Assert.IsTrue(TowerStory.OnFloor(s, 3));
-            Assert.IsFalse(TowerStory.OnFloor(s, 4));                   // 한 번만
+            Assert.IsTrue(TowerStory.ClearF3(s));                        // 3층 계단 → 귀환
+            Assert.IsFalse(TowerStory.ClearF3(s));                       // 한 번만
+            Assert.AreEqual("ch1_tw_goal_report3", TowerStory.GoalId(s));
+            Assert.AreEqual("tw_report3", TowerStory.TalkTo("moa", s).Event);
+            Assert.IsTrue(TowerStory.Report3(s));                        // 모아에게 보고 → 2단계
+            Assert.AreEqual(Tower.TopFloor, Tower.Top(s));
             Assert.AreEqual(2, TowerStory.Stage(s));
             Assert.AreEqual("ch1_goal_2", TowerStory.GoalId(s));
             Assert.AreEqual(0, TowerStory.OnBoss(s, 10));
@@ -61,7 +65,7 @@ namespace Cardian.Tests
             Assert.AreEqual("tw_moa_intro", TowerStory.TalkTo("moa", s).Event);
             s.Quest.Accept(); s.Flags.Add(Ch1.DowinSent);
             Assert.AreEqual("ch1_tw_guruk_sell_1", TowerStory.TalkTo("guruk", s).Lines[0]); // 1단계엔 꼭대기 이야기 없음
-            TowerStory.OnFloor(s, 3); TowerStory.OnBoss(s, 5);
+            TowerStory.ClearF3(s); TowerStory.Report3(s); TowerStory.OnBoss(s, 5);
             var t = TowerStory.TalkTo("guruk", s);
             Assert.AreEqual(5, t.Lines.Count);
             Assert.AreEqual("ch1_goal_3b", TowerStory.GoalId(s));
@@ -115,7 +119,7 @@ namespace Cardian.Tests
         public void Save_KeepsTowerQuestAndStage()
         {
             var s = NewGame();
-            s.Quest.Accept(); TowerStory.OnFloor(s, 3);
+            s.Quest.Accept(); TowerStory.ClearF3(s); TowerStory.Report3(s);
             var r = GameState.FromData(UnityEngine.JsonUtility.FromJson<SaveData>(UnityEngine.JsonUtility.ToJson(s.ToData())));
             Assert.IsTrue(TowerStory.Active(r));
             Assert.AreEqual(TowerStory.QuestId, r.Quest.Id);

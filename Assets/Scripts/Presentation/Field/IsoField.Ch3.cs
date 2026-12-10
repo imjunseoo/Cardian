@@ -52,13 +52,12 @@ namespace Cardian
             switch (MapName)
             {
                 case "red_tree":
-                    foreach (var (x, y) in new[] { (25, 15), (21, 12), (30, 17), (19, 20), (28, 21), (23, 24) })
-                        FieldFx("fx_red_leaves", "loop", x, y, new Vector2(0, 70), 9000, true);
+                    FieldDrift.Create(_world, FieldDrift.Kind.Leaf, MapArea(), Mathf.Max(150, _w * _h / 2), 9001, 77); // 12-09 사용자 "잎 양을 더 늘려야 보임" → 처음의 약 8배 // 12-09: 네모 영역 대신 지도 전체에 한 잎씩
                     if (State.Has(Ch3.Ended) || st == Ch3.Step.End) WhiteFog();
                     if (Ch3.RootCount(State) >= Ch3.Roots) ShowDoor(false);
                     break;
                 case "ruin_yard":
-                    foreach (var (x, y) in new[] { (3, 3), (7, 4), (5, 7) }) FieldFx("fx_red_leaves", "loop", x, y, new Vector2(0, 70), 9000, true);
+                    FieldDrift.Create(_world, FieldDrift.Kind.Leaf, MapArea(), Mathf.Max(90, _w * _h / 3), 9001, 79);
                     if (State.Has(Ch3.StatueDone)) FieldFx("fx_statue_burst", "mark", 5, 4, new Vector2(0, 2), -4, true);
                     break;
                 case "ruin_stair":

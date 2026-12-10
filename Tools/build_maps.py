@@ -677,14 +677,14 @@ def guild_hall():
     m.obj('look', 3, 4, id='ch1_look_bench', art='', block=False)
     m.obj('prop', 1, 1, art='home_lamp', alt='iso_lamp')
     m.obj('prop', 9, 7, art='home_plant', alt='iso_bush', block=True)
-    m.obj('exit', 9, 1, to='guild_office', toX=4, toY=4, when='ch2')        # 지부장실 문(동쪽 벽 = 오른쪽 앞 변 안쪽 끝)
-    m.obj('look', 9, 1, id='ch1_look_helda_door', art='', block=True, when='ch1')
+    m.obj('exit', 9, 0, to='guild_office', toX=4, toY=4, when='ch2')        # 지부장실 문(오른쪽 벽 끝 칸 — 게임이 벽에 문을 그린다, 12-08)
+    m.obj('look', 9, 0, id='ch1_look_helda_door', art='', block=True, when='ch1')
     return m
 
 
 def guild_office():
     """지부장실 6×5(06 16-1): 책상(술병 둘), 벽 지도, 벽의 두손검, 창, 손님 의자 둘, 헬다(책상 뒤)."""
-    m = room('guild_office', 6, 5, 'ch2_area_office', 'floor_dark', 'wall_plaster', (6, 4), 'guild_hall', 8, 1, 37)
+    m = room('guild_office', 6, 5, 'ch2_area_office', 'floor_dark', 'wall_plaster', (6, 4), 'guild_hall', 9, 1, 37)
     m.put(4, 3, 'S')
     m.obj('look', 2, 2, id='ch2_look_office_desk', art='home_desk', alt='iso_crate')
     m.obj('npc', 2, 1, id='helda', art='npc_helda', alt='npc_villager_a')
@@ -974,16 +974,76 @@ TOWER_LAYOUTS = {
                 {'start': 'a1,a2', 'a1': 'b1,b2', 'a2': 'b2', 'b1': 'c1', 'b2': 'c1,c2', 'c1': 'stairs', 'c2': 'stairs'}),
     'tower_boss': ({'start': (22, 22), 'boss': (14, 14), 'stairs': (6, 6)},
                    {'start': 'boss', 'boss': 'stairs'}),
+    # 12-09 사용자 "층마다 맵 타일이 너무 일정함 → 샘플 맵 4~5가지": 갈래 모양 둘 더
+    # d = 3단 마름모(바깥 길은 멀리 돌고 가운데는 곧장) · e = 첫 갈래 넷이 둘로 모였다가 계단으로
+    'tower_d': ({'start': (25, 25), 'a1': (25, 17), 'a2': (17, 25), 'b1': (25, 9), 'b2': (17, 17), 'b3': (9, 25), 'c1': (15, 7), 'c2': (7, 15), 'stairs': (6, 6)},
+                {'start': 'a1,a2', 'a1': 'b1,b2', 'a2': 'b2,b3', 'b1': 'c1', 'b2': 'c1,c2', 'b3': 'c2', 'c1': 'stairs', 'c2': 'stairs'}),
+    'tower_e': ({'start': (24, 24), 'a1': (11, 25), 'a2': (17, 21), 'a3': (21, 17), 'a4': (25, 11), 'b1': (9, 15), 'b2': (15, 9), 'stairs': (6, 6)},
+                {'start': 'a1,a2,a3,a4', 'a1': 'b1', 'a2': 'b1', 'a3': 'b2', 'a4': 'b2', 'b1': 'stairs', 'b2': 'stairs'}),
 }
 
 
-def tower(name, seed, layout=None, ruin=False, red=False):
+def tower_water(m, feat, nodes, path):
+    """지형 특징(12-09): brook = 오른쪽 위 → 왼쪽 아래로 굽이치는 개울(길과 만나면 돌다리) · pond = 길에서 먼 곳의 연못.
+    칸 둘레 빈터와 칸 자리는 물로 덮지 않는다."""
+    road = set(ROAD + path)
+    near_node = {(x + dx, y + dy) for (x, y) in nodes.values() for dx in range(-2, 3) for dy in range(-2, 3)}
+    cells = set()
+    if feat == 'brook':
+        # 갈래 첫 단과 둘째 단 사이(x + y ≈ s0)를 가로지른다
+        a = [x + y for k, (x, y) in nodes.items() if k.startswith('a')]
+        b = [x + y for k, (x, y) in nodes.items() if k.startswith('b')]
+        s0 = (min(a) + max(b)) // 2 if a and b else 30
+        for y in range(m.h):
+            for x in range(m.w):
+                wig = 1.6 * math.sin((x - y) / 3.3 + m.seed)
+                if s0 - 1.5 <= x + y + wig < s0 + 1.6:   # 대각선 띠 3칸 폭(1칸이면 계단처럼 끊겨 보임)
+                    cells.add((x, y))
+    elif feat == 'pond':
+        roads = {(x, y) for y in range(m.h) for x in range(m.w) if m.g[y][x] in road}
+        busy = roads | near_node
+        best, bd = None, 0
+        for cy in range(4, m.h - 4):
+            for cx in range(4, m.w - 4):
+                d = min(abs(cx - x) + abs(cy - y) for (x, y) in busy)
+                if d > bd:
+                    best, bd = (cx, cy), d
+        if best and bd >= 4:
+            r = min(4.5, bd - 1.5)
+            for y in range(m.h):
+                for x in range(m.w):
+                    n = vnoise(x, y, m.seed + 5, 2.2) - 0.5
+                    if ((x - best[0]) / r) ** 2 + ((y - best[1]) / (r * 0.8)) ** 2 < 1.0 + 0.6 * n:
+                        cells.add((x, y))
+    water = set()
+    for (x, y) in cells:
+        if not m.inside(x, y) or (x, y) in near_node:
+            continue
+        c = m.g[y][x]
+        if c in road:
+            # 길 방향을 보고 다리(gx 쪽 = b, gy 쪽 = h)
+            gx = any(m.inside(x + d, y) and m.g[y][x + d] in road | {'b', 'h'} for d in (-1, 1))
+            m.put(x, y, 'b' if gx else 'h')
+        else:
+            m.put(x, y, '~')
+            water.add((x, y))
+    # 물가 둘레에 바위·고사리
+    shore = {(x + dx, y + dy) for (x, y) in water for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - water
+    shore = {p for p in shore if m.inside(*p) and m.g[p[1]][p[0]] in GROUND and p not in near_node}
+    m.edge_props(shore, [('iso_rock', True), ('iso_fern', False), ('iso_stone', False)], p=0.18)
+    return len(water)
+
+
+def tower(name, seed, layout=None, ruin=False, red=False, feat=None, mirror=False):
     """ruin=True: 16~19층 벽화 계단(09 ⚑5 A) — 같은 갈래 틀, 판석 길·빈터 + 무너진 기둥·잔해.
-    red=True: 11~14층 뿌리 길(09 ⚑5 A) — 숲 갈래 틀 그대로 + 붉은 잎(붉은 나무·뿌리)."""
+    red=True: 11~14층 뿌리 길(09 ⚑5 A) — 숲 갈래 틀 그대로 + 붉은 잎(붉은 나무·뿌리).
+    12-09 지형 특징 feat: brook(개울+돌다리) · pond(연못) · meadow(꽃밭·나무 드묾) · grove(빽빽한 숲 + 흙길). mirror = 갈래를 gx↔gy로 뒤집음."""
     nodes, nexts = TOWER_LAYOUTS[layout or name]
+    if mirror:
+        nodes = {k: (y, x) for k, (x, y) in nodes.items()}
     m = Map(name, 30, 30, 'tower_area', seed=seed)
     m.edge = 'fog'
-    path = 'o' if ruin else '='
+    path = 'o' if ruin else 'd' if feat == 'grove' else '='
     for a, tos in nexts.items():
         for b in tos.split(','):
             m.road([nodes[a], nodes[b]], path, 1)
@@ -998,6 +1058,8 @@ def tower(name, seed, layout=None, ruin=False, red=False):
     if ruin:
         m.obj('prop', tx + 1, ty - 1, art='iso_col_pillar', alt='iso_pillar')       # 계단 양옆 기둥
         m.obj('prop', tx - 1, ty + 1, art='iso_col_pillar_broken', alt='iso_pillar')
+    if feat in ('brook', 'pond'):
+        tower_water(m, feat, nodes, path)
     m.pad(FOREST_PAD)
     if ruin:
         m.scatter(tree=0.16, margin=1, scale=5.0,
@@ -1009,6 +1071,18 @@ def tower(name, seed, layout=None, ruin=False, red=False):
                   props=[('iso_tree_red', 'iso_tree', 0.08, True), ('iso_fir', 'iso_tree', 0.02, True), ('iso_root', 'iso_log', 0.03, False),
                          ('iso_fern', 'iso_bush', 0.04, False), ('iso_bush', 'iso_bush', 0.03, False), ('iso_mushrooms', 'iso_bush', 0.02, False),
                          ('iso_rock', 'iso_rock', 0.02, True), ('iso_deadtree', 'iso_tree', 0.01, True)])
+    elif feat == 'meadow':   # 꽃밭: 나무는 드문드문, 꽃 핀 풀이 넓게
+        m.scatter(tree=0.10, margin=1, scale=6.0,
+                  props=[('iso_flowerbush', 'iso_bush', 0.05, False), ('iso_rock', 'iso_rock', 0.03, True), ('iso_young_tree', 'iso_tree', 0.03, True),
+                         ('iso_stump', 'iso_log', 0.02, False), ('iso_fern', 'iso_bush', 0.02, False)])
+        for y in range(m.h):
+            for x in range(m.w):
+                if m.g[y][x] == '.' and vnoise(x, y, m.seed + 3, 3.0) > 0.45:
+                    m.g[y][x] = ','
+    elif feat == 'grove':    # 빽빽한 숲: 나무 많고 흙길
+        m.scatter(tree=0.42, margin=1, scale=4.0,
+                  props=[('iso_fir', 'iso_tree', 0.08, True), ('iso_deadtree', 'iso_tree', 0.03, True), ('iso_log', 'iso_log', 0.03, False),
+                         ('iso_mushrooms', 'iso_bush', 0.04, False), ('iso_fern', 'iso_bush', 0.05, False), ('iso_stump', 'iso_log', 0.02, False)])
     else:
         m.scatter(tree=0.26, margin=1, scale=5.0,
                   props=[('iso_fir', 'iso_tree', 0.06, True), ('iso_fern', 'iso_bush', 0.05, False), ('iso_bush', 'iso_bush', 0.04, False),
@@ -1027,6 +1101,15 @@ def tower_ruin_c(): return tower('tower_ruin_c', 207, 'tower_c', ruin=True)
 def tower_red_a(): return tower('tower_red_a', 301, 'tower_a', red=True)
 def tower_red_b(): return tower('tower_red_b', 303, 'tower_b', red=True)
 def tower_red_c(): return tower('tower_red_c', 307, 'tower_c', red=True)
+# 12-09 새 틀: 숲 d(개울) · e(연못 + 꽃밭 아님: 연못) · f(꽃밭, a 뒤집음) · g(빽빽한 숲 + 흙길, b 뒤집음) / 뿌리 길 d · e / 벽화 계단 d · e
+def tower_d(): return tower('tower_d', 111, 'tower_d', feat='brook')
+def tower_e(): return tower('tower_e', 113, 'tower_e', feat='pond')
+def tower_f(): return tower('tower_f', 115, 'tower_a', feat='meadow', mirror=True)
+def tower_g(): return tower('tower_g', 117, 'tower_b', feat='grove', mirror=True)
+def tower_red_d(): return tower('tower_red_d', 311, 'tower_d', red=True, feat='brook')
+def tower_red_e(): return tower('tower_red_e', 313, 'tower_e', red=True, feat='pond')
+def tower_ruin_d(): return tower('tower_ruin_d', 211, 'tower_d', ruin=True, feat='brook')
+def tower_ruin_e(): return tower('tower_ruin_e', 213, 'tower_e', ruin=True, feat='pond', mirror=True)
 
 
 def tower_redtree():
@@ -1079,6 +1162,7 @@ def tower_yard():
 
 for build in (mornhill, start_forest, riet_home, guild_hall, guild_office, forest_north, old_colonnade, woodcutter_hut, vine_hollow, goblin_village, inn_cellar,
               root_path, red_tree, ruin_stair, ruin_mural, ruin_yard, ruin_altar, tower_a, tower_b, tower_c, tower_boss,
-              tower_ruin_a, tower_ruin_b, tower_ruin_c, tower_red_a, tower_red_b, tower_red_c, tower_redtree, tower_yard):
+              tower_ruin_a, tower_ruin_b, tower_ruin_c, tower_red_a, tower_red_b, tower_red_c, tower_redtree, tower_yard,
+              tower_d, tower_e, tower_f, tower_g, tower_red_d, tower_red_e, tower_ruin_d, tower_ruin_e):
     build().write()
 out.flush()

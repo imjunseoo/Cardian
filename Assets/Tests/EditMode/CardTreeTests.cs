@@ -93,9 +93,9 @@ namespace Cardian.Tests
             v.BeginTurn();
             v.Place(0, 0);
             foreach (var a in v.Commit()) v.ApplyAction(a);
-            Assert.AreEqual(Stats.OverchargeVulnerable, v.TurnVulnerable);
+            Assert.AreEqual(0, v.TurnVulnerable); // 무방비는 12-09에 없앰: 과충전을 써도 받는 피해는 그대로
             var rv = v.EnemyAttack();
-            Assert.AreEqual(rv.RawDamage + Stats.OverchargeVulnerable, rv.Taken); // 무방비 +3
+            Assert.AreEqual(rv.RawDamage, rv.Taken);
         }
 
         [Test]

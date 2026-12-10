@@ -1274,3 +1274,125 @@ def icon_whet():
 
 
 NEW_ICONS["whet"] = icon_whet
+
+
+# ------------------------------------------------------------------ 귀환석 (2026-12-07, 메인 요청: 소지품 창 ui_items/return_stone · return_stone_cracked)
+_RUNE = [(3, 0), (2, 1), (4, 1), (1, 2), (5, 2), (2, 3), (4, 3), (3, 4), (2, 5), (4, 5), (1, 6), (5, 6)]   # othala: diamond + crossed legs
+
+
+def _ellipse(img, cx, cy, rx, ry, key):
+    H, W = img.shape
+    yy, xx = np.mgrid[0:H, 0:W]
+    m = ((xx + 0.5 - cx) / rx) ** 2 + ((yy + 0.5 - cy) / ry) ** 2 <= 1.0
+    img[m] = K[key]
+    return m
+
+
+def _stone_base():
+    """palm-sized flat river stone, 3/4 from above: slate blue, rim band below, light from the top left."""
+    img = blank(32, 32)
+    _ellipse(img, 16.0, 18.5, 12.5, 9.0, "a")            # rim / underside
+    _ellipse(img, 16.0, 17.0, 12.5, 8.5, "b")            # side band
+    top = _ellipse(img, 16.0, 15.5, 12.0, 7.5, "c")      # flat top face
+    _ellipse(img, 14.0, 13.5, 8.5, 4.5, "c")
+    # top-left light crescent
+    H, W = img.shape
+    yy, xx = np.mgrid[0:H, 0:W]
+    d_out = ((xx + 0.5 - 16.0) / 12.0) ** 2 + ((yy + 0.5 - 15.5) / 7.5) ** 2
+    d_in = ((xx + 0.5 - 17.5) / 11.0) ** 2 + ((yy + 0.5 - 16.8) / 6.8) ** 2
+    img[(d_out <= 1.0) & (d_in > 1.0) & (xx < 20) & (yy < 16)] = K["d"]
+    for (x, y) in ((8, 11), (9, 10), (10, 10)):
+        put(img, x, y, "e")
+    # front of the band catches a little light, a pit or two
+    put(img, 9, 22, "c"); put(img, 10, 23, "c"); put(img, 22, 22, "a"); put(img, 25, 19, "a")
+    return img
+
+
+def _rune(img, ox, oy, groove, glow, hot):
+    for (x, y) in _RUNE:
+        put(img, ox + x, oy + y, glow)
+    put(img, ox + 3, oy + 0, hot); put(img, ox + 3, oy + 4, hot)
+    # carved groove shadow just below-right of each stroke where the stone shows
+    for (x, y) in _RUNE:
+        if img[oy + y + 1, ox + x + 1] == K["c"]:
+            put(img, ox + x + 1, oy + y + 1, groove)
+
+
+def item_return_stone():
+    """귀환석: a palm-sized flat slate stone with the homeward rune (othala) cut into its face, glowing cyan."""
+    img = _stone_base()
+    _rune(img, 13, 12, "b", "B", "C")
+    img = outline(img, "0")
+    for (x, y, k) in ((16, 9, "A"), (12, 15, "A"), (20, 15, "A")):     # faint glow off the rune
+        if img[y, x] == K["c"]:
+            put(img, x, y, k)
+    return img
+
+
+def item_return_stone_cracked():
+    """금 간 귀환석: the same stone, rune gone dull, split by a white crack (with a branch) and a chipped rim."""
+    img = _stone_base()
+    _rune(img, 13, 12, "b", "A", "A")
+    crack = [(25, 10), (24, 11), (23, 12), (23, 13), (22, 14), (21, 15), (20, 15), (19, 16), (18, 17), (17, 17),
+             (16, 18), (15, 19), (14, 19), (13, 20), (12, 21), (11, 22), (10, 23)]
+    branch = [(19, 16), (19, 17), (20, 18), (20, 19), (21, 20)]
+    small = [(14, 19), (13, 18), (12, 18), (11, 17)]
+    for (x, y) in crack + branch + small:
+        put(img, x, y, "f")
+        if img[y + 1, x] not in (K["f"], T) and (x, y + 1) not in crack + branch + small:
+            put(img, x, y + 1, "a")                       # shadow under the split
+    put(img, 24, 11, "W"); put(img, 21, 15, "W"); put(img, 16, 18, "W")
+    for (x, y) in ((27, 11), (28, 12), (27, 12), (28, 13)):   # a chip out of the rim
+        img[y, x] = T
+    img = outline(img, "0")
+    return img
+
+
+ITEMS.update({"return_stone": item_return_stone, "return_stone_cracked": item_return_stone_cracked})
+
+
+# ------------------------------------------------------------------ 탑 귀환 결산 도장 (2026-12-07, UI_SPEC 17-1)
+def seal(kind):
+    """56x56 big seal for the tower return record (centre transparent: the word is TMP text, like ui_stamp).
+    return = blue double ring (스스로 귀환) · down = red double ring with a chipped edge (쓰러짐) ·
+    clear = gold double ring inside a ring of rays (정복). Worn pixels so it reads as ink."""
+    img = blank(56, 56)
+    c = 28.0
+    if kind == "clear":                                         # gold foil rosette: 16-point edge, inner ring, rust outline
+        H, W = img.shape
+        yy, xx = np.mgrid[0:H, 0:W]
+        dx, dy = xx + 0.5 - c, yy + 0.5 - c
+        d = np.sqrt(dx ** 2 + dy ** 2)
+        ang = np.arctan2(dy, dx)
+        t = np.abs(((np.degrees(ang) % 22.5) / 22.5) * 2 - 1)   # 1 at a point, 0 between
+        edge = 23.2 + 3.6 * t
+        body = d <= edge
+        img[body] = K["h"]
+        img[body & (d > edge - 1.3)] = K["g"]                   # rim shade
+        img[body & (d > 18.0) & (d <= 19.2)] = K["g"]           # inner ring
+        lit = body & (d <= 17.0) & (d > 15.4) & (dx < -2) & (dy < -2)
+        img[lit] = K["n"]                                       # light on the inner rim, top left
+        img[body & (d > 20.5) & (d <= 22.0) & (dx < -4) & (dy < -4)] = K["n"]
+        img = outline(img, "i")
+        wear = ((14, 9), (47, 40), (27, 2), (6, 33))
+    else:
+        ink = "A" if kind == "return" else "l"
+        disc(img, c, c, 27.5, ink, 25.0)
+        disc(img, c, c, 22.6, ink, 21.4)
+        for a in range(0, 360, 90):
+            r = np.radians(a + 45)
+            put(img, int(c + 24.2 * np.cos(r)), int(c + 24.2 * np.sin(r)), ink)
+        wear = ((7, 14), (47, 38), (28, 0), (1, 30), (40, 53), (15, 50), (50, 12))
+        if kind == "down":                                      # a chip out of the lower right, darker ink pooling
+            for (x, y) in ((44, 46), (45, 45), (46, 44), (45, 46), (46, 45), (47, 43)):
+                img[y, x] = T
+            for (x, y) in ((8, 20), (9, 19), (30, 54), (31, 54), (54, 26)):
+                if img[y, x] == K["l"]:
+                    put(img, x, y, "k")
+    for (x, y) in wear:
+        if kind != "clear" or img[y, x] == K["h"]:
+            img[y, x] = T if kind != "clear" else K["n"]
+    return img
+
+
+SEALS = ("return", "down", "clear")

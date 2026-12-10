@@ -45,6 +45,8 @@ namespace Cardian
         /// <summary>보스: 1→2→3→감기→물기 순서의 몇 번째인가 · 다음 턴 멈춤(물기 경합에 짐) · 졸개를 불렀는가.</summary>
         public int Step;
         public bool Jammed, Called;
+        /// <summary>단단함: 이번 턴 첫 타를 이미 막았는가.</summary>
+        public bool ToughUsed;
         /// <summary>사슬 걸기에 맞음: 이번 턴 공격 피해 −n(턴마다 0으로).</summary>
         public int Weak;
         /// <summary>문지기 석상이 넘겨 준 시험 수(체력 = 남은 시험).</summary>
@@ -101,6 +103,14 @@ namespace Cardian
         public int Block, StartBlock;
         /// <summary>이번 턴: 받는 피해 +n(무방비) · 적 공격 −n(연막탄) · 첫 적 공격 빗나감 · 칸별 가시(마름쇠). 이번 싸움: 공격력 +n(투지).</summary>
         public int TurnVulnerable, TurnEnemyDown, BattleAtk;
+        /// <summary>결(12-08 "재미"): 완벽 반격을 이어 가면 하나씩 쌓여 이번 싸움 공격력 +1(최대 3). 경합에 지면 흩어진다.</summary>
+        public int Flow;
+        public const int FlowMax = 3;
+        /// <summary>이번 싸움 기록(길드 목표): 이긴 경합 · 완벽 반격.</summary>
+        public int ClashWins, Perfects;
+        /// <summary>쉼터에서 벼린 패(이번 판, 12-08): 공격 피해·방어도가 오른다. GameRoot가 싸움마다 넣는다.</summary>
+        public static HashSet<string> Honed = new HashSet<string>();
+        public const int ThornsBack = 2, RageAtk = 3, HonedBlock = 3;
         public bool MissNext;
         public readonly int[] Thorns = new int[Stats.SlotCount];
         /// <summary>낀 장비 보정(GameState.StartBattle이 넣는다). 기본 = 0.</summary>
@@ -227,6 +237,7 @@ namespace Cardian
                 if (!f.Alive) continue;
                 f.Acted = false;
                 f.Weak = 0;
+                f.ToughUsed = false;
                 f.Move = FoeMove.Attack;
                 int random = Rng.Range(0, Stats.SlotCount); // 버릇이 있어도 난수는 적마다 늘 한 번 뽑는다(씨앗 재현성)
                 int slot;
@@ -471,7 +482,7 @@ namespace Cardian
             {
                 var c = defs[i];
                 if (c == null || c.Kind != CardKind.Buff) continue;
-                foreach (int t in BuffTargets(i, n))
+                foreach (int t in BuffTargets(i, n, gear.WideBuff > 0))
                 {
                     if (c.Id == "hone") { mult[t] *= Stats.HoneMult; notes[t].Add("날 세우기 ×1.5"); }
                     else if (c.Id == "rune") { flat[t] += c.Value; notes[t].Add($"룬 +{c.Value}"); }
@@ -504,7 +515,6 @@ namespace Cardian
                         // 카드마다의 칸 조건·바탕
                         if (c.Id == "arcane_pierce" && i == 0) { baseDmg /= 2; a.Notes.Add("1번 칸: 절반"); }
                         if (c.Id == "mana_burst" && i != n - 1) { baseDmg = 0; a.Notes.Add("③에서만"); }
-                        if (c.Id == "mana_burst") a.Vulnerable = Stats.BurstVulnerable;
                         if (c.Id == "star_cleave") { int k = Math.Min(Stats.StarMaxCount, Math.Max(0, arcane)); baseDmg = c.Value * k; a.Notes.Add($"마력 베기 {k}장"); }
                         if (c.Id == "flash_cut" && physBefore > 0) { baseDmg += Stats.FlashPerPhys * physBefore; a.Notes.Add($"앞 물리 +{Stats.FlashPerPhys * physBefore}"); }
                         if (c.Id == "twin_wave" && i == 1) { a.Hits = 2; a.Notes.Add("2번 칸: 2회"); }
@@ -538,6 +548,8 @@ namespace Cardian
                             if (weight > 0 && i == n - 1) { f += weight; a.Notes.Add($"무게추 +{weight}"); }
                             if (!c.Sword && i == 2) { m *= Stats.FinisherMult; a.Notes.Add("마무리 ×1.5"); }
                         }
+                        if (Honed.Contains(c.Id)) { int hb = a.Hits > 1 ? 1 : Math.Max(2, c.Value / 3); baseDmg += hb; a.Notes.Add($"벼림 +{hb}"); }
+                        if (gear.FinisherTwice > 0 && i == n - 1 && !a.AllFoes) { a.Hits *= 2; a.Notes.Add("③ 두 번 발동"); }
                         a.Notes.InsertRange(0, notes[i]);
                         a.DamagePerHit = Stats.AttackDamage(baseDmg, f, m);
                         if (c.Id == "mana_burst" && i != n - 1) a.DamagePerHit = 0; // ③이 아니면 아예 터지지 않음
@@ -546,13 +558,12 @@ namespace Cardian
                     }
                     case CardKind.Buff:
                     {
-                        var ts = BuffTargets(i, n);
+                        var ts = BuffTargets(i, n, gear.WideBuff > 0);
                         if (c.Id == "power_up") a.Notes.Add($"이번 턴 물리 +{c.Value}");
                         else if (c.Id == "weight_hook") a.Notes.Add($"→ ③ 한 타 +{(i == 0 ? Stats.WeightFirst : c.Value)}");
                         else if (c.Id == "resolve") { a.BattleAtk = c.Value; a.Notes.Add("공격력 +1(싸움 내내)"); }
                         else a.Notes.Add(ts.Count == 0 ? "대상 없음" : (ts.Count == 2 ? "연계: 양옆 칸" : $"→ {ts[0] + 1}칸"));
                         if (c.Id == "rune" && i == 0) a.Notes.Add($"모든 공격 +{Stats.RuneAllFlat}");
-                        if (c.Id == "overcharge") a.Vulnerable = Stats.OverchargeVulnerable;
                         if (c.Id == "resolve") resolveBefore += c.Value;
                         break;
                     }
@@ -569,6 +580,7 @@ namespace Cardian
                         else if (c.Id == "smoke_bomb") { a.EnemyDown = c.Value; a.MissFirst = i == 0; a.Notes.Add(i == 0 ? "첫 공격 빗나감" : $"적 공격 -{c.Value}"); }
                         else if (c.Id == "caltrops") { a.Thorns = c.Value; a.Notes.Add($"노리면 {c.Value}"); }
                         else if (Cards.IsParry(c.Id)) a.IsParry = true;
+                        if (a.Block > 0 && Honed.Contains(c.Id)) { a.Block += HonedBlock; a.Notes.Add($"벼림 +{HonedBlock}"); }
                         break;
                 }
                 result.Add(a);
@@ -576,9 +588,10 @@ namespace Cardian
             return result;
         }
 
-        static List<int> BuffTargets(int i, int n)
+        static List<int> BuffTargets(int i, int n, bool wide = false)
         {
             var ts = new List<int>();
+            if (wide) { if (i > 0) ts.Add(i - 1); if (i + 1 < n) ts.Add(i + 1); return ts; } // 번지는 룬: 양옆 모두
             if (i == 1) { ts.Add(0); if (n > 2) ts.Add(2); }
             else if (i + 1 < n) ts.Add(i + 1);
             return ts;
@@ -610,6 +623,7 @@ namespace Cardian
             var f = Cur;
             if (!f.Alive) return 0;
             if (f.Def.Trial) dmg = 0; // 돌: 공격으로는 깎이지 않는다(시험은 경합으로만)
+            if (f.Def.Mod == "tough" && dmg > 0 && Acting < 0 && !f.ToughUsed) { f.ToughUsed = true; dmg = 0; } // 단단함: 턴마다 첫 타
             f.Hp = Math.Max(0, f.Hp - dmg);
             if (dmg > 0 && HitSlot >= 0 && Acting < 0) f.LastHitSlot = HitSlot;
             if (dmg > 0 && Acting < 0 && ValidSlot(HitSlot))
@@ -619,6 +633,8 @@ namespace Cardian
                 // 사슬 묶기 ①: 맞은 적은 이번 턴 2번 칸을 노린다(패링 유도)
                 if (Slots[HitSlot] == "chain_bind" && HitSlot == 0 && f.TargetSlot >= 0 && f.Move == FoeMove.Attack && f.TargetSlot != 1) { f.TargetSlot = 1; Bound = true; }
             }
+            if (f.Def.Mod == "thorns" && dmg > 0 && Acting < 0) HeroHp = Math.Max(1, HeroHp - ThornsBack); // 가시: 때리면 되받음
+            if (f.Hp == 0 && Acting < 0 && Gear.KillHeal > 0) HeroHp = Math.Min(HeroMaxHp, HeroHp + Gear.KillHeal); // 굶주린 칼
             if (f.Hp == 0)
             {
                 if (AliveCount == 0) Phase = Phase.Victory;
@@ -697,6 +713,7 @@ namespace Cardian
             int slot = foe.TargetSlot;
             var r = new EnemyAttackResult { Foe = next, Slot = slot, RawDamage = Rng.Range(Enemy.AtkMin, Enemy.AtkMax + 1), Bite = foe.Move == FoeMove.Bite };
             if (r.Bite) r.RawDamage *= Stats.BiteMult;
+            if (foe.Def.Mod == "rage" && foe.Hp * 2 < foe.Def.MaxHp) r.RawDamage += RageAtk; // 분노: 체력 반 아래
             if (foe.Weak > 0) { int w = Math.Min(foe.Weak, r.RawDamage - 1); r.RawDamage -= w; r.Weakened = w; }
             if (TurnEnemyDown > 0) r.RawDamage = Math.Max(1, r.RawDamage - TurnEnemyDown); // 연막탄
             LastEnemyAttack = r;
@@ -799,10 +816,14 @@ namespace Cardian
                 }
                 Phase = Phase.Counter;
                 if (last.Bite) Foes[last.Foe].Jammed = true; // 톱니가 걸려 다음 턴 멈춤
+                ClashWins++;
+                if (Clash.Perfect) { Perfects++; if (Flow < FlowMax) { Flow++; BattleAtk += 1; } } // 결이 쌓인다
+                if (Gear.ParryHeal > 0) HeroHp = Math.Min(HeroMaxHp, HeroHp + Gear.ParryHeal);
                 int counter = Stats.CounterDamage(Clash.Keys.Length);
                 if (Clash.Perfect) counter = (int)Math.Ceiling(counter * Stats.PerfectMul);
                 return HitEnemy(counter);
             }
+            if (Flow > 0) { BattleAtk -= Flow; Flow = 0; } // 결이 흩어진다
             ApplyHeroDamage(LastEnemyAttack);
             Phase = HeroHp <= 0 ? Phase.Defeat : Phase.Hurt;
             Notify();

@@ -324,7 +324,7 @@ namespace Cardian
             var set = new HashSet<string>(foes);
             if (moment == "plan")
             {
-                if (s.OwnedCount("rune") > 0 && Once(s, "tip:tut_rune_1")) { ids.Add("tut_rune_1"); ids.Add("tut_rune_2"); }
+                // 룬 각인 안내(tut_rune_*)는 뺐다(사용자 12-09 "탑에 들어올 때마다 뜸 — 없애도 좋다")
                 foreach (var (foe, intro, habit) in Intros)
                     if (set.Contains(foe) && Once(s, "seen:" + foe)) { ids.Add(intro); ids.Add(habit); }
                 if (set.Contains("rusttooth") && Once(s, "tip:tut_boss_1")) ids.Add("tut_boss_1");

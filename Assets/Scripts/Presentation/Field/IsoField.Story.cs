@@ -92,6 +92,7 @@ namespace Cardian
             if (t == null) return false;
             if (t.Event == "tw_moa_intro") { StartCoroutine(MoaIntroScene()); return true; }
             if (t.Event == "tw_dowin_intro") { DowinIntro(null); return true; }
+            if (t.Event == "tw_report3") { StartCoroutine(Report3Scene()); return true; } // 3층 보고 → 의뢰 2단계(12-07)
             PlayThen(t.Lines, () =>
             {
                 if (t.Event == "tw_stone_new") Toast(StoryDb.Text("ch1_tw_note_stone", "귀환석을 받았다"), BannerKind.Item);
@@ -112,6 +113,16 @@ namespace Cardian
         {
             if (!TwOn || why == null) return;
             if (why == "force2") { StartCoroutine(Tw2EndScene()); return; } // 2장 끝(09 8-4)
+            if (why == "f3") // 첫 의뢰 3층을 넘고 귀환(12-07): 도윈 → 목표 "길드에 보고"
+            {
+                PlayThen(new List<string> { "ch1_tw_f3_back_*" }, () =>
+                {
+                    Toast(StoryDb.Text("ch1_tw_goal_report3", "길드에 3층 보고하기"), BannerKind.Progress);
+                    RefreshHud();
+                    GameRoot.Instance.Save();
+                });
+                return;
+            }
             if (TowerStory2.Escort(State) && why == "down") { TipOnce("tw2_down", null, new[] { "ch3_tw_down_1", "ch3_tw_down_2" }); return; }
             if (TowerStory2.Escort(State) && why == "back") { TipOnce("tw2_back", null, new[] { "ch3_tw_back_1", "ch3_tw_back_2" }); return; }
             if (why == "force") { PlayThen(new List<string> { "ch1_tw_force_dowin_1", "ch1_tw_force_dowin_2" }, () => { RefreshHud(); GameRoot.Instance.Save(); }); return; }
@@ -134,8 +145,8 @@ namespace Cardian
                 if (State.Flags.Add("tw1:f1")) ids.Add("ch1_tw_f1_1");
                 if (State.Flags.Add("tip:tw_route")) { ids.Add("tut_tw_route_1"); ids.Add("tut_tw_route_2"); }
             }
-            bool stage2 = TowerStory.OnFloor(State, f);
-            if (stage2) ids.Add("ch1_tw_f3_1");
+            if (f == TowerStory.FirstLegTop && TowerStory.FirstLeg(State) && State.Flags.Add("tw1:f3")) ids.Add("ch1_tw_f3_1"); // 첫 의뢰의 마지막 층(12-07)
+            bool stage2 = false;
             var after2 = Arrive2(f, ids); // 2부 층 도착(09 흐름표 8~18)
             PlayThen(ids, () =>
             {
@@ -228,6 +239,47 @@ namespace Cardian
             yield return TalkCo("ch1_tw_force_1", "ch1_tw_force_2");
             _busy = false;
             PendingReturn = "force";
+            LeaveTower(true);
+        }
+
+        /// <summary>길드 홀(08 v0.2 흐름표 20c): 3층을 넘고 돌아오면 모아에게 보고 → 의뢰 2단계(5층 우두머리) · 도장.</summary>
+        IEnumerator Report3Scene()
+        {
+            if (_busy) yield break;
+            _busy = true;
+            yield return new WaitForSeconds(0.6f);
+            var moa = FindThing("moa");
+            if (moa != null && moa.Data != null) { Face(ToScreen(moa.Data.x, moa.Data.y) - ToScreen(_pos.x, _pos.y)); PlayHero(false); }
+            yield return TalkCo("ch1_tw_moa_report3_*");
+            if (TowerStory.Report3(State))
+            {
+                _hud.Stamp();
+                AudioManager.SfxOr("sfx_quest_accept", "sfx_commit", 0.8f);
+                Toast(StoryDb.Text("ch1_tw_note_stage2", "의뢰 갱신: 5층 우두머리"), BannerKind.Progress);
+            }
+            RefreshHud();
+            GameRoot.Instance.Save();
+            _busy = false;
+        }
+
+        /// <summary>첫 의뢰의 3층 계단(12-07): 의뢰를 채웠으니 귀환석으로 마을로. 보고 전에 다시 와도 3층이 끝.</summary>
+        IEnumerator F3EndScene()
+        {
+            _busy = true;
+            if (TowerStory.ClearF3(State))
+            {
+                yield return TalkCo("ch1_tw_f3_end_*");
+                AudioManager.SfxOr("sfx_rune", "sfx_area_enter", 0.9f);
+                HeroFx("fx_rune", "play", new Vector2(0, 20), 7, null);
+                for (int i = 0; i < 2; i++)
+                {
+                    _cam.backgroundColor = Color.white; yield return new WaitForSeconds(0.07f);
+                    _cam.backgroundColor = Sky; yield return new WaitForSeconds(0.1f);
+                }
+                PendingReturn = "f3";
+            }
+            else Toast(StoryDb.Text("ch1_tw_goal_report3", "길드에 3층 보고하기"), BannerKind.Progress);
+            _busy = false;
             LeaveTower(true);
         }
 

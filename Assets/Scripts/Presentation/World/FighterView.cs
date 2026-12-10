@@ -15,6 +15,7 @@ namespace Cardian
         public float HomeX;
         public int OffsetX; // 경합 밀어붙이기 등 일시 오프셋(월드 px)
         public int OffsetY; // 공중에 뜬 높이(월드 px)
+        public int KnockX;  // 맞고 밀린 거리(월드 px, 12-08 넉백). 경합 밀기(OffsetX)와 따로 더한다
         public bool Hold;   // 연출이 특정 프레임에 멈춰 둠
         /// <summary>평소 색(전용 그림이 아직 없는 적은 색으로 구분). 번쩍임이 끝나면 이 색으로 돌아온다.</summary>
         public Color BaseTint = Color.white;
@@ -33,16 +34,43 @@ namespace Cardian
             f.Anim.SetSet(set, "idle");
             var sh = FlashShader;
             if (sh != null) { f._mat = new Material(sh); f.Sr.sharedMaterial = f._mat; }
+            // 12-08 비주얼: 발밑 그림자(배경 위·인물 아래). 인물이 배경에 떠 보이지 않고 땅에 선다
+            var shGo = new GameObject("Shadow");
+            shGo.transform.SetParent(go.transform, false);
+            f._shadow = shGo.AddComponent<SpriteRenderer>();
+            f._shadow.sortingOrder = -60;
             return f;
         }
 
         public void SetX(float x)
         {
             X = x;
-            transform.localPosition = new Vector3((Mathf.Round(x) + OffsetX) / Placeholder.PPU, (Layout.GroundY + OffsetY) / Placeholder.PPU, 0f);
+            transform.localPosition = new Vector3((Mathf.Round(x) + OffsetX + KnockX) / Placeholder.PPU, (Layout.GroundY + OffsetY) / Placeholder.PPU, 0f);
         }
 
-        void LateUpdate() => Anim.Speed = Frozen || Hold ? 0f : 1f;
+        void LateUpdate()
+        {
+            Anim.Speed = Frozen || Hold ? 0f : 1f;
+            UpdateShadow();
+        }
+
+        SpriteRenderer _shadow;
+        static readonly Color ShadowColor = new Color(0.06f, 0.04f, 0.10f, 0.42f);
+
+        void UpdateShadow()
+        {
+            if (_shadow == null) return;
+            var s = Sr.sprite;
+            _shadow.enabled = Sr.enabled && s != null;
+            if (!_shadow.enabled) return;
+            // 그림 칸 너비의 약 1/3 · 공중에 뜨면 작아짐
+            int baseW = Mathf.RoundToInt(Mathf.Clamp(s.rect.width * 0.34f, 13f, 48f));
+            int w = Mathf.RoundToInt(baseW * (1f - Mathf.Clamp01(OffsetY / 60f)));
+            _shadow.sprite = WorldView.ShadowSprite(w);
+            _shadow.transform.localPosition = new Vector3(0f, -OffsetY / Placeholder.PPU, 0f);
+            var c = ShadowColor; c.a *= Sr.color.a;
+            _shadow.color = c;
+        }
 
         /// <summary>태그의 n번째 프레임(1부터)을 보여 주고 멈춰 둔다(hold) 또는 거기서부터 끝까지 재생.</summary>
         public void ShowFrame(string tag, int n, bool hold)
@@ -78,7 +106,7 @@ namespace Cardian
         }
 
         // 경합 밀기(OffsetX)까지 포함한 "지금 보이는" 발 위치 — 이펙트·숫자 기준(FX_LOG 12절)
-        public Vector2 Feet => new Vector2(Mathf.Round(X) + OffsetX, Layout.GroundY);
+        public Vector2 Feet => new Vector2(Mathf.Round(X) + OffsetX + KnockX, Layout.GroundY);
         public Vector2 Chest => Feet + new Vector2(0, 14);
 
         static readonly (string tag, string fallback)[] Fallbacks =

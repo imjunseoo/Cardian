@@ -243,9 +243,9 @@ namespace Cardian.EditorTools
                     Tower.Visit(r, at);
                     if (at == "stairs") break;
                     var k = r.Kinds[at];
-                    if (k == NodeKind.Enemy || k == NodeKind.Boss)
+                    if (k == NodeKind.Enemy || k == NodeKind.Boss || k == NodeKind.Elite)
                     {
-                        bool boss = k == NodeKind.Boss;
+                        bool boss = k == NodeKind.Boss, elite = k == NodeKind.Elite;
                         if (boss) st.BossTry[f]++;
                         int hp0 = s.Hp;
                         foreach (var fe in r.Fights[at].Foes) st.FoeHpSum[f] += fe.MaxHp;
@@ -255,8 +255,15 @@ namespace Cardian.EditorTools
                         if (boss) st.BossWin[f]++;
                         r.Done.Add(at);
                         if (boss && f >= Tower.Top(s)) { topCleared = true; break; }
-                        if (boss) r.Artifacts.Add(Artifacts.Offer(r.Rng, f, true).OrderByDescending(ArtValue).First().Id); // 우두머리 = 아티팩트 + 카드
+                        if (boss || elite) r.Artifacts.Add(Artifacts.Offer(r.Rng, f, true).OrderByDescending(ArtValue).First().Id); // 우두머리·강적 = 아티팩트 + 카드
                         r.CardPicks++;                                                                                      // 일반 적 = 카드(12-02)
+                    }
+                    else if (k == NodeKind.Shop) r.Done.Add(at); // 노점: 은화를 안 셈(시뮬레이션 밖)
+                    else if (k == NodeKind.Rest) // 쉼터: HP가 70% 아래면 쉬고, 아니면 약한 패(응급약 → 날 세우기) 덜어 내기
+                    {
+                        if (s.Hp < s.MaxHp * 0.7f || Tower.Deck(s).Count <= 8) Tower.Apply(s, TowerEvents.Rest.Choices[0]);
+                        else { var dk = Tower.Deck(s); string rm = dk.Contains("potion") ? "potion" : dk.Contains("hone") ? "hone" : dk[0]; r.Removed.Add(rm); }
+                        r.Done.Add(at);
                     }
                     else if (k == NodeKind.Npc || k == NodeKind.Event)
                     {
@@ -298,7 +305,8 @@ namespace Cardian.EditorTools
             {
                 if (id == "stairs") { w.Add(1f); continue; }
                 var k = r.Kinds[id];
-                w.Add(k == NodeKind.Enemy ? (hp > 0.6f ? 3f : hp > 0.35f ? 1f : 0.3f) : k == NodeKind.Boss ? 1f : k == NodeKind.Chest ? 1.2f : 2f);
+                w.Add(k == NodeKind.Enemy ? (hp > 0.6f ? 3f : hp > 0.35f ? 1f : 0.3f) : k == NodeKind.Elite ? (hp > 0.75f ? 2.5f : 0.2f)
+                      : k == NodeKind.Rest ? (hp < 0.6f ? 4f : 0.8f) : k == NodeKind.Boss ? 1f : k == NodeKind.Chest ? 1.2f : 2f);
             }
             float sum = w.Sum(), roll = rng.Range(0, 10000) / 10000f * sum;
             for (int i = 0; i < opts.Count; i++) { roll -= w[i]; if (roll <= 0) return opts[i]; }
@@ -332,6 +340,7 @@ namespace Cardian.EditorTools
 
         static bool Fight(GameState s, EncounterDef enc, int seed, Skill skill, out int turns)
         {
+            BattleModel.Honed = new HashSet<string>();
             var m = new BattleModel(seed, null, Tower.Deck(s), s.Hp, enc.Foes);
             s.StartBattle(m);
             var rng = new Rng(seed ^ 0x5bd1e995);
@@ -438,6 +447,8 @@ namespace Cardian.EditorTools
         /// <summary>그 적의 이번 노림이 화면에 보이는가(버릇 · 우두머리 순서 · 석상).</summary>
         static bool Known(BattleModel m, BattleFoe f)
         {
+            if (f.Def.Mod == "veil") return false; // 흐릿한 강적
+            if (BattleUi.ShowAllIntents) return true; // 12-08: 모든 적의 이번 노림이 보인다
             switch (f.Def.Habit)
             {
                 case EnemyHabit.FirstSlot: case EnemyHabit.Boss: case EnemyHabit.Trial: return true;

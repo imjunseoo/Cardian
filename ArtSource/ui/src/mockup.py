@@ -48,7 +48,7 @@ def load_sprites():
         os.remove(f)
     for f in glob.glob(os.path.join(UI, "*.aseprite")):
         name = os.path.splitext(os.path.basename(f))[0]
-        if name in ("ui_icons", "ui_items", "ui_equip"):
+        if name in ("ui_icons", "ui_items", "ui_equip", "ui_loot", "ui_relics"):
             args = [ASE, "-b", "--split-layers", f, "--save-as", os.path.join(TMP, name + "__{layer}.png")]
         else:
             args = [ASE, "-b", f, "--save-as", os.path.join(TMP, name + "__{tag}.png")]

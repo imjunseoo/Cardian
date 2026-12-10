@@ -896,12 +896,22 @@ def guide_parts():
     export(b)
 
 
+
+def seal_parts():
+    """ui_seal 56x56 (UI_SPEC 17-1, tower return record): tags return / down / clear."""
+    import field_ui as FU
+    a = asset(OUT + "ui_seal.aseprite", 56, 56)
+    for k in FU.SEALS:
+        a.tag(k, [FU.seal(k)], 100)
+    export(a)
+
+
 ALL = {
     "panel_dark": panel_dark, "panel": panel, "frame": frame, "button": button,
     "button_start": button_start, "card_frames": card_frames, "card_back": card_back,
     "slot": slot, "card_hl": card_hl, "hp_bar": hp_bar, "timer_bar": timer_bar, "keys": keys,
     "icons": icons, "digits": digits, "portrait_bg": portrait_bg, "region_panels": region_panels,
-    "dialog": dialog, "quest_paper": quest_paper, "title_parts": title_parts, "multi_enemy": multi_enemy, "tutorial_parts": tutorial_parts, "home_parts": home_parts, "items": items, "equip": equip, "board": board_parts, "boss_bar": boss_bar, "guide": guide_parts,
+    "dialog": dialog, "quest_paper": quest_paper, "title_parts": title_parts, "multi_enemy": multi_enemy, "tutorial_parts": tutorial_parts, "home_parts": home_parts, "items": items, "equip": equip, "board": board_parts, "boss_bar": boss_bar, "guide": guide_parts, "seal": seal_parts,
 }
 
 if __name__ == "__main__":

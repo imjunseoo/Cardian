@@ -77,14 +77,14 @@ namespace Cardian
         public static readonly CardDef Resolve = new CardDef("resolve", "투지", CardKind.Buff, 1, "이번 싸움 공격력 +1") { Rarity = 2, Tree = CardTree.Warrior, ArtAlt = "hone" };
         public static readonly CardDef FlashCut = new CardDef("flash_cut", "일섬", CardKind.Attack, 15, "피해 15, 앞 칸 물리 공격마다 +5") { Rarity = 3, Tree = CardTree.Warrior, ArtAlt = "slash" };
 
-        // ── 마력 베기(마법 · [공명]은 ①·③ 띄워서 · 칸에 묶임 · 무방비)
+        // ── 마력 베기(마법 · [공명]은 ①·③ 띄워서 · 칸에 묶임)
         public static readonly CardDef Imbue = new CardDef("imbue", "마력 깃들이기", CardKind.Buff, 4, "오른쪽 마법 피해 +4") { Tree = CardTree.Arcane, ArtAlt = "rune" };
         public static readonly CardDef ArcanePierce = new CardDef("arcane_pierce", "비전 찌르기", CardKind.Attack, 8, "마법 피해 8") { Rarity = 1, Magic = true, Resonance = true, Tree = CardTree.Arcane, ArtAlt = "arcane_slash" };
-        public static readonly CardDef Overcharge = new CardDef("overcharge", "과충전", CardKind.Buff, 0, "오른쪽 마법 ×1.5, 무방비 3") { Rarity = 1, Tree = CardTree.Arcane, ArtAlt = "rune" };
+        public static readonly CardDef Overcharge = new CardDef("overcharge", "과충전", CardKind.Buff, 0, "오른쪽 마법 ×1.5") { Rarity = 1, Tree = CardTree.Arcane, ArtAlt = "rune" };
         public static readonly CardDef ManaVeil = new CardDef("mana_veil", "마력 장막", CardKind.Defense, 4, "방어도 4") { Rarity = 1, Tree = CardTree.Arcane, ArtAlt = "guard" };
         public static readonly CardDef TwinWave = new CardDef("twin_wave", "쌍검기", CardKind.Attack, 6, "마법 피해 6") { Rarity = 2, Magic = true, Tree = CardTree.Arcane, ArtAlt = "arcane_slash" };
         public static readonly CardDef ManaBurst = new CardDef("mana_burst", "마력 폭발", CardKind.Attack, 18, "마법 피해 18(③에서만)") { Rarity = 2, Magic = true, Resonance = true, Tree = CardTree.Arcane, ArtAlt = "arcane_slash" };
-        public static readonly CardDef StarCleave = new CardDef("star_cleave", "별 가르기", CardKind.Attack, 3, "덱 속 마력 베기마다 마법 피해 3") { Rarity = 3, Magic = true, Resonance = true, Tree = CardTree.Arcane, ArtAlt = "arcane_slash" };
+        public static readonly CardDef StarCleave = new CardDef("star_cleave", "별 가르기", CardKind.Attack, 3, "더미·손패의 마력 베기마다 마법 피해 3") { Rarity = 3, Magic = true, Resonance = true, Tree = CardTree.Arcane, ArtAlt = "arcane_slash" };
 
         // ── 사슬·도구(유틸 · ① 선제 · 무게추 + 사슬 난무)
         public static readonly CardDef Shuriken = new CardDef("shuriken", "표창", CardKind.Attack, 3, "모든 적에게 피해 3") { Tool = true, Tree = CardTree.Chain, ArtAlt = "chain_thrust" };

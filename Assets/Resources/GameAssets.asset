@@ -4291,6 +4291,35 @@ MonoBehaviour:
       - 0.03999999
       - 0.030000001
       - 0.009999998
+  - name: fx_arcane_lance
+    defaultSprite: {fileID: -2441710846391219168, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+    clips:
+    - tag: fly
+      frames:
+      - {fileID: -2441710846391219168, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: -4524565579713502988, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 7341725240751952283, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 7341725240751952283, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      durations:
+      - 0.05
+      - 0.05
+      - 0.04
+      - 0.010000005
+    - tag: pierce
+      frames:
+      - {fileID: 7008454024645115548, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 1594632599466124026, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 5152525388613881921, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: -5308916353935947318, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 3152541050626512195, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      - {fileID: 3152541050626512195, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+      durations:
+      - 0.054999992
+      - 0.054999992
+      - 0.055000007
+      - 0.055000007
+      - 0.045000017
+      - 0.00999999
   - name: fx_arcane_wave
     defaultSprite: {fileID: -1907741220421661098, guid: 3ada84024c3945743ac52d9d108f7ca0, type: 3}
     clips:
@@ -5693,6 +5722,36 @@ MonoBehaviour:
       - 0.060000002
       - 0.050000012
       - 0.00999999
+  - name: fx_rune_circle
+    defaultSprite: {fileID: 4568957306407300307, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+    clips:
+    - tag: play
+      frames:
+      - {fileID: 4568957306407300307, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: -2953262800197125244, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: -1427292818837216569, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 2371026297879981138, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 6490924390617474779, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: -5201819915223644360, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 6328892447793636323, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: -3518152104316985270, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: -9050106918426335885, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 2889866904143670794, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 6277947804001538924, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      - {fileID: 6277947804001538924, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+      durations:
+      - 0.06
+      - 0.06
+      - 0.06000001
+      - 0.059999987
+      - 0.060000017
+      - 0.060000002
+      - 0.059999973
+      - 0.060000002
+      - 0.060000032
+      - 0.060000002
+      - 0.050000012
+      - 0.00999999
   - name: fx_shuriken
     defaultSprite: {fileID: 7352078918711871709, guid: 9d72c647c5a6bb2409831deaa880a5b4, type: 3}
     clips:
@@ -6092,6 +6151,22 @@ MonoBehaviour:
       - 0.04000002
       - 0.030000001
       - 0.00999999
+  - name: fx_twin_cross
+    defaultSprite: {fileID: 2247230353339171888, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+    clips:
+    - tag: play
+      frames:
+      - {fileID: 2247230353339171888, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+      - {fileID: 2638810375001031399, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+      - {fileID: -6612804942658989524, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+      - {fileID: -2620203801500556907, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+      - {fileID: -2620203801500556907, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+      durations:
+      - 0.055
+      - 0.055
+      - 0.055000007
+      - 0.044999987
+      - 0.010000005
   - name: portrait_baku
     defaultSprite: {fileID: 4942783362230030667, guid: 68df1c5b3055b8d43a356704e4369aa9, type: 3}
     clips:
@@ -6895,6 +6970,30 @@ MonoBehaviour:
       frames:
       - {fileID: -2500352176184489417, guid: 011a1b1e04ef58b469455b8208a85cc2, type: 3}
       - {fileID: -2500352176184489417, guid: 011a1b1e04ef58b469455b8208a85cc2, type: 3}
+      durations:
+      - 0.09
+      - 0.009999998
+  - name: ui_seal
+    defaultSprite: {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
+    clips:
+    - tag: clear
+      frames:
+      - {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
+      - {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
+      durations:
+      - 0.09
+      - 0.009999998
+    - tag: down
+      frames:
+      - {fileID: 6853371315821722355, guid: e4f863861833f6845a271112069491e2, type: 3}
+      - {fileID: 6853371315821722355, guid: e4f863861833f6845a271112069491e2, type: 3}
+      durations:
+      - 0.09
+      - 0.009999998
+    - tag: return
+      frames:
+      - {fileID: -4915518563782092065, guid: e4f863861833f6845a271112069491e2, type: 3}
+      - {fileID: -4915518563782092065, guid: e4f863861833f6845a271112069491e2, type: 3}
       durations:
       - 0.09
       - 0.009999998
@@ -11363,6 +11462,28 @@ MonoBehaviour:
     sprite: {fileID: -2672346988040657039, guid: 4da70ef218b806f44a9038c01add4bf6, type: 3}
   - name: fx_arcane_charge/Frame_7
     sprite: {fileID: 2208881958431427280, guid: 4da70ef218b806f44a9038c01add4bf6, type: 3}
+  - name: fx_arcane_lance/fly
+    sprite: {fileID: -2441710846391219168, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/pierce
+    sprite: {fileID: 7008454024645115548, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance
+    sprite: {fileID: -2441710846391219168, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_0
+    sprite: {fileID: -2441710846391219168, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_1
+    sprite: {fileID: -4524565579713502988, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_2
+    sprite: {fileID: 7341725240751952283, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_3
+    sprite: {fileID: 7008454024645115548, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_4
+    sprite: {fileID: 1594632599466124026, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_5
+    sprite: {fileID: 5152525388613881921, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_6
+    sprite: {fileID: -5308916353935947318, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
+  - name: fx_arcane_lance/Frame_7
+    sprite: {fileID: 3152541050626512195, guid: fffefde0e217cb84e9bb019b8be6d561, type: 3}
   - name: fx_arcane_wave/fly
     sprite: {fileID: -1907741220421661098, guid: 3ada84024c3945743ac52d9d108f7ca0, type: 3}
   - name: fx_arcane_wave
@@ -12583,6 +12704,32 @@ MonoBehaviour:
     sprite: {fileID: 4153476758374701056, guid: a1594b858544bd646ae680da940ddc8e, type: 3}
   - name: fx_rune/Frame_6
     sprite: {fileID: 8929707245342629488, guid: a1594b858544bd646ae680da940ddc8e, type: 3}
+  - name: fx_rune_circle/play
+    sprite: {fileID: 4568957306407300307, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle
+    sprite: {fileID: 4568957306407300307, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_0
+    sprite: {fileID: 4568957306407300307, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_1
+    sprite: {fileID: -2953262800197125244, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_10
+    sprite: {fileID: 6277947804001538924, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_2
+    sprite: {fileID: -1427292818837216569, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_3
+    sprite: {fileID: 2371026297879981138, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_4
+    sprite: {fileID: 6490924390617474779, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_5
+    sprite: {fileID: -5201819915223644360, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_6
+    sprite: {fileID: 6328892447793636323, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_7
+    sprite: {fileID: -3518152104316985270, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_8
+    sprite: {fileID: -9050106918426335885, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
+  - name: fx_rune_circle/Frame_9
+    sprite: {fileID: 2889866904143670794, guid: 9d5f101ceb0795649a60612ed4984ae2, type: 3}
   - name: fx_shuriken/loop
     sprite: {fileID: 7352078918711871709, guid: 9d72c647c5a6bb2409831deaa880a5b4, type: 3}
   - name: fx_shuriken
@@ -12913,6 +13060,18 @@ MonoBehaviour:
     sprite: {fileID: 7329997267192282224, guid: e6260ca0d68458542aee3a0e233f95c0, type: 3}
   - name: fx_target/Frame_9
     sprite: {fileID: -2485192130060999452, guid: e6260ca0d68458542aee3a0e233f95c0, type: 3}
+  - name: fx_twin_cross/play
+    sprite: {fileID: 2247230353339171888, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+  - name: fx_twin_cross
+    sprite: {fileID: 2247230353339171888, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+  - name: fx_twin_cross/Frame_0
+    sprite: {fileID: 2247230353339171888, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+  - name: fx_twin_cross/Frame_1
+    sprite: {fileID: 2638810375001031399, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+  - name: fx_twin_cross/Frame_2
+    sprite: {fileID: -6612804942658989524, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
+  - name: fx_twin_cross/Frame_3
+    sprite: {fileID: -2620203801500556907, guid: d2832d3ddc475ca4bb26ec858c587144, type: 3}
   - name: portrait_baku/neutral
     sprite: {fileID: 4942783362230030667, guid: 68df1c5b3055b8d43a356704e4369aa9, type: 3}
   - name: portrait_baku
@@ -13033,6 +13192,20 @@ MonoBehaviour:
     sprite: {fileID: 129052872497688318, guid: cd8826b5f8c49b64aab25bd5dfb5c137, type: 3}
   - name: card_frame_defense
     sprite: {fileID: -2778348720285852369, guid: ce1b3efb936a87a4ea46714fae6d00cd, type: 3}
+  - name: loot_antler
+    sprite: {fileID: 3841086505069778775, guid: 00f369c1f8740ec489438fdcac0116d1, type: 3}
+  - name: loot_bone
+    sprite: {fileID: 83505907565640721, guid: 75d248c737fd3a848b0112ccd4664324, type: 3}
+  - name: loot_bow
+    sprite: {fileID: -1801093911073221559, guid: eac638fdcad518546a9e1600e3e34d22, type: 3}
+  - name: loot_chain
+    sprite: {fileID: -1092269002485646187, guid: 76de0f15cee848248846410e438d32fd, type: 3}
+  - name: loot_pickaxe
+    sprite: {fileID: -4104163878853917790, guid: 1ce92254899d0314394fb19fde580ce6, type: 3}
+  - name: loot_sickle
+    sprite: {fileID: -449268344449759846, guid: 8ee3d2519d927114cb1c6b49132da6c5, type: 3}
+  - name: loot_spear
+    sprite: {fileID: -8228974818412824663, guid: b8134a36d7d8ea14bb49ec22da7f964d, type: 3}
   - name: ui_board
     sprite: {fileID: -4376983406034454858, guid: ba5eeda789563f04dbb616018b12bbbf, type: 3}
   - name: ui_boss_bar/fill
@@ -13633,6 +13806,14 @@ MonoBehaviour:
     sprite: {fileID: 2838030493837343128, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
   - name: lunchbox
     sprite: {fileID: 2838030493837343128, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
+  - name: ui_items/return_stone
+    sprite: {fileID: 3782377680913559074, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
+  - name: return_stone
+    sprite: {fileID: 3782377680913559074, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
+  - name: ui_items/return_stone_cracked
+    sprite: {fileID: 5729146876798211327, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
+  - name: return_stone_cracked
+    sprite: {fileID: 5729146876798211327, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
   - name: ui_items/salve
     sprite: {fileID: 1283405638312831169, guid: 807eea4fb71f03a4aba26e76a045ad56, type: 3}
   - name: salve
@@ -13895,6 +14076,20 @@ MonoBehaviour:
     sprite: {fileID: -4586077230000200486, guid: 00e37ec8033bd4f429a0715f312341f2, type: 3}
   - name: ui_relics/whetstone
     sprite: {fileID: 3148151023424596980, guid: 00e37ec8033bd4f429a0715f312341f2, type: 3}
+  - name: ui_seal/clear
+    sprite: {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal/down
+    sprite: {fileID: 6853371315821722355, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal/return
+    sprite: {fileID: -4915518563782092065, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal
+    sprite: {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal/Frame_0
+    sprite: {fileID: -4915518563782092065, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal/Frame_1
+    sprite: {fileID: 6853371315821722355, guid: e4f863861833f6845a271112069491e2, type: 3}
+  - name: ui_seal/Frame_2
+    sprite: {fileID: 8228728791232234477, guid: e4f863861833f6845a271112069491e2, type: 3}
   - name: ui_slot/empty
     sprite: {fileID: -8099681340764768572, guid: ebc67d3e918e6dc4e808ed5d1adc75dd, type: 3}
   - name: ui_slot/filled

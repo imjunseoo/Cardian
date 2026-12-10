@@ -83,6 +83,7 @@ namespace Cardian
                 if (tf > Tower.TopFloor) State.Flags.Add(Tower.Part2Flag); // 11층~은 안개가 열린 상태로
                 if (tf > 1) Tower.PlanFloor(State, Mathf.Clamp(tf, 1, Tower.Part2Top));
                 State.Map = State.Run.Layout; State.PosX = State.PosY = -1f;
+                if (DebugAutomation.Flag("-cdKit")) { State.Run.KitArts = Tower.KitArts; State.Run.CardPicks += Tower.KitCards; } // 캡처용: 11층 채비
             }
             if (DebugAutomation.Flag("-cdGiveItems")) // 캡처용: 소모품·장비를 하나씩(16절 화면 확인)
             {
@@ -91,6 +92,7 @@ namespace Cardian
                 State.Hp = 28;
             }
             if (int.TryParse(DebugAutomation.Arg("-cdSilver"), out int silver)) State.Silver = silver; // 캡처용: 은화
+            if (DebugAutomation.Arg("-cdFlags") is string dfl) foreach (var df in dfl.Split(',')) State.Flags.Add(df.Trim()); // 캡처용: 깃발 더하기
             if (int.TryParse(DebugAutomation.Arg("-cdTwStage"), out int tws)) { if (tws >= 6) TowerStory2.DebugStage(State, tws); else TowerStory.DebugStage(State, tws); } // 캡처용: 탑 출근판 단계(6~10 = 2부)
             if (DebugAutomation.Arg("-cdMapAt") is string ma && ma.Split(':') is var mp && mp.Length == 3 && float.TryParse(mp[1], out float mx) && float.TryParse(mp[2], out float my))
             { State.Map = mp[0]; State.PosX = mx; State.PosY = my; } // 캡처용: 지도:x:y에서 시작
@@ -120,7 +122,7 @@ namespace Cardian
                 foreach (var id in StoryDb.Expand(tips))
                 {
                     var l = StoryDb.Get(id);
-                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch1.TipTarget(id), Do = Ch1.TipDo(id) });
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Who = l.who, Lines = l.t, Target = Ch1.TipTarget(id), Do = Ch1.TipDo(id) });
                 }
                 // 2장: 처음 만난 적 소개 + 버릇, 룬·투석·우두머리 안내(Ch2.BattleTips, 글은 ch2.json)
                 var alive = new System.Collections.Generic.List<string>();
@@ -128,24 +130,25 @@ namespace Cardian
                 foreach (var id in Ch2.BattleTips(moment, m.Turn, alive, State))
                 {
                     var l = StoryDb.Get(id);
-                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch2.TipTarget(id) });
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Who = l.who, Lines = l.t, Target = Ch2.TipTarget(id) });
                 }
                 // 3장: 사슬 걸기 · 문지기 석상(시험 세 번) · 흘려받기(Ch3.BattleTips, 글은 ch3.json)
                 int passed = 0; foreach (var f in m.Foes) passed += f.Passed;
                 foreach (var id in Ch3.BattleTips(moment, m.Turn, alive, m.Hand, passed, State))
                 {
                     var l = StoryDb.Get(id);
-                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = Ch3.TipTarget(id) });
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Who = l.who, Lines = l.t, Target = Ch3.TipTarget(id) });
                 }
                 // 탑 2부: 문지기 석상(체력제) · 사슬 걸기 · 흘려받기(TowerStory2.BattleTips, 글은 ch3·tower2.json)
                 foreach (var id in TowerStory2.BattleTips(moment, m.Turn, alive, m.Hand, State))
                 {
                     var l = StoryDb.Get(id);
-                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Lines = l.t, Target = id.StartsWith("tut_tw_statue_") ? "enemy" : Ch3.TipTarget(id) });
+                    if (l != null && l.t != null && l.t.Length > 0) pages.Add(new BattleUi.TipPage { Who = l.who, Lines = l.t, Target = id.StartsWith("tut_tw_statue_") ? "enemy" : Ch3.TipTarget(id) });
                 }
                 return pages;
             };
             DebugAutomation.Init(this);
+            DevTools.Create(); // F10 · ` : 개발자 도구(12-09)
         }
 
         void Start()
@@ -442,6 +445,7 @@ namespace Cardian
             Ui.ResultNote = null;
             Ui.RetryLabel = "돌아가기";
             int seed = DebugAutomation.Seed ?? System.Environment.TickCount;
+            BattleModel.Honed = State.Run != null ? new System.Collections.Generic.HashSet<string>(State.Run.Honed) : new System.Collections.Generic.HashSet<string>(); // 쉼터에서 벼린 패(12-08)
             Model = new BattleModel(seed, null, State.Run != null ? Tower.Deck(State) : State.Deck, State.Hp, _enc.Foes); // 탑: 마을 덱 + 이 판 카드
             State.StartBattle(Model); // 장비 보정 · 대기 중인 "다음 싸움" 효과(도시락·숫돌)
             DebugAutomation.ApplyModel(Model);
@@ -465,6 +469,7 @@ namespace Cardian
             Ui.RetryLabel = "시험장으로";
             Ui.SetTestBadge(true);
             int seed = DebugAutomation.Seed ?? System.Environment.TickCount;
+            BattleModel.Honed = new System.Collections.Generic.HashSet<string>();
             Model = new BattleModel(seed, null, deck, 0, _enc.Foes);
             Model.ApplyGear(gear);
             Model.HeroHp = Model.HeroMaxHp;
@@ -489,6 +494,7 @@ namespace Cardian
         {
             int seed = DebugAutomation.Seed ?? System.Environment.TickCount;
             _enc = Encounters.Get(DebugAutomation.Arg("-cdEncounter")) ?? Encounters.Lone;
+            if (DebugAutomation.Arg("-cdEncounter") is string ea && ea.StartsWith("elite_")) _enc = Tower.Elite(Encounters.Lone, null, ea.Substring(6)); // 캡처용: 강적 특성 고정
             Model = new BattleModel(seed, null, null, 0, _enc.Foes);
             DebugAutomation.ApplyModel(Model);
             World.SetBackground(_enc.Bg);

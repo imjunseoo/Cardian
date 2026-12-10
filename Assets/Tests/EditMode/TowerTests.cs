@@ -23,8 +23,8 @@ namespace Cardian.Tests
             foreach (var id in new[] { "a1", "a2", "a3", "b1", "b2" })
             {
                 var k = r.Kinds[id];
-                Assert.IsTrue(k == NodeKind.Enemy || k == NodeKind.Npc || k == NodeKind.Event || k == NodeKind.Chest, id);
-                if (k == NodeKind.Enemy) Assert.IsTrue(r.Fights.ContainsKey(id));
+                Assert.IsTrue(k == NodeKind.Enemy || k == NodeKind.Npc || k == NodeKind.Event || k == NodeKind.Chest || k == NodeKind.Elite || k == NodeKind.Rest || k == NodeKind.Shop, id);
+                if (k == NodeKind.Enemy || k == NodeKind.Elite) Assert.IsTrue(r.Fights.ContainsKey(id));
                 else if (k == NodeKind.Chest) Assert.AreEqual("tower_chest", r.Content[id]);
                 else Assert.IsNotNull(TowerEvents.Get(r.Content[id]));
             }

@@ -162,7 +162,10 @@ namespace Cardian
         public int Spare(string id) => OwnedCount(id) - InDeck(id);
 
         public bool CanAddToDeck(string id) => Spare(id) > 0 && Deck.Count < DeckMax;
-        public bool CanRemoveFromDeck(string id) => InDeck(id) > 0 && Deck.Count > DeckMin;
+        /// <summary>싸움에 드는 장수(사용자 12-08): 탑 안이면 이 판에 얻은 패를 더하고 쉼터에서 덜어 낸 패를 뺀다. 최소 장수는 이 수로 센다.</summary>
+        public int PlayDeckCount => Tower.Deck(this).Count;
+
+        public bool CanRemoveFromDeck(string id) => InDeck(id) > 0 && PlayDeckCount > DeckMin;
 
         public bool AddToDeck(string id)
         {
@@ -179,7 +182,19 @@ namespace Cardian
             return true;
         }
 
-        public bool DeckValid => Deck.Count >= DeckMin && Deck.Count <= DeckMax;
+        public bool DeckValid => PlayDeckCount >= DeckMin && Deck.Count <= DeckMax;
+
+        /// <summary>
+        /// 덱이 최소 장수보다 적으면 덱에 안 든 가진 패로 채운다(12-08: 탑 안에선 이 판 패까지 세므로 기본 패를 빼 둘 수 있고,
+        /// 판이 끝나 그 패가 사라지면 모자랄 수 있다). 채운 장수.
+        /// </summary>
+        public int RefillDeck()
+        {
+            int added = 0;
+            foreach (var id in new List<string>(Owned.Keys))
+                while (Deck.Count < DeckMin && Spare(id) > 0) { Deck.Add(id); added++; }
+            return added;
+        }
 
         // ───────────── 전투 결과 · 필드 ─────────────
 

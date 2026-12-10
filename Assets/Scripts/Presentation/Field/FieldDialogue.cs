@@ -154,7 +154,7 @@ namespace Cardian
         }
 
         /// <summary>화자의 초상 세트(없으면 null → 낮은 상자).</summary>
-        AnimSet PortraitOf(string who) => who == "리에트" ? A.Anim("portrait_heroine") : A.Anim("portrait_" + PortraitId(who));
+        public static AnimSet PortraitOf(string who) => who == "리에트" ? GameAssets.Instance.Anim("portrait_heroine") : GameAssets.Instance.Anim("portrait_" + PortraitId(who));
 
         static string PortraitId(string who) => who == "모아" ? "moa" : who == "도윈" ? "dowin" : who == "헬다" ? "helda" : who == "토르벤" ? "torben" : who == "미나" ? "mina" : who == "보로" ? "boro"
             : who == "구룩" ? "guruk" : who.StartsWith("미렐") ? "mirel"

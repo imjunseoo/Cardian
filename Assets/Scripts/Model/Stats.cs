@@ -32,7 +32,7 @@ namespace Cardian
         public const int FlashPerPhys = 5;          // 일섬: 앞 칸 물리 공격 1장마다 +5
         public const int ResonanceFlat = 4;         // 공명(①·③ 둘 다): 각 +4
         public const float OverchargeMult = 1.5f;   // 과충전: 마법 ×1.5
-        public const int OverchargeVulnerable = 3, BurstVulnerable = 2; // 무방비
+        // 무방비(과충전 3 · 마력 폭발 2)는 12-09 사용자 요청으로 없앰
         public const int VeilPerMagic = 3;          // 마력 장막(②): 마법 카드 1장마다 방어도 +3
         public const int StarMaxCount = 8;          // 별 가르기: 덱 속 마력 베기 최대 8장
         public const int FrenzyHits = 8;            // 사슬 난무 타수
@@ -101,6 +101,8 @@ namespace Cardian
         public bool Statue;
         /// <summary>07 시험 규칙(체력 = 남은 시험 칸, 공격은 튕김, 경합으로만 깎임). 탑 2부 석상(09 ⚑3 B)은 Statue지만 Trial이 아니다(체력제).</summary>
         public bool Trial;
+        /// <summary>강적 수식어(12-08): thorns 가시(때리면 되받음) · tough 단단함(턴마다 첫 타 막음) · rage 분노(체력 반 아래 공격 +3) · veil 흐릿함(노림이 안 보임).</summary>
+        public string Mod;
 
         public EnemyDef(string id, string name, int maxHp, int atkMin, int atkMax, int silverMin = 0, int silverMax = 0)
         {

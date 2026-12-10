@@ -122,19 +122,33 @@ namespace Cardian
         }
 
         /// <summary>
-        /// 판을 연다. 11층 들머리 시작 = 짝돌 보정(메인 수치): 아티팩트 4개(8층 우두머리 급) + 카드 고르기 2번.
+        /// 판을 연다. 11층 들머리 시작 = 짝돌 채비(12-09): 아티팩트 셋 중 하나 × 4 + 카드 고르기 × 3(도착해서 고름).
         /// 미나 도시락이 있으면 이번 판 최대 HP +8.
         /// </summary>
+        /// <summary>판을 연다 — 첫 의뢰가 끝난 뒤엔 "오늘의 출근 조건" 셋 중 하나(또는 평소대로)를 먼저 고른다(12-08).</summary>
         void StartRun(int floor)
+        {
+            if (TowerStory.FirstLeg(State) || State.TowerRuns < 1 || DebugAutomation.Flag("-cdTowerAuto")) { StartRunWith(floor, null); return; }
+            var offer = Tower.OfferConditions(new Rng(DebugAutomation.Seed ?? System.Environment.TickCount));
+            _towerUi.ChooseCondition(offer, c => StartRunWith(floor, c));
+        }
+
+        void StartRunWith(int floor, RunCondition cond)
         {
             Tower.Begin(State, DebugAutomation.Seed ?? System.Environment.TickCount);
             var notes = new List<string>();
+            State.Run.Condition = cond?.Id;
+            if (cond?.Id == "bare") { var a = Artifacts.Offer(State.Run.Rng, 8, true, 1)[0]; State.Run.Artifacts.Add(a.Id); notes.Add($"빈손 출근: {a.Name}"); }
+            if (cond?.Id == "glass") State.Hp = Mathf.Max(1, State.MaxHp / 2);
+            if (cond != null) notes.Add($"오늘의 조건: {cond.Name}");
+            Tower.PickGoal(State, State.Run);
+            if (Tower.GoalText(State.Run) is string gt) notes.Add($"길드 목표: {gt}");
             if (floor > 1)
             {
                 Tower.PlanFloor(State, floor);
-                foreach (var a in Artifacts.Offer(State.Run.Rng, 8, true, 4)) State.Run.Artifacts.Add(a.Id);
-                State.Run.CardPicks += 2;
-                notes.Add("짝돌: 아티팩트 4개 · 카드 고르기 2번");
+                State.Run.KitArts = Tower.KitArts;   // 도착하면 고른다(KitPicks)
+                State.Run.CardPicks += Tower.KitCards;
+                notes.Add($"짝돌: 아티팩트 {Tower.KitArts}번 · 카드 {Tower.KitCards}번 골라 채비");
             }
             if (State.Flags.Remove(TowerStory2.Lunch))
             {

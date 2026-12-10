@@ -22,7 +22,7 @@ namespace Cardian
     /// <summary>
     /// 로우픽셀 월드: 240×140 렌더 텍스처에 그린다(UI가 ×3으로 표시). 배경 레이어, 두 전투원, 월드 이펙트.
     /// </summary>
-    public sealed class WorldView : MonoBehaviour
+    public sealed partial class WorldView : MonoBehaviour
     {
         public RenderTexture Texture { get; private set; }
         public FighterView Hero { get; private set; }
@@ -34,6 +34,7 @@ namespace Cardian
         Transform _fxRoot;
         SpriteRenderer _dim, _flash;
         Coroutine _dimCo, _flashCo;
+        float _dimHold;
 
         public static WorldView Create()
         {
@@ -64,12 +65,14 @@ namespace Cardian
             _cam.targetTexture = Texture;
             _cam.allowMSAA = false;
             _cam.allowHDR = false;
+            WorldLight.Attach(_cam); // 빛 지도(12-09 라이팅)
 
             BuildBackground();
             Hero = FighterView.Create(transform, "Hero", GameAssets.Instance.Anim("heroine") ?? Placeholder.Heroine(), 10);
             for (int i = 0; i < Foes.Length; i++)
                 Foes[i] = FighterView.Create(transform, "Enemy" + (i + 1), GameAssets.Instance.Anim("moss_goblin") ?? Placeholder.MossGoblin(), 9 - i);
             Foes[1].gameObject.SetActive(false); Foes[2].gameObject.SetActive(false);
+            FighterLights();
             _fxRoot = new GameObject("FX").transform;
             _fxRoot.SetParent(transform, false);
             _dim = Cover("Dim", 0, Palette.Ink);     // 배경(−100~−70)과 전투원(9·10) 사이: 배경만 어두워진다
@@ -93,6 +96,7 @@ namespace Cardian
         /// <summary>큰 기술 연출: 배경을 alpha만큼 어둡게(0 = 해제).</summary>
         public void Dim(float alpha, float dur)
         {
+            _dimHold = alpha;
             if (_dimCo != null) StopCoroutine(_dimCo);
             _dimCo = StartCoroutine(FadeCo(_dim, alpha, dur));
         }
@@ -100,14 +104,25 @@ namespace Cardian
         /// <summary>화면 전체 번쩍(alpha에서 0으로).</summary>
         public void Flash(Color color, float alpha, float dur)
         {
+            // 12-08 비주얼: 큰 번쩍(≥0.5)은 화면을 하얗게 덮지 않고 배경만 확 어두워졌다 돌아온다(인물·이펙트는 밝게 남아 튄다) + 옅은 빛
+            if (alpha >= 0.5f) { Pulse(Mathf.Min(0.72f, alpha * 0.8f), Mathf.Max(0.14f, dur * 3f)); alpha *= 0.4f; }
             if (_flashCo != null) StopCoroutine(_flashCo);
             color.a = alpha;
             _flash.color = color;
             _flashCo = StartCoroutine(FadeCo(_flash, 0f, dur));
         }
 
+        /// <summary>배경을 순간 a만큼 어둡게 했다가 back초에 걸쳐 원래(Dim 유지값)로.</summary>
+        public void Pulse(float a, float back)
+        {
+            if (_dimCo != null) StopCoroutine(_dimCo);
+            var c = _dim.color; c.a = Mathf.Max(c.a, a); _dim.color = c;
+            _dimCo = StartCoroutine(FadeCo(_dim, _dimHold, back));
+        }
+
         public void ResetCovers()
         {
+            _dimHold = 0f;
             if (_dimCo != null) StopCoroutine(_dimCo);
             if (_flashCo != null) StopCoroutine(_flashCo);
             var c = _dim.color; c.a = 0f; _dim.color = c;
@@ -178,7 +193,19 @@ namespace Cardian
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = s;
             sr.sortingOrder = order;
+            sr.color = DepthTint(name);
         }
+
+        /// <summary>12-08 비주얼: 배경이 인물만큼 밝고 촘촘해 인물이 묻힘 → 먼 층일수록 살짝 어둡고 푸르게.</summary>
+        static Color DepthTint(string layer) => layer switch
+        {
+            "sky" => new Color(0.84f, 0.86f, 0.95f),
+            "far" => new Color(0.76f, 0.79f, 0.90f),
+            "mid" => new Color(0.84f, 0.86f, 0.93f),
+            "ground" => new Color(0.93f, 0.93f, 0.96f),
+            "front" => Color.white, // 앞 가림막은 반투명 테두리가 있어 어둡게 하면 네모가 드러남(12-08 캡처) → 그대로
+            _ => new Color(0.84f, 0.86f, 0.93f),
+        };
 
         /// <summary>월드 이펙트 재생(px 좌표, 끝나면 삭제). 아트가 없으면 임시 섬광.</summary>
         public void Fx(string name, Vector2 px, int order = 50, string tag = "play", bool flipX = false, Color32? phColor = null, int phSize = 16, Color? tint = null)

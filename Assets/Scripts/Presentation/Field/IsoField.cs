@@ -111,6 +111,18 @@ namespace Cardian
         int _holdRot;
         /// <summary>지도 바깥 색(짙은 안개와 같은 색이라 지도 끝이 보이지 않는다).</summary>
         static Color32 Sky => Palette.K('e');
+        Color _void = (Color)Palette.K('e');                       // 지금 빈 하늘 색(탑 높은 층은 어둡게, 12-08)
+        readonly List<SpriteRenderer> _fogs = new List<SpriteRenderer>(); // 지도 가장자리 안개(빈 하늘 색으로 그려 둠)
+
+        /// <summary>빈 하늘과 가장자리 안개를 c 색으로(안개 그림은 하늘색 'e'로 그려져 있어 곱해서 맞춘다).</summary>
+        void SetVoid(Color c)
+        {
+            _void = c;
+            if (!_indoor) _cam.backgroundColor = c;
+            Color e = Sky;
+            var k = new Color(Mathf.Clamp01(c.r / e.r), Mathf.Clamp01(c.g / e.g), Mathf.Clamp01(c.b / e.b), 1f);
+            foreach (var f in _fogs) if (f != null) f.color = k;
+        }
 
         int EdgeDist(int gx, int gy) => Mathf.Min(Mathf.Min(gx, gy), Mathf.Min(_w - 1 - gx, _h - 1 - gy));
         /// <summary>안개 띠는 못 들어간다. 길은 예외(출구로 이어짐).</summary>
@@ -169,7 +181,7 @@ namespace Cardian
             _arena.Open(State);
         }
 
-        bool Paused => _busy || _decor || (_arena != null && _arena.IsOpen) || (_smith != null && _smith.IsOpen) || (_menus != null && _menus.AnyOpen) || (_dlg != null && _dlg.Active) || (_hud != null && (_hud.SheetOpen || _hud.CardOpen)) || (_deck != null && _deck.IsOpen) || (_shop != null && _shop.IsOpen);
+        bool Paused => DevTools.IsOpen || _busy || _decor || (_arena != null && _arena.IsOpen) || (_smith != null && _smith.IsOpen) || (_menus != null && _menus.AnyOpen) || (_dlg != null && _dlg.Active) || (_hud != null && (_hud.SheetOpen || _hud.CardOpen)) || (_deck != null && _deck.IsOpen) || (_shop != null && _shop.IsOpen);
         static float TalkAuto => float.TryParse(DebugAutomation.Arg("-cdTalkAuto"), out float v) ? v : DebugAutomation.Flag("-cdCh1Run") ? 0.3f : 0f; // 캡처용: 대사 자동 넘김(초)
         readonly Dictionary<int, Thing> _things = new Dictionary<int, Thing>();
         int _useAfterWalk = -1;
@@ -350,6 +362,7 @@ namespace Cardian
             _cam.backgroundColor = _indoor ? (Color)Palette.Ink : (Color)Sky;
             _cam.allowMSAA = false;
             _cam.allowHDR = false;
+            WorldLight.Attach(_cam); // 빛 지도(12-09 라이팅)
             ApplyZoom();
 
             _world = new GameObject("Map").transform;
@@ -365,6 +378,7 @@ namespace Cardian
             }
             if (MapName == "guild_hall" && TwOn && State.Quest != null && State.Quest.Stage == QuestStage.Offered && !State.Has(TowerStory.MoaIntro))
                 StartCoroutine(MoaIntroScene()); // 탑 출근판: 길드 홀 첫 입장 = 모아의 의뢰(흐름표 2)
+            if (MapName == "guild_hall" && TowerStory.ReportPending(State)) StartCoroutine(Report3Scene()); // 3층 보고(08 v0.2 흐름표 20c, 들어오면 자동)
             if (MapName == "mornhill" && TowerStory2.Ready(State) && !State.Has(TowerStory2.Open)) StartCoroutine(Tw2OpenScene());             // 2부: 길드 문 앞 미렐(09 5-1)
             if (MapName == "guild_hall" && State.Has(TowerStory2.Open) && !State.Has(TowerStory2.Accepted)) StartCoroutine(Tw2MoaScene());     // 2부: 모아의 도장(09 5-2)
             BuildHero();
@@ -397,7 +411,7 @@ namespace Cardian
             _rt.Create();
             _cam.orthographicSize = ViewH / 2f / PPU;
             _cam.targetTexture = _rt;
-            if (_view != null) _view.texture = _rt;
+            if (_view != null) { _view.texture = _rt; Look.Refresh(_view); }
         }
 
         void StepZoom(int dir)
@@ -461,12 +475,13 @@ namespace Cardian
             int objOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 6;
             SpriteRenderer sr = null;
             if ((c == 'T' || c == 'R' || c == 'P') && FogHides(gx, gy)) return;
-            if (c == 'T') Stand("Tree", Prop("top_tree", "iso_tree", () => IsoArt.Tree("tree", 'p', 'q', 'r', 'w')), gx, gy, objOrder);
+            if (c == 'T') CastShadow(Stand("Tree", Prop("top_tree", "iso_tree", () => IsoArt.Tree("tree", 'p', 'q', 'r', 'w')), gx, gy, objOrder));
             else if (c == 'R') sr = Stand("RedTree", Prop("top_tree_red", "iso_tree_red", () => IsoArt.Tree("tree_red", 'k', 'l', 'm', 'n')), gx, gy, objOrder);
             else if (c == 'P') sr = Stand("Pillar", Prop("top_pillar", "iso_pillar", IsoArt.Pillar), gx, gy, objOrder);
             else if (c == 'C') sr = Stand("Chest", Prop("top_chest", "iso_chest", IsoArt.Chest), gx, gy, objOrder);
             else if (c == 'S') _start = new Vector2(gx, gy);
             else if (c == 'G') { if (!State.Has(FoeFlag(gx, gy))) AddFoe(gx, gy, Encounters.Lone, FoeFlag(gx, gy)); } // 이미 쓰러뜨린 적은 안 나온다
+            CastShadow(sr); // 해 그림자(12-09)
             if (sr != null)
             {
                 var th = new Thing { Kind = c, Sr = sr, Used = c == 'C' && State.Has(ChestFlag(gx, gy)) };
@@ -710,9 +725,9 @@ namespace Cardian
                 if (level == 0 && mode != 2) continue;
                 int hh = Mathf.Max(0, GroundHeight(gx, gy));
                 int fogOrder = Mathf.RoundToInt(Depth(gx, gy)) * 10 + 9 + (hh > 0 ? 10 : 0);
-                Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift + hh * 8), fogOrder);
+                _fogs.Add(Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift + hh * 8), fogOrder));
                 // 물 칸은 3px 낮게 놓여 있어 맨 끝에서 옆면 아래가 삐져나온다 → 한 장 더(4px 아래, 점묘 격자는 그대로)
-                if (mode == 2 && _t[gx, gy] == '~') Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift - 4), fogOrder);
+                if (mode == 2 && _t[gx, gy] == '~') _fogs.Add(Put("Fog", IsoArt.Fog(level, mode), ToScreen(gx, gy) + new Vector2(0, IsoArt.FogLift - 4), fogOrder));
             }
         }
 
@@ -731,6 +746,8 @@ namespace Cardian
             _heroSr = go.AddComponent<SpriteRenderer>();
             _heroAnim = go.AddComponent<SpriteAnimator>();
             _heroAnim.SetSet(set, _topArt ? "idle_down" : _fieldArt ? "idle_se" : "idle");
+            HeroLight();
+            CastShadow(_heroSr, true);
             _pos = _start;
             // 이어 하기: 저장된 위치가 이 지도의 걸을 수 있는 칸이면 거기서
             var st = State;
@@ -769,6 +786,7 @@ namespace Cardian
                     // 곁가지 의뢰로 줍는 것: 맡았고 아직 안 주운 것만 보인다(머리 위 표시로 흩뿌린 장식과 구분)
                     if (!Ch1.PickOpen(o.id, Ch1.PickFlag(o.id, MapName, o.x, o.y), State)) continue;
                     var psr2 = Stand("Pick_" + o.id, a.Sprite(o.art) ?? IsoArt.Chest(), gx, gy, order);
+                    CastShadow(psr2, true);
                     var mark = Put("PickMark", IsoArt.Alert(), ToScreen(gx, gy) + new Vector2(0, 30), 9000);
                     mark.color = Palette.K('h');
                     _things[key] = new Thing { Kind = 'k', Sr = psr2, Mark = mark, Id = o.id, Data = o };
@@ -796,6 +814,8 @@ namespace Cardian
                         {
                             var psr = Stand(o.kind == "building" ? "Building" : "Prop", sp, fx, fy,
                                             Mathf.RoundToInt(Depth(fx, fy)) * 10 + 6, o.kind == "building" && !_top ? -8 : int.MinValue);
+                            PropLight(art, psr);
+                            CastShadow(psr, psr.GetComponent<SpriteAnimator>() != null);
                             if (pset != null && pset.clips.Count > 0 && pset.clips[0].frames != null && pset.clips[0].frames.Length > 1)
                                 psr.gameObject.AddComponent<SpriteAnimator>().SetSet(pset, pset.clips[0].tag); // 모닥불처럼 움직이는 소품
                         }
@@ -820,6 +840,7 @@ namespace Cardian
                 else if (!string.IsNullOrEmpty(o.art))
                     sr = Stand("Obj_" + o.id, a.Sprite(o.art) ?? (string.IsNullOrEmpty(o.alt) ? null : a.Sprite(o.alt)) ?? IsoArt.Sign(), gx, gy, order);
                 if (o.kind == "trace" && State.Has(o.id)) { if (sr != null) sr.color = OpenedTint; } // 찾은 흔적은 흐리게
+                CastShadow(sr, true);
                 char kind = o.kind == "npc" ? 'n' : o.kind == "board" ? 'b' : o.kind == "rest" ? 'r' : o.kind == "trace" ? 't' : 'l';
                 _things[key] = new Thing { Kind = kind, Sr = sr, Id = o.id, Data = o };
                 if (o.block) _blocked.Add(key);
@@ -858,12 +879,14 @@ namespace Cardian
             f.Sr = go.AddComponent<SpriteRenderer>();
             f.Anim = go.AddComponent<SpriteAnimator>();
             f.Anim.SetSet(FoeSet(enc.Foes[0]), "idle");
+            CastShadow(f.Sr, true);
             for (int i = 1; i < enc.Foes.Length && i <= MateOffset.Length; i++)
             {
                 var mg = new GameObject("FieldGoblinMate");
                 mg.transform.SetParent(_world, false);
                 var msr = mg.AddComponent<SpriteRenderer>();
                 mg.AddComponent<SpriteAnimator>().SetSet(FoeSet(enc.Foes[i]), "idle");
+                CastShadow(msr, true);
                 f.Mates.Add(msr);
             }
             f.Alert = Put("Alert", IsoArt.Alert(), Vector2.zero, 9000);
@@ -891,6 +914,7 @@ namespace Cardian
             _view.transform.SetParent(root, false);
             _view.texture = _rt;
             _view.raycastTarget = false;
+            Look.Apply(_view, Look.Now); // 층별 분위기(12-08). 탑 층은 RefreshFloorLabel이 다시 맞춘다
             _view.rectTransform.Place(0, 0, Layout.UiW, Layout.UiH); // 화면 전체. 렌더 텍스처 크기가 줌에 따라 바뀐다
             _marks = Ui.Rect("Marks", root).Place(0, 0, Layout.UiW, Layout.UiH); // 길 안내 화살표·상호작용 별(UI_SPEC 14절) — 지도 위, HUD 아래
 
@@ -990,6 +1014,8 @@ namespace Cardian
         {
             for (int gy = 0; gy < RoomH; gy++) AddWall(0, gy, true);
             for (int gx = 0; gx < RoomW; gx++) AddWall(gx, 0, false);
+            _officeDoor = null;
+            if (MapName == "guild_hall") _officeDoor = Put("OfficeDoor", IsoArt.WallDoor(false), ToScreen(OfficeDoorX, 0) + new Vector2(0, 24), -189); // 지부장실 문(12-08: 헬다가 벽에서 나오지 않게)
             if (MapName == "ruin_mural") // 벽화의 방(07 11-3): 벽 그림 위에 벽화 판(가운데 칸 + 양옆 = 벽 3장 폭)과 아래 귀퉁이 그림(ART_LOG 3장 필드)
                 foreach (var (art, gx, gy) in new[] { ("iso_mural_1", 0, 2), ("iso_mural_2", 0, 6), ("iso_mural_3", 2, 0), ("iso_mural_4", 6, 0), ("iso_mural_carriers", 0, 8) })
                 {
@@ -997,6 +1023,11 @@ namespace Cardian
                     if (sp != null) Put("Mural_" + art, sp, ToScreen(gx, gy) + new Vector2(0, 24), -190);
                 }
         }
+
+        /// <summary>길드 홀 오른쪽 벽의 지부장실 문(그 칸 = 문 앞, 지부장실로 가는 출구).</summary>
+        const int OfficeDoorX = 9;
+        SpriteRenderer _officeDoor;
+        void SetOfficeDoor(bool open) { if (_officeDoor != null) _officeDoor.sprite = IsoArt.WallDoor(open); }
 
         void AddWall(int gx, int gy, bool left)
         {
@@ -1490,6 +1521,10 @@ namespace Cardian
                 else if (_debugMenu == "artifacts" && _tower) ToggleArtifacts();  // 탑: 아티팩트 창
                 else if (_debugMenu == "lootbag" && _tower) OpenBag();             // 탑: 유실물 가방(-cdPending으로 주운 것)
                 else if (_debugMenu == "cardpick" && _tower) { Run.CardPicks++; PickCards(null); } // 탑: 카드 셋 중 하나
+                else if (_debugMenu == "remove" && _tower) ChooseRemove(null);                    // 탑: 쉼터 패 덜어 내기
+                else if (_debugMenu == "hone" && _tower) ChooseHone(null);                        // 탑: 쉼터 패 벼리기
+                else if (_debugMenu == "shop" && _tower) OpenShop("dbg");                        // 탑: 구룩의 노점
+                else if (_debugMenu == "condition") _towerUi.ChooseCondition(Tower.OfferConditions(new Rng(3)), _ => { }); // 출근 조건
                 else if (_debugMenu == "stash" && !_tower) _loot.ShowStash(State, null, RefreshHud);      // 마을: 보관함
                 else if (_debugMenu == "sell" && !_tower) _loot.ShowStash(State, "보로", RefreshHud);     // 마을: 보로에게 팔기
                 else if (_debugMenu == "newgame") _menus.DebugNewGameConfirm();
@@ -1978,7 +2013,7 @@ namespace Cardian
         }
 
         /// <summary>등장인물 그림을 칸에서 칸으로 옮긴다(걷기 그림이 없는 NPC: 한 걸음마다 1px 오르내림). tag = 가는 동안의 그림, flip = 좌우 뒤집기.</summary>
-        IEnumerator WalkActor(SpriteRenderer sr, Vector2 from, Vector2 to, float seconds, string tag, bool flip)
+        IEnumerator WalkActor(SpriteRenderer sr, Vector2 from, Vector2 to, float seconds, string tag, bool flip, float fadeFrom = 1f, float fadeTo = 1f)
         {
             var an = sr.GetComponent<SpriteAnimator>();
             if (an != null && an.Has(tag) && an.CurrentTag != tag) an.Play(tag, loop: true);
@@ -1989,37 +2024,65 @@ namespace Cardian
                 int bob = (int)(t / 0.16f) % 2;
                 sr.transform.localPosition = StandPos(sr.sprite, ToScreen(p.x, p.y) + new Vector2(0, -3 + bob));
                 sr.sortingOrder = Mathf.RoundToInt(Depth(p.x, p.y) * 10f) + 6;
+                if (fadeFrom != 1f || fadeTo != 1f) sr.color = new Color(1f, 1f, 1f, Mathf.Lerp(fadeFrom, fadeTo, t / seconds)); // 문을 드나들 때(12-08)
                 if (bob == 1 && (int)((t - Time.deltaTime) / 0.16f) % 2 == 0) AudioManager.SfxOr("sfx_helda_step", "sfx_ui_hover", 0.5f);
                 yield return null;
             }
             sr.transform.localPosition = StandPos(sr.sprite, ToScreen(to.x, to.y) + new Vector2(0, -3));
             sr.sortingOrder = Mathf.RoundToInt(Depth(to.x, to.y) * 10f) + 6;
+            if (fadeFrom != 1f || fadeTo != 1f) sr.color = new Color(1f, 1f, 1f, fadeTo);
+        }
+
+        /// <summary>제자리에서 돌아선다(tag 그림 · flip).</summary>
+        static void TurnActor(SpriteRenderer sr, string tag, bool flip)
+        {
+            var an = sr.GetComponent<SpriteAnimator>();
+            if (an != null && an.Has(tag) && an.CurrentTag != tag) an.Play(tag, loop: true);
+            sr.flipX = flip;
         }
 
         /// <summary>
         /// 1장 끝: 보고 대사 → 지부장실 문이 열리고 헬다가 걸어 나와 리에트 옆에 멈춤 → "그거, 오르딘이 찾던 거다." → 헬다가 들어가고 리에트가 뒤따름 → 암전 → 장 끝 카드.
-        /// 자리(모른힐): 모아 (22,11) · 지부 문 앞 (22,9) · 리에트 (23,11) · 헬다가 멈추는 곳 (23,10).
+        /// 길드 홀(1장부터 모아는 홀 안, 11-27): 리에트 = 카운터 앞 (7,2) · 문 = 오른쪽 벽 (9,0)(문이 열리고 문간에서 나타남) → (9,1) → 리에트 옆 (8,1).
+        /// 12-08 사용자: 예전엔 모른힐 자리(모아 기준 두 칸 뒤)를 그대로 써서 홀에선 헬다가 벽 뒤에서 걸어 나왔다.
         /// </summary>
         IEnumerator Ch1Ending(Thing moa)
         {
             _busy = true;
             StopPath();
             int mx = moa.Data != null ? moa.Data.x : 22, my = moa.Data != null ? moa.Data.y : 11;
-            Vector2 door = new Vector2(mx, my - 2), corner = new Vector2(mx + 1, my - 2), stop = new Vector2(mx + 1, my - 1);
-            yield return WalkHeroTo(mx + 1, my); // 창구 옆 정해진 자리로
+            bool hall = MapName == "guild_hall" && _officeDoor != null;
+            Vector2 door, mid, stop, hero;
+            if (hall) { door = new Vector2(OfficeDoorX, 0); mid = new Vector2(OfficeDoorX, 1); stop = new Vector2(OfficeDoorX - 1, 1); hero = new Vector2(OfficeDoorX - 2, 2); }
+            else { door = new Vector2(mx, my - 2); mid = new Vector2(mx + 1, my - 2); stop = new Vector2(mx + 1, my - 1); hero = new Vector2(mx + 1, my); } // 옛 모른힐 자리
+            yield return WalkHeroTo((int)hero.x, (int)hero.y); // 창구 앞 정해진 자리로
             Face(ToScreen(mx, my) - ToScreen(_pos.x, _pos.y));
             PlayHero(false);
             yield return TalkCo("ch1_moa_done_1", "ch1_moa_done_2", "ch1_moa_done_3", "ch1_moa_done_4", "ch1_end_1", "ch1_end_2");
 
-            // 지부장실 문이 열린다 → 헬다가 걸어 나온다
+            // 지부장실 문이 열린다 → 리에트가 돌아본다 → 헬다가 문간에서 걸어 나온다
             AudioManager.SfxOr("sfx_door", "sfx_area_enter", 0.8f);
+            SetOfficeDoor(true);
+            Face(ToScreen(door.x, door.y) - ToScreen(_pos.x, _pos.y));
+            PlayHero(false);
             yield return new WaitForSeconds(0.6f);
             var a = GameAssets.Instance;
             var set = a.Anim("npc_helda");
             var helda = Stand("Npc_helda", set != null ? set.defaultSprite : IsoArt.Person("helda"), (int)door.x, (int)door.y, 0);
             if (set != null) helda.gameObject.AddComponent<SpriteAnimator>().SetSet(set, set.Get("idle_se") != null ? "idle_se" : null);
-            yield return WalkActor(helda, door, corner, 0.7f, "idle_se", false);  // 문 → 길(화면 오른쪽 아래)
-            yield return WalkActor(helda, corner, stop, 0.7f, "idle_se", true);   // 길 → 리에트 옆 한 칸(화면 왼쪽 아래)
+            if (hall)
+            {
+                helda.color = new Color(1f, 1f, 1f, 0f);
+                yield return WalkActor(helda, door + new Vector2(0, -0.5f), door, 0.45f, "idle_se", true, 0f, 1f); // 문간(벽 선) → 문 앞: 어둠에서 걸어 나옴
+                yield return WalkActor(helda, door, mid, 0.6f, "idle_se", true);   // 문 앞 → 한 칸 앞(화면 왼쪽 아래)
+                yield return WalkActor(helda, mid, stop, 0.6f, "idle_n", true);    // → 리에트 옆(화면 왼쪽 위)
+                TurnActor(helda, "idle_se", true);                                  // 리에트 쪽(왼쪽)으로 돌아선다
+            }
+            else
+            {
+                yield return WalkActor(helda, door, mid, 0.7f, "idle_se", false);
+                yield return WalkActor(helda, mid, stop, 0.7f, "idle_se", true);
+            }
             Face(ToScreen(stop.x, stop.y) - ToScreen(_pos.x, _pos.y));
             PlayHero(false);
             yield return new WaitForSeconds(0.3f);
@@ -2028,10 +2091,19 @@ namespace Cardian
             yield return TalkCo("ch1_end_5", "ch1_end_6", "ch1_end_7");
 
             // 헬다가 돌아서 지부장실로 들어가고 리에트가 뒤따른다
-            yield return WalkActor(helda, stop, corner, 0.7f, "idle_n", false);
-            yield return WalkActor(helda, corner, door, 0.7f, "idle_n", true);
+            if (hall)
+            {
+                yield return WalkActor(helda, stop, mid, 0.6f, "idle_se", false);  // 화면 오른쪽 아래
+                yield return WalkActor(helda, mid, door, 0.6f, "idle_n", false);   // 문 앞(화면 오른쪽 위)
+                yield return WalkActor(helda, door, door + new Vector2(0, -0.5f), 0.4f, "idle_n", false, 1f, 0f); // 문간 어둠 속으로
+            }
+            else
+            {
+                yield return WalkActor(helda, stop, mid, 0.7f, "idle_n", false);
+                yield return WalkActor(helda, mid, door, 0.7f, "idle_n", true);
+            }
             Destroy(helda.gameObject);
-            yield return WalkHeroTo((int)corner.x, (int)corner.y);
+            yield return WalkHeroTo((int)mid.x, (int)mid.y);
             AudioManager.SfxOr("sfx_door", "sfx_area_enter", 0.8f);
             yield return new WaitForSeconds(0.4f);
 
@@ -2535,6 +2607,11 @@ namespace Cardian
                 place = string.IsNullOrEmpty(an) ? null : "→ " + an;
                 return found;
             }
+            if (wp.Kind == "exit") // 그 지도로 가는 출구(예: 탑 입구 = start_forest)
+            {
+                foreach (var kv in _exits) if (kv.Value.to == wp.Id) Offer(kv.Key % _w, kv.Key / _w, ref cell);
+                return found;
+            }
             if (wp.Kind == "foe")
             {
                 foreach (var f in _foes) if (f.Flag == "foe:" + wp.Id) Offer(f.Pos.x, f.Pos.y, ref cell);
@@ -2828,7 +2905,7 @@ namespace Cardian
             {
                 _cam.backgroundColor = Color.white; _heroSr.color = f.Sr.color = new Color(1f, 1f, 1f, 0.3f);
                 yield return new WaitForSeconds(0.07f);
-                _cam.backgroundColor = Sky; _heroSr.color = f.Sr.color = Color.white;
+                _cam.backgroundColor = _void; _heroSr.color = f.Sr.color = Color.white;
                 yield return new WaitForSeconds(0.07f);
             }
             GameRoot.Instance.StartBattleFromField(f.Enc, f.Flag);
@@ -2928,6 +3005,44 @@ namespace Cardian
                     else if (stone && (k % 8 == 3 || (x + (k / 8 % 2) * 4) % 8 == 0)) col = trim; // 돌 줄눈
                     else if (!wood && !stone && k == 20) col = shade == col ? face : shade;     // 회벽 가운데 띠
                     p.Set(x, 47 - up - k, K(col));
+                }
+            }
+            return Cache[name] = p.ToSprite(name);
+        }
+
+        /// <summary>
+        /// 오른쪽 벽(gy 0 쪽 변) 한 장 위에 덧그리는 문(32×48, 벽 도트 그림과 같은 자리 — 벽 면 = x 16~31, 아래 변이 오른쪽으로 갈수록 내려감).
+        /// open = 열린 문: 안쪽 어둠 + 안으로 젖혀진 문짝 한 줄 + 바닥에 새어 나오는 등불(12-08 길드 홀 지부장실 문).
+        /// </summary>
+        public static Sprite WallDoor(bool open)
+        {
+            string name = open ? "wall_door_open" : "wall_door";
+            if (Cache.TryGetValue(name, out var c) && c != null) return c;
+            var p = new Pix(32, 48);
+            const int x0 = 19, x1 = 29, top = 30; // 문틀 왼쪽·오른쪽 기둥 · 높이(바닥에서)
+            for (int x = x0; x <= x1; x++)
+            {
+                int baseY = 47 - (15 - (x - 16)) / 2; // 그 열의 바닥(벽 아래 변)
+                for (int k = 0; k <= top; k++)
+                {
+                    int y = baseY - k;
+                    bool post = x == x0 || x == x1, lintel = k >= top - 1;
+                    char col;
+                    if (post || lintel) col = k == top || x == x0 ? '1' : 'v';                       // 문틀(왼쪽 기둥·윗선은 그늘)
+                    else if (open)
+                    {
+                        if (x <= x0 + 2) col = x == x0 + 1 ? 'i' : 'g';                           // 안으로 젖혀진 문짝(옆면)
+                        else if (k <= 1) col = x % 2 == 0 ? 'j' : 'i';                            // 문지방 너머 바닥에 비친 등불
+                        else if (k <= 4) col = '2';
+                        else col = k >= top - 5 ? '0' : '1';                                       // 안쪽 어둠(위로 갈수록 짙게)
+                    }
+                    else
+                    {
+                        col = (x - x0) % 3 == 0 ? 'i' : 'g';                                       // 널빤지 · 틈
+                        if (k == 8 || k == top - 8) col = 'i';                                     // 가로 띠
+                        if (x == x1 - 2 && (k == 14 || k == 15)) col = 'h';                        // 손잡이
+                    }
+                    p.Set(x, y, K(col));
                 }
             }
             return Cache[name] = p.ToSprite(name);

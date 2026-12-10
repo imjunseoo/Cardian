@@ -20,6 +20,28 @@ namespace Cardian
 
         public static bool Active(GameState s) => s != null && s.Has(On);
 
+        // ───────────── 첫 의뢰 = 3층까지(사용자 12-07: 3층을 넘으면 강제 귀환 → 길드 보고 → 다음 의뢰) ─────────────
+
+        public const string F3Done = "tw1_f3_done";
+        public const int FirstLegTop = 3;
+
+        /// <summary>의뢰 1단계(3층까지) 중인가 — 이 동안 판의 꼭대기는 3층(Tower.Top).</summary>
+        public static bool FirstLeg(GameState s) => Active(s) && s.Quest != null && s.Quest.Stage == QuestStage.Active && s.Quest.Count == 0;
+
+        /// <summary>3층 계단에 닿음: 처음이면 true(귀환 장면). 그 뒤 보고 전엔 false.</summary>
+        public static bool ClearF3(GameState s) => FirstLeg(s) && s.Flags.Add(F3Done);
+
+        /// <summary>3층을 넘고 아직 길드에 보고하지 않았다.</summary>
+        public static bool ReportPending(GameState s) => FirstLeg(s) && s.Has(F3Done);
+
+        /// <summary>모아에게 3층 보고 → 의뢰 2단계(5층 우두머리). 했으면 true.</summary>
+        public static bool Report3(GameState s)
+        {
+            if (!ReportPending(s)) return false;
+            s.Quest.Progress();
+            return true;
+        }
+
         public static Quest NewQuest() => new Quest { Id = QuestId, Title = "탑 이끼 고블린 퇴치", EnemyId = "moss_goblin", Goal = 3, RewardSilver = RewardSilver };
 
         /// <summary>탑 출근판으로 시작(새 게임) · 옛 1장 도중 저장을 옮김(받은 의뢰는 받은 채, 단계는 처음부터).</summary>
@@ -45,13 +67,8 @@ namespace Cardian
             }
         }
 
-        /// <summary>층에 닿음: 의뢰 1단계(3층까지) 중에 3층 이상이면 2단계로. 바뀌었으면 true.</summary>
-        public static bool OnFloor(GameState s, int floor)
-        {
-            if (!Active(s) || s.Quest == null || s.Quest.Stage != QuestStage.Active || s.Quest.Count != 0 || floor < 3) return false;
-            s.Quest.Progress();
-            return true;
-        }
+        /// <summary>(예전) 3층에 닿으면 2단계로 — 12-07부터는 3층 계단에서 귀환 → 모아 보고(Report3)로 넘어간다. 늘 false.</summary>
+        public static bool OnFloor(GameState s, int floor) => false;
 
         /// <summary>
         /// 우두머리 처치. 5층(2단계 → 3단계) = 3, 10층(3단계 → 보고 전) = 4(빈 패 3장 · 귀환석이 갈라짐), 그대로 = 0.
@@ -77,6 +94,7 @@ namespace Cardian
             s.Flags.Add(MoaIntro); s.Flags.Add(Ch1.MoaMet); s.Flags.Add(Ch1.MoaStamped); s.Flags.Add(Ch1.DowinSent); s.Flags.Add(Ch1.Bullet);
             s.Flags.Add("tip:tw_gate"); s.Flags.Add("tw1:f1"); s.Flags.Add("tip:tw_route");
             s.Quest.Accept();
+            if (stage >= 2) s.Flags.Add(F3Done);
             for (int i = 1; i < stage && i <= 3; i++) s.Quest.Progress();
             if (stage >= 4) { s.BlankCards = BlankCards; s.Flags.Add(StoneCracked); }
             if (stage >= 5) { s.ReportQuest(); s.Flags.Add(Ch1.Ended); }
@@ -97,6 +115,7 @@ namespace Cardian
                 case QuestStage.Offered: return s.Has(Ch1.DreamSeen) ? "ch1_goal_guild" : null;
                 case QuestStage.Active:
                     if (!s.Has(Ch1.DowinSent)) return "ch1_tw_goal_gate";
+                    if (ReportPending(s)) return "ch1_tw_goal_report3";
                     return q.Count >= 2 && s.Has(GurukTold) ? "ch1_goal_3b" : "ch1_goal_" + (q.Count + 1);
                 case QuestStage.Done: return "ch1_goal_report";
                 default: return "ch1_tw_goal_next";
@@ -115,6 +134,7 @@ namespace Cardian
                 case "ch1_goal_3": return "탑 10층 우두머리 쓰러뜨리기";
                 case "ch1_goal_3b": return "10층 녹슨 이빨 쓰러뜨리기";
                 case "ch1_goal_report": return "빈 패를 길드에 보이기";
+                case "ch1_tw_goal_report3": return "길드에 3층 보고하기";
                 default: return "붉은 나무로: 10층 위";
             }
         }
@@ -127,8 +147,13 @@ namespace Cardian
             switch (q.Stage)
             {
                 case QuestStage.Offered: case QuestStage.Done: return new Ch1.Waypoint("guild_hall", "npc", "moa");
-                case QuestStage.Active: return new Ch1.Waypoint("mornhill", "npc", "dowin");
-                default: return null;
+                case QuestStage.Active:
+                    if (!s.Has(Ch1.DowinSent)) return new Ch1.Waypoint("mornhill", "npc", "dowin");
+                    if (ReportPending(s)) return new Ch1.Waypoint("guild_hall", "npc", "moa");
+                    return new Ch1.Waypoint("mornhill", "exit", "start_forest"); // 도윈에게 맡긴 뒤엔 탑 입구(사용자 12-07: 안내가 도윈에서 멈춤)
+                default:
+                    int st2 = TowerStory2.Stage(s); // 2부 의뢰 중: 탑 입구
+                    return st2 >= 1 && st2 <= 3 ? new Ch1.Waypoint("mornhill", "exit", "start_forest") : null;
             }
         }
 
@@ -141,6 +166,7 @@ namespace Cardian
             {
                 case "moa":
                     if (st == 0) { t.Event = "tw_moa_intro"; return t; }               // 창구에서 의뢰(필드가 장면으로)
+                    if (ReportPending(s)) { t.Lines.Add("ch1_tw_moa_report3_*"); t.Event = "tw_report3"; return t; } // 3층 보고 → 5층 우두머리(12-07)
                     bool rec = st <= 3 && s.TowerRuns > 0 && s.Flags.Add("tw1_rec_" + s.TowerRuns); // 다녀온 뒤 처음 말 걸면 장부 한마디
                     if (st == 1) { if (!rec) return null; t.Lines.Add("ch1_tw_moa_rec"); return t; } // 아니면 04 active_r1/r2 번갈아
                     if (rec) t.Lines.Add("ch1_tw_moa_rec");
@@ -223,6 +249,9 @@ namespace Cardian
         public static List<string> BattleTips(GameState s, string tutEnc, string moment, int turn)
         {
             var ids = Ch1.BattleTips(tutEnc, moment, turn, s);
+            // 리에트 대화창 줄(08 v0.2, 12-07): 첫 싸움 배치 1턴 안내 앞 · 첫 경합 성공 직후
+            if (tutEnc == "ch1_sight_1" && moment == "plan" && turn == 1 && s.Flags.Add("tw1:b1_r")) ids.Insert(0, "ch1_tw_b1_r");
+            if (moment == "clash_win" && s.Flags.Add("tw1:clash_r")) ids.Add("ch1_tw_clash_r");
             if (tutEnc == "ch1_sight_2")
             {
                 if (moment == "plan" && turn == 1 && s.Flags.Add("tip:tut_tw_target_1")) ids.Add("tut_tw_target_1"); // b2(지목 바꾸기) 뒤, b3 앞(스토리 세션 11-30)
